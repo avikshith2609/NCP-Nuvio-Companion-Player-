@@ -9,15 +9,21 @@ import android.preference.PreferenceManager;
 import androidx.media3.exoplayer.DefaultRenderersFactory;
 import androidx.media3.ui.AspectRatioFrameLayout;
 
+import com.brouken.player.audio.HesuviResponses;
+import com.brouken.player.audio.RoomModel;
 import com.brouken.player.audio.RoomParams;
 import com.brouken.player.audio.RoomPreset;
 import com.brouken.player.dovi.DoviDeviceSupport;
 
+import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.ObjectInputStream;
 import java.io.ObjectOutputStream;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Set;
 
 class Prefs {
@@ -206,9 +212,46 @@ class Prefs {
         mSharedPreferences.edit().putString(PREF_KEY_VIRTUAL_SURROUND_DIALOGUE, String.valueOf(decibels)).apply();
     }
 
-    /** The room in use: a preset, or the custom room. */
-    public RoomParams getVirtualSurroundRoomParams() {
+    /** Room key of an imported HeSuVi file: this prefix and the file name without extension. */
+    static final String ROOM_FILE_PREFIX = "file:";
+
+    /** The room in use: a preset, the custom room or an imported HeSuVi file. */
+    public RoomModel getVirtualSurroundRoomModel() {
+        if (virtualSurroundRoom != null && virtualSurroundRoom.startsWith(ROOM_FILE_PREFIX)) {
+            final File file = getHesuviFile(mContext, virtualSurroundRoom.substring(ROOM_FILE_PREFIX.length()));
+            if (file.isFile()) {
+                return new HesuviResponses(file);
+            }
+        }
         return RoomPreset.fromKey(virtualSurroundRoom).resolve(virtualSurroundCustom);
+    }
+
+    /** Folder of the imported HeSuVi files (private storage of the app). */
+    static File getHesuviDir(Context context) {
+        final File dir = new File(context.getFilesDir(), "hesuvi");
+        //noinspection ResultOfMethodCallIgnored
+        dir.mkdirs();
+        return dir;
+    }
+
+    static File getHesuviFile(Context context, String name) {
+        return new File(getHesuviDir(context), name + ".wav");
+    }
+
+    /** Names (without extension) of the imported HeSuVi files, sorted. */
+    static List<String> getHesuviNames(Context context) {
+        final List<String> names = new ArrayList<>();
+        final File[] files = getHesuviDir(context).listFiles();
+        if (files != null) {
+            for (File file : files) {
+                final String name = file.getName();
+                if (file.isFile() && name.endsWith(".wav")) {
+                    names.add(name.substring(0, name.length() - 4));
+                }
+            }
+        }
+        Collections.sort(names, String.CASE_INSENSITIVE_ORDER);
+        return names;
     }
 
     public void updateMedia(final Context context, final Uri uri, final String type) {

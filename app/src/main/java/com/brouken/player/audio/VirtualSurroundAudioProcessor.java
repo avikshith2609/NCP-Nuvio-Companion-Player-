@@ -42,7 +42,7 @@ public final class VirtualSurroundAudioProcessor extends BaseAudioProcessor {
     private static HrirSet hrirs;
 
     private final Context context;
-    private volatile RoomParams room;
+    private volatile RoomModel room;
     private volatile boolean userBypassed;
     private volatile boolean headphonesConnected;
     private volatile boolean processing;
@@ -66,14 +66,14 @@ public final class VirtualSurroundAudioProcessor extends BaseAudioProcessor {
     @Nullable
     private Future<VirtualSurroundEngine> pendingEngine;
     @Nullable
-    private RoomParams pendingRoom;
+    private RoomModel pendingRoom;
     private boolean buildFailed;
     /** Crossfade from the previous engine (or the plain downmix) to {@link #engine}. */
     private boolean swapping;
     @Nullable
     private VirtualSurroundEngine swapFrom;
 
-    public VirtualSurroundAudioProcessor(Context context, RoomParams room) {
+    public VirtualSurroundAudioProcessor(Context context, RoomModel room) {
         this.context = context.getApplicationContext();
         this.room = room;
         this.headphonesConnected = AudioRoutes.hasHeadphones(this.context);
@@ -82,11 +82,11 @@ public final class VirtualSurroundAudioProcessor extends BaseAudioProcessor {
     // ---- Controls (any thread)
 
     /** Changes the room: the new responses are built in the background, then crossfaded in. */
-    public void setRoom(RoomParams room) {
+    public void setRoom(RoomModel room) {
         this.room = room;
     }
 
-    public RoomParams getRoom() {
+    public RoomModel getRoom() {
         return room;
     }
 
@@ -361,7 +361,7 @@ public final class VirtualSurroundAudioProcessor extends BaseAudioProcessor {
     }
 
     private void maybeBuildEngine() {
-        final RoomParams wanted = room;
+        final RoomModel wanted = room;
         if (buildFailed || channelCount < 1 || (engine != null && engine.getRoom().equals(wanted))) {
             return;
         }

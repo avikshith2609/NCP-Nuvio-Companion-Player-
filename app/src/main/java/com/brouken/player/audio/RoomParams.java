@@ -10,7 +10,7 @@ import java.util.Locale;
  * in the middle of the room, slightly off-centre towards the left wall (a symmetric position puts
  * a centre speaker inside the head).
  */
-public final class RoomParams {
+public final class RoomParams extends RoomModel {
 
     // ---- Tunable values, with their ranges
 
@@ -106,7 +106,7 @@ public final class RoomParams {
         return String.format(Locale.ROOT, "%.0f × %.0f × %.1f m", width, length, height);
     }
 
-    /** Identifies the room responses (cache key). */
+    @Override
     String key() {
         return String.format(Locale.ROOT, "%.3f/%.3f/%.3f/%.2f/%.1f/%.2f/%.1f",
                 distance, size, reverbTime, roomLevelDb, frontWidth, brightnessDb, screenHeight);
@@ -133,21 +133,6 @@ public final class RoomParams {
         } catch (NumberFormatException e) {
             return fallback;
         }
-    }
-
-    @Override
-    public boolean equals(Object o) {
-        return o instanceof RoomParams && ((RoomParams) o).key().equals(key());
-    }
-
-    @Override
-    public int hashCode() {
-        return key().hashCode();
-    }
-
-    @Override
-    public String toString() {
-        return key();
     }
 
     private static double clamp(double value, double min, double max) {

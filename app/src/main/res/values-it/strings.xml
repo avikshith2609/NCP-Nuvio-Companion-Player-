@@ -118,4 +118,9 @@
     <string name="virtual_surround_tuning_height">Altezza dello schermo: %1$.0f°</string>
     <string name="virtual_surround_tuning_dialogue">Dialoghi: +%1$d dB</string>
     <string name="virtual_surround_tuning_close">Chiudi</string>
+    <string name="virtual_surround_room_file">HeSuVi: %1$s</string>
+    <string name="virtual_surround_tuning_import">Carica file HeSuVi…</string>
+    <string name="virtual_surround_tuning_file_hint">Profilo misurato (file HeSuVi): le regolazioni della stanza qui sotto non si applicano.</string>
+    <string name="virtual_surround_import_done">Profilo HeSuVi caricato: %1$s</string>
+    <string name="virtual_surround_import_failed">File non utilizzabile (serve un WAV HeSuVi a 14 canali): %1$s</string>
 </resources>

@@ -119,4 +119,9 @@
     <string name="virtual_surround_tuning_height">Screen height: %1$.0f°</string>
     <string name="virtual_surround_tuning_dialogue">Dialogue: +%1$d dB</string>
     <string name="virtual_surround_tuning_close">Close</string>
+    <string name="virtual_surround_room_file">HeSuVi: %1$s</string>
+    <string name="virtual_surround_tuning_import">Load HeSuVi file…</string>
+    <string name="virtual_surround_tuning_file_hint">Measured profile (HeSuVi file): the room values below do not apply.</string>
+    <string name="virtual_surround_import_done">HeSuVi profile loaded: %1$s</string>
+    <string name="virtual_surround_import_failed">This file cannot be used (a 14 channel HeSuVi WAV is needed): %1$s</string>
 </resources>

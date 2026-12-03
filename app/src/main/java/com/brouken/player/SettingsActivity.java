@@ -130,6 +130,19 @@ public class SettingsActivity extends AppCompatActivity {
                 listPreferenceFileAccess.setEntryValues(values.toArray(new String[0]));
             }
 
+            // Virtual surround rooms: presets, then the imported HeSuVi files
+            ListPreference listPreferenceRoom = findPreference("virtualSurroundRoom");
+            if (listPreferenceRoom != null) {
+                final List<String> entries = new ArrayList<>(Arrays.asList(getResources().getStringArray(R.array.virtual_surround_room_entries)));
+                final List<String> values = new ArrayList<>(Arrays.asList(getResources().getStringArray(R.array.virtual_surround_room_values)));
+                for (String name : Prefs.getHesuviNames(requireContext())) {
+                    entries.add(getString(R.string.virtual_surround_room_file, name));
+                    values.add(Prefs.ROOM_FILE_PREFIX + name);
+                }
+                listPreferenceRoom.setEntries(entries.toArray(new String[0]));
+                listPreferenceRoom.setEntryValues(values.toArray(new String[0]));
+            }
+
             ListPreference listPreferenceLanguageAudio = findPreference("languageAudio");
             if (listPreferenceLanguageAudio != null) {
                 LinkedHashMap<String, String> entries = new LinkedHashMap<>();

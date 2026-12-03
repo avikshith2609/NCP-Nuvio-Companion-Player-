@@ -46,7 +46,7 @@ public final class VirtualSurroundEngine {
 
     private final int channelCount;
     private final int sampleRate;
-    private final RoomParams room;
+    private final RoomModel room;
     private final int blockSize;
     /** Input channel of each virtual speaker. */
     private final int[] speakerChannels;
@@ -82,9 +82,12 @@ public final class VirtualSurroundEngine {
 
     /**
      * Builds the engine. Slow the first time for a combination of room, layout and sample rate
-     * (the room responses are synthesised, around 0.1 - 0.5 s), fast afterwards (cached).
+     * (the room responses are synthesised or read, around 0.1 - 0.5 s), fast afterwards (cached).
+     *
+     * @param hrirs head-related responses, needed for synthesised rooms ({@link RoomParams})
+     * @throws IllegalArgumentException when the responses of a file cannot be read
      */
-    public VirtualSurroundEngine(HrirSet hrirs, RoomParams room, int channelCount, int sampleRate) {
+    public VirtualSurroundEngine(HrirSet hrirs, RoomModel room, int channelCount, int sampleRate) {
         if (!supportsChannelCount(channelCount)) {
             throw new IllegalArgumentException("Unsupported channel count " + channelCount);
         }
@@ -94,20 +97,27 @@ public final class VirtualSurroundEngine {
         this.blockSize = blockSizeFor(sampleRate);
 
         final double[] azimuths = speakerAzimuths(channelCount);
-        final double[] elevations = new double[azimuths.length];
-        for (int i = 0; i < azimuths.length; i++) {
-            if (Math.abs(azimuths[i]) == 30) {
-                azimuths[i] = Math.signum(azimuths[i]) * room.frontWidth;
-            }
-            if (Math.abs(azimuths[i]) <= 45) {
-                // Front speakers (left, centre, right) at the height of the screen
-                elevations[i] = room.screenHeight;
-            }
-        }
         lfeChannel = lfeChannel(channelCount);
         speakerChannels = SPEAKER_CHANNELS[channelCount];
 
-        final float[][][] responses = getResponses(hrirs, room, azimuths, elevations, sampleRate);
+        final float[][][] responses;
+        if (room instanceof RoomParams) {
+            final RoomParams params = (RoomParams) room;
+            final double[] elevations = new double[azimuths.length];
+            final double[] placed = azimuths.clone();
+            for (int i = 0; i < placed.length; i++) {
+                if (Math.abs(placed[i]) == 30) {
+                    placed[i] = Math.signum(placed[i]) * params.frontWidth;
+                }
+                if (Math.abs(placed[i]) <= 45) {
+                    // Front speakers (left, centre, right) at the height of the screen
+                    elevations[i] = params.screenHeight;
+                }
+            }
+            responses = getResponses(hrirs, params, placed, elevations, sampleRate);
+        } else {
+            responses = getFileResponses((HesuviResponses) room, channelCount, sampleRate);
+        }
         convolver = new PartitionedConvolver(responses, blockSize);
         convolverInput = new float[speakerChannels.length][];
         centreSpeaker = channelCount >= 3 && azimuths.length > 2 && azimuths[2] == 0 ? 2 : -1;
@@ -142,7 +152,7 @@ public final class VirtualSurroundEngine {
         return sampleRate;
     }
 
-    public RoomParams getRoom() {
+    public RoomModel getRoom() {
         return room;
     }
 
@@ -420,6 +430,43 @@ public final class VirtualSurroundEngine {
         return responses;
     }
 
+    /** Measured responses (file) for a layout, normalised and at the playback sample rate. */
+    private static float[][][] getFileResponses(HesuviResponses file, int channelCount, int sampleRate) {
+        final String key = file.key() + '/' + sampleRate + '/' + channelCount;
+        synchronized (CACHE) {
+            final float[][][] cached = CACHE.get(key);
+            if (cached != null) {
+                return cached;
+            }
+        }
+        final HesuviResponses.Data data;
+        try {
+            data = file.load();
+        } catch (java.io.IOException e) {
+            throw new IllegalArgumentException("Cannot read " + file.getFile() + ": " + e.getMessage(), e);
+        }
+        final float[][][] layout = HesuviResponses.forLayout(data, channelCount);
+        final float[][][] responses = new float[layout.length][2][];
+        for (int s = 0; s < layout.length; s++) {
+            for (int ear = 0; ear < 2; ear++) {
+                // New arrays: the loaded data stays untouched
+                responses[s][ear] = Resampler.resample(layout[s][ear], data.sampleRate, sampleRate);
+            }
+        }
+        final double gain = normalisationGain(responses, sampleRate, false);
+        for (float[][] pair : responses) {
+            for (float[] response : pair) {
+                for (int i = 0; i < response.length; i++) {
+                    response[i] *= (float) gain;
+                }
+            }
+        }
+        synchronized (CACHE) {
+            CACHE.put(key, responses);
+        }
+        return responses;
+    }
+
     /**
      * Gain that makes a centred (mono) source as loud as without processing, at middle frequencies:
      * the front speaker pair playing the same signal when there is one, the centre speaker otherwise.
@@ -431,9 +478,12 @@ public final class VirtualSurroundEngine {
         final int a = 0;
         int b = responses.length > 1 ? 1 : -1;
         int length = responses[a][0].length;
+        int from = 0;
         if (directOnly) {
-            // First 2.5 ms: the direct sound
-            length = Math.min(length, (int) (0.0025 * sampleRate) + 1);
+            // The direct sound: from 0.5 ms before the arrival (peak) to 2.5 ms after
+            final int peak = peakIndex(responses[a]);
+            from = Math.max(0, peak - (int) (0.0005 * sampleRate));
+            length = Math.min(length, peak + (int) (0.0025 * sampleRate) + 1);
             b = -1;
         }
         int fftSize = 1;
@@ -447,8 +497,8 @@ public final class VirtualSurroundEngine {
         for (int ear = 0; ear < 2; ear++) {
             final float[] re = new float[fftSize];
             final float[] im = new float[fftSize];
-            for (int i = 0; i < length; i++) {
-                re[i] = responses[a][ear][i] + (b >= 0 ? responses[b][ear][i] : 0f);
+            for (int i = from; i < length; i++) {
+                re[i - from] = responses[a][ear][i] + (b >= 0 ? responses[b][ear][i] : 0f);
             }
             fft.forward(re, im);
             for (int k = 1; k < fftSize / 2; k++) {
@@ -463,6 +513,21 @@ public final class VirtualSurroundEngine {
             }
         }
         return energy > 0 ? Math.sqrt(weights / energy) : 1;
+    }
+
+    /** Index of the largest sample of a pair of responses. */
+    private static int peakIndex(float[][] pair) {
+        int best = 0;
+        float max = -1;
+        for (float[] r : pair) {
+            for (int i = 0; i < r.length; i++) {
+                if (Math.abs(r[i]) > max) {
+                    max = Math.abs(r[i]);
+                    best = i;
+                }
+            }
+        }
+        return best;
     }
 
     /** Second order IIR filter (direct form I). */
