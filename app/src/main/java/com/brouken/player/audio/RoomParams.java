@@ -23,6 +23,12 @@ public final class RoomParams extends RoomModel {
     /** Screen heights available: elevations of the front speakers measured in the HRTF set. */
     public static final double[] SCREEN_HEIGHTS = {0, 10, 20};
 
+    /**
+     * The built-in room, the starting point of the tuning: a large room (spacious, late
+     * reflections), speakers at 3 m, reverb 0.45 s. (After the constants it uses.)
+     */
+    public static final RoomParams DEFAULT = new RoomParams(3.0, 1.4, 0.45, 0, 30, 0, 0);
+
     /** Distance of the speakers from the listener, metres. */
     public final double distance;
     /** Room size, 1 = just large enough for the speakers. */

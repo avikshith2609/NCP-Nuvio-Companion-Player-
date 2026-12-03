@@ -27,17 +27,11 @@
   </string-array>
 
   <string-array name="virtual_surround_room_entries">
-    <item>@string/virtual_surround_room_studio</item>
-    <item>@string/virtual_surround_room_room</item>
-    <item>@string/virtual_surround_room_hall</item>
-    <item>@string/virtual_surround_room_custom</item>
+    <item>@string/virtual_surround_room_virtual</item>
   </string-array>
 
-  <!-- RoomPreset keys -->
+  <!-- Room keys (Prefs.ROOM_VIRTUAL); imported HeSuVi files are added at run time -->
   <string-array name="virtual_surround_room_values">
-    <item>studio</item>
-    <item>room</item>
-    <item>hall</item>
     <item>custom</item>
   </string-array>
 

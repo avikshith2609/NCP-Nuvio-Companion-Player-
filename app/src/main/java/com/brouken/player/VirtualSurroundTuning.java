@@ -19,16 +19,15 @@ import android.widget.TextView;
 
 import com.brouken.player.audio.RoomModel;
 import com.brouken.player.audio.RoomParams;
-import com.brouken.player.audio.RoomPreset;
 
 import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Live tuning of the headphone virtual surround, from the player: room (presets, the custom
- * room, imported HeSuVi files), then every value of the room, heard a moment after each change.
- * Moving a slider makes the tuned room the custom room ({@link RoomPreset#CUSTOM}), saved in the
- * preferences. The room values do not apply to imported files (measured responses).
+ * Live tuning of the headphone virtual surround, from the player: room (the built-in virtual
+ * room, imported HeSuVi files), then every value of the virtual room, heard a moment after each
+ * change and saved in the preferences. Moving a slider selects the virtual room. The room values
+ * do not apply to imported files (measured responses).
  */
 final class VirtualSurroundTuning {
 
@@ -77,18 +76,14 @@ final class VirtualSurroundTuning {
         this.activity = activity;
         this.prefs = prefs;
         this.listener = listener;
-        final CharSequence[] presetLabels = activity.getResources().getTextArray(R.array.virtual_surround_room_entries);
-        final RoomPreset[] presets = RoomPreset.values();
-        for (int i = 0; i < presets.length; i++) {
-            keys.add(presets[i].key);
-            labels.add(presetLabels[i].toString());
-        }
+        keys.add(Prefs.ROOM_VIRTUAL);
+        labels.add(activity.getString(R.string.virtual_surround_room_virtual));
         for (String name : Prefs.getHesuviNames(activity)) {
             keys.add(Prefs.ROOM_FILE_PREFIX + name);
             labels.add(activity.getString(R.string.virtual_surround_room_file, name));
         }
-        roomKey = keys.contains(prefs.virtualSurroundRoom) ? prefs.virtualSurroundRoom : RoomPreset.LISTENING_ROOM.key;
-        params = isFile(roomKey) ? prefs.virtualSurroundCustom : RoomPreset.fromKey(roomKey).resolve(prefs.virtualSurroundCustom);
+        roomKey = keys.contains(prefs.virtualSurroundRoom) ? prefs.virtualSurroundRoom : Prefs.ROOM_VIRTUAL;
+        params = prefs.virtualSurroundCustom;
     }
 
     static AlertDialog show(Activity activity, Prefs prefs, boolean effectOn, Listener listener) {
@@ -133,10 +128,6 @@ final class VirtualSurroundTuning {
                     return;
                 }
                 roomKey = key;
-                if (!isFile(key)) {
-                    params = RoomPreset.fromKey(key).resolve(prefs.virtualSurroundCustom);
-                    updateSliders();
-                }
                 updateEnabled();
                 handler.removeCallbacks(apply);
                 apply();
@@ -232,11 +223,12 @@ final class VirtualSurroundTuning {
         return dialog;
     }
 
-    /** A value of the room was changed by the user: the tuned room becomes the custom room. */
+    /** A value of the virtual room was changed by the user: it becomes the room in use. */
     private void onUserChange() {
-        if (!RoomPreset.CUSTOM.key.equals(roomKey)) {
-            roomKey = RoomPreset.CUSTOM.key;
+        if (!Prefs.ROOM_VIRTUAL.equals(roomKey)) {
+            roomKey = Prefs.ROOM_VIRTUAL;
             roomSpinner.setSelection(keys.indexOf(roomKey));
+            updateEnabled();
         }
         handler.removeCallbacks(apply);
         handler.postDelayed(apply, APPLY_DELAY_MS);
@@ -245,7 +237,7 @@ final class VirtualSurroundTuning {
 
     private void apply() {
         applyPending = false;
-        if (RoomPreset.CUSTOM.key.equals(roomKey)) {
+        if (Prefs.ROOM_VIRTUAL.equals(roomKey)) {
             prefs.updateVirtualSurroundCustom(params);
         }
         prefs.updateVirtualSurroundRoom(roomKey);

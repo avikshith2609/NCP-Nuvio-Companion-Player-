@@ -12,7 +12,6 @@ import androidx.media3.ui.AspectRatioFrameLayout;
 import com.brouken.player.audio.HesuviResponses;
 import com.brouken.player.audio.RoomModel;
 import com.brouken.player.audio.RoomParams;
-import com.brouken.player.audio.RoomPreset;
 import com.brouken.player.dovi.DoviDeviceSupport;
 
 import java.io.File;
@@ -104,11 +103,11 @@ class Prefs {
     public boolean subtitleStyleEmbedded = true;
     public boolean subtitleStyleBold = false;
     public boolean virtualSurround = false;
-    public String virtualSurroundRoom = RoomPreset.LISTENING_ROOM.key;
+    public String virtualSurroundRoom = ROOM_VIRTUAL;
     /** Dialogue boost of the virtual surround, dB. */
     public int virtualSurroundDialogue = 3;
-    /** Room tuned by the listener ({@link RoomPreset#CUSTOM}). */
-    public RoomParams virtualSurroundCustom = RoomPreset.LISTENING_ROOM.params;
+    /** The built-in virtual room, as tuned by the listener. */
+    public RoomParams virtualSurroundCustom = RoomParams.DEFAULT;
 
     private LinkedHashMap positions;
 
@@ -192,7 +191,7 @@ class Prefs {
             virtualSurroundDialogue = 3;
         }
         virtualSurroundCustom = RoomParams.parse(mSharedPreferences.getString(PREF_KEY_VIRTUAL_SURROUND_CUSTOM, null),
-                RoomPreset.LISTENING_ROOM.params);
+                RoomParams.DEFAULT);
     }
 
     /** Room chosen from the player (virtual surround tuning). */
@@ -212,10 +211,12 @@ class Prefs {
         mSharedPreferences.edit().putString(PREF_KEY_VIRTUAL_SURROUND_DIALOGUE, String.valueOf(decibels)).apply();
     }
 
+    /** Room key of the built-in virtual room (tunable). */
+    static final String ROOM_VIRTUAL = "custom";
     /** Room key of an imported HeSuVi file: this prefix and the file name without extension. */
     static final String ROOM_FILE_PREFIX = "file:";
 
-    /** The room in use: a preset, the custom room or an imported HeSuVi file. */
+    /** The room in use: an imported HeSuVi file, or the built-in virtual room. */
     public RoomModel getVirtualSurroundRoomModel() {
         if (virtualSurroundRoom != null && virtualSurroundRoom.startsWith(ROOM_FILE_PREFIX)) {
             final File file = getHesuviFile(mContext, virtualSurroundRoom.substring(ROOM_FILE_PREFIX.length()));
@@ -223,7 +224,8 @@ class Prefs {
                 return new HesuviResponses(file);
             }
         }
-        return RoomPreset.fromKey(virtualSurroundRoom).resolve(virtualSurroundCustom);
+        // Also the rooms of older versions (studio, room, hall)
+        return virtualSurroundCustom;
     }
 
     /** Folder of the imported HeSuVi files (private storage of the app). */

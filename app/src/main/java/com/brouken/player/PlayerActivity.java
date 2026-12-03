@@ -104,7 +104,6 @@ import androidx.media3.ui.TimeBar;
 import com.brouken.player.audio.AudioRoutes;
 import com.brouken.player.audio.HesuviResponses;
 import com.brouken.player.audio.RoomModel;
-import com.brouken.player.audio.RoomPreset;
 import com.brouken.player.audio.VirtualSurroundAudioProcessor;
 import com.brouken.player.dovi.DoviConvertingExtractorsFactory;
 import com.brouken.player.dovi.DoviDeviceSupport;
@@ -1574,17 +1573,7 @@ public class PlayerActivity extends Activity {
         if (key != null && key.startsWith(Prefs.ROOM_FILE_PREFIX)) {
             return getString(R.string.virtual_surround_room_file, key.substring(Prefs.ROOM_FILE_PREFIX.length()));
         }
-        switch (RoomPreset.fromKey(key)) {
-            case STUDIO:
-                return getString(R.string.virtual_surround_room_studio);
-            case HALL:
-                return getString(R.string.virtual_surround_room_hall);
-            case CUSTOM:
-                return getString(R.string.virtual_surround_room_custom);
-            case LISTENING_ROOM:
-            default:
-                return getString(R.string.virtual_surround_room_room);
-        }
+        return getString(R.string.virtual_surround_room_virtual);
     }
 
     /** Live tuning of the virtual surround (long press on its button). */

@@ -16,6 +16,10 @@ import java.util.Random;
 public class VirtualSurroundEngineTest {
 
     private static HrirSet hrirs;
+    /** Rooms covering the range: small and dry, medium, the built-in default (large). */
+    private static final RoomParams SMALL = new RoomParams(1.8, 1.0, 0.22, 0, 30, 0, 0);
+    private static final RoomParams MEDIUM = new RoomParams(2.3, 1.05, 0.30, 0, 30, 0, 0);
+    private static final RoomParams[] ROOMS = {SMALL, MEDIUM, RoomParams.DEFAULT};
 
     @BeforeClass
     public static void loadHrirs() throws IOException {
@@ -132,15 +136,14 @@ public class VirtualSurroundEngineTest {
 
     @Test
     public void centredSourceKeepsItsLevel() {
-        for (RoomPreset preset : RoomPreset.values()) {
-            if (preset.params == null) continue;
+        for (RoomParams room : ROOMS) {
             for (int channels : new int[]{1, 2}) {
-                final VirtualSurroundEngine engine = new VirtualSurroundEngine(hrirs, preset.params, channels, 48000);
+                final VirtualSurroundEngine engine = new VirtualSurroundEngine(hrirs, room, channels, 48000);
                 final float[][] out = run(engine, bandNoise(channels, true, 48000 * 2, 0.1f));
                 // Mono noise (0.1 rms) in the middle: about the same level at each ear (+-3 dB)
                 final double rmsLeft = rms(out[0], 48000);
                 final double rmsRight = rms(out[1], 48000);
-                final String message = preset + " " + channels + " ch: " + rmsLeft + " / " + rmsRight;
+                final String message = room + " " + channels + " ch: " + rmsLeft + " / " + rmsRight;
                 assertTrue(message, rmsLeft > 0.07 && rmsLeft < 0.141);
                 assertTrue(message, rmsRight > 0.07 && rmsRight < 0.141);
             }
@@ -150,7 +153,7 @@ public class VirtualSurroundEngineTest {
     @Test
     public void leftChannelIsLouderInLeftEar() {
         for (int channels : new int[]{2, 6, 8}) {
-            final VirtualSurroundEngine engine = new VirtualSurroundEngine(hrirs, RoomPreset.LISTENING_ROOM.params, channels, 44100);
+            final VirtualSurroundEngine engine = new VirtualSurroundEngine(hrirs, MEDIUM, channels, 44100);
             final float[][] in = new float[channels][44100];
             final Random random = new Random(5);
             for (int i = 0; i < in[0].length; i++) {
@@ -163,9 +166,8 @@ public class VirtualSurroundEngineTest {
 
     @Test
     public void bassIsFlatForACentredSource() {
-        for (RoomPreset preset : RoomPreset.values()) {
-            if (preset.params == null) continue;
-            final VirtualSurroundEngine engine = new VirtualSurroundEngine(hrirs, preset.params, 2, 48000);
+        for (RoomParams room : ROOMS) {
+            final VirtualSurroundEngine engine = new VirtualSurroundEngine(hrirs, room, 2, 48000);
             final int block = engine.getBlockSize();
             final int blocks = 48;
             final float[] response = new float[block * blocks];
@@ -182,7 +184,7 @@ public class VirtualSurroundEngineTest {
             final double reference = level(response, 1000);
             for (double frequency : new double[]{5, 10, 20, 31.5, 40, 50, 63, 80, 100, 125, 160, 200}) {
                 final double db = level(response, frequency) - reference;
-                assertTrue(preset + " " + frequency + " Hz: " + db + " dB", Math.abs(db) < 4);
+                assertTrue(room + " " + frequency + " Hz: " + db + " dB", Math.abs(db) < 4);
             }
         }
     }
@@ -224,8 +226,8 @@ public class VirtualSurroundEngineTest {
 
     /** Output level with a dialogue boost relative to without (rms, after the first block). */
     private static double boostRatio(int channels, float[][] in, float decibels) {
-        final VirtualSurroundEngine plain = new VirtualSurroundEngine(hrirs, RoomPreset.LISTENING_ROOM.params, channels, 48000);
-        final VirtualSurroundEngine boosted = new VirtualSurroundEngine(hrirs, RoomPreset.LISTENING_ROOM.params, channels, 48000);
+        final VirtualSurroundEngine plain = new VirtualSurroundEngine(hrirs, MEDIUM, channels, 48000);
+        final VirtualSurroundEngine boosted = new VirtualSurroundEngine(hrirs, MEDIUM, channels, 48000);
         boosted.setDialogueBoost(decibels);
         boosted.reset();
         final int skip = plain.getBlockSize();
@@ -236,7 +238,7 @@ public class VirtualSurroundEngineTest {
     public void roomParamsRoundTrip() {
         final RoomParams room = new RoomParams(3.2, 1.7, 0.6, -3, 35, 2, 10);
         assertEquals(room, RoomParams.parse(room.serialize(), null));
-        assertEquals(RoomPreset.HALL.params, RoomParams.parse("garbage", RoomPreset.HALL.params));
+        assertEquals(RoomParams.DEFAULT, RoomParams.parse("garbage", RoomParams.DEFAULT));
         // Values are kept in range
         assertEquals(RoomParams.MAX_DISTANCE, new RoomParams(99, 1, 0.3, 0, 30, 0, 0).distance, 0);
     }
@@ -264,7 +266,7 @@ public class VirtualSurroundEngineTest {
 
     @Test
     public void loudInputIsLimited() {
-        final VirtualSurroundEngine engine = new VirtualSurroundEngine(hrirs, RoomPreset.HALL.params, 6, 48000);
+        final VirtualSurroundEngine engine = new VirtualSurroundEngine(hrirs, RoomParams.DEFAULT, 6, 48000);
         final float[][] in = new float[6][48000];
         for (int c = 0; c < 6; c++) {
             for (int i = 0; i < in[c].length; i++) {
@@ -282,7 +284,7 @@ public class VirtualSurroundEngineTest {
 
     @Test
     public void bypassGivesTheOriginalStereo() {
-        final VirtualSurroundEngine engine = new VirtualSurroundEngine(hrirs, RoomPreset.STUDIO.params, 2, 48000);
+        final VirtualSurroundEngine engine = new VirtualSurroundEngine(hrirs, SMALL, 2, 48000);
         engine.setBypassed(true);
         engine.reset();
         final float[][] in = bandNoise(2, false, engine.getBlockSize() * 4, 0.1f);
@@ -296,7 +298,7 @@ public class VirtualSurroundEngineTest {
 
     @Test
     public void bypassSwitchIsSmooth() {
-        final VirtualSurroundEngine engine = new VirtualSurroundEngine(hrirs, RoomPreset.LISTENING_ROOM.params, 2, 48000);
+        final VirtualSurroundEngine engine = new VirtualSurroundEngine(hrirs, MEDIUM, 2, 48000);
         final int block = engine.getBlockSize();
         final float[][] in = new float[2][block];
         final float[] left = new float[block];

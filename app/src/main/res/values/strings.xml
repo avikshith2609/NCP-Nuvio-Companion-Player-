@@ -94,9 +94,6 @@
     <string name="pref_virtual_surround">Virtual surround for headphones</string>
     <string name="pref_virtual_surround_summary">Plays the audio through virtual speakers in a virtual room, in front of and around you, with the dialogue coming from the screen: stereo, 5.1 and 7.1. Works with any wired, USB or Bluetooth headphones; turn off the spatial audio of the phone and of the headphones. In the player, tap the button to compare with the original sound, long-press it to tune the room by ear.</string>
     <string name="pref_virtual_surround_room">Room</string>
-    <string name="virtual_surround_room_studio">Studio (small, dry)</string>
-    <string name="virtual_surround_room_room">Listening room</string>
-    <string name="virtual_surround_room_hall">Large hall</string>
     <string name="button_virtual_surround">Virtual surround</string>
     <string name="virtual_surround_on">Virtual surround: %1$s</string>
     <string name="virtual_surround_off">Virtual surround off (original sound)</string>
@@ -105,7 +102,7 @@
     <string name="virtual_surround_dialogue_normal">Normal</string>
     <string name="virtual_surround_dialogue_clearer">Forward (+3 dB)</string>
     <string name="virtual_surround_dialogue_much_clearer">Well forward (+6 dB)</string>
-    <string name="virtual_surround_room_custom">Custom (tuned in the player)</string>
+    <string name="virtual_surround_room_virtual">Virtual room (tunable)</string>
     <string name="virtual_surround_tuning_title">Tune virtual surround</string>
     <string name="virtual_surround_tuning_hint">Changes are heard in a moment. To match a reference (e.g. headphones with their own virtual surround), switch the effect off here and theirs on, and back.</string>
     <string name="virtual_surround_tuning_effect">Virtual surround on</string>
