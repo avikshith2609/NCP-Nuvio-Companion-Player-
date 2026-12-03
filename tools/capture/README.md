@@ -12,8 +12,17 @@ virtualizer's headphone output is recorded.
 3. Record the line input (stereo, 48 kHz, peaks around -6 dBFS, no "enhancements") while the
    file plays through the virtualizer with its effect on.
 4. `python3 extract_responses.py RECORDING.wav responses.wav [--stereo]` writes the responses as
-   a HeSuVi style 14 channel WAV. Latency and clock drift between player and recorder are
-   measured and corrected.
+   a HeSuVi style 14 channel WAV. The playback may start any time after the recording; latency
+   and clock drift between player and recorder are measured and corrected.
+
+Tips from a real capture (Creative SXFI AMP into the line input of a desktop PC):
+- record a reference with the virtualizer's effect off (same volume): it shows what the
+  recording chain itself does (here: flat within 0.1 dB from 100 Hz to 15 kHz, so nothing to
+  correct) and whether a hardware effect is really on (with the effect off each speaker reaches
+  one ear only);
+- the effect can raise the level by 10 dB or more (resonances around 4 kHz): check for clipping;
+- compare a sweep played twice (first and last of the 7.1 file): a fixed (linear,
+  time-invariant) virtualizer gives the same response within -50 dB once aligned.
 
 The responses belong to the device and its settings (e.g. its headphone profile); keep them for
 yourself. Requires Python 3 with numpy, scipy and soundfile.

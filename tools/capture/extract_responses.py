@@ -97,23 +97,30 @@ def main():
     block = len(sweep) + int(ts.GAP_SECONDS * FS)
     lead = int(ts.LEAD_SECONDS * FS)
 
-    # Latency and drift from the first and the repeated first sweep
+    # Latency and drift from the first and the repeated first sweep. The playback may start any
+    # time after the recording: the first sweep is the first strong peak of the deconvolution.
     ir = deconvolve(rec, sweep)
-    search = int(0.5 * FS)
-    expected_first = lead
-    first = peak_position(ir, expected_first + search, search + int(0.5 * FS))
-    last_nominal = first + (len(order) - 1) * block
-    last = peak_position(ir, int(round(last_nominal)), int(0.05 * FS))
-    drift = (last - first) / ((len(order) - 1) * block) - 1
-    print('latency %.1f ms, clock drift %+.1f ppm' % ((first - lead) / FS * 1000, drift * 1e6))
+    envelope = np.abs(ir).sum(axis=1)
+    threshold = 0.1 * envelope.max()
+    candidates = np.nonzero(envelope > threshold)[0]
+    if len(candidates) == 0:
+        raise SystemExit('No sweep found in the recording')
+    start = candidates[0]
+    first = peak_position(ir, start + int(0.05 * FS), int(0.05 * FS))
+    span = (len(order) - 1) * block
+    if first + span + int(0.5 * FS) > len(rec):
+        raise SystemExit('The recording ends before the last sweep: record until the file has finished')
+    last = peak_position(ir, int(round(first + span)), int(0.2 * FS))
+    drift = (last - first) / span - 1
+    print('first sweep at %.2f s, clock drift %+.1f ppm' % (first / FS, drift * 1e6))
     if abs(drift) > 1e-6:
         # Resample (band-limited) so that the recorder clock matches the player clock
         rec = signal.resample(rec, int(round(len(rec) / (1 + drift))), axis=0)
         ir = deconvolve(rec, sweep)
-        first = peak_position(ir, int(round((first) / (1 + drift))), int(0.01 * FS))
+        first = peak_position(ir, int(round(first / (1 + drift))), int(0.01 * FS))
 
     # Noise floor: the silence before the first sweep
-    noise = ir[int(0.1 * FS):max(int(0.2 * FS), int(first - 0.6 * FS))]
+    noise = ir[int(0.05 * FS):max(int(0.1 * FS), int(first - 0.7 * FS))]
     noise_rms = np.sqrt(np.mean(noise ** 2)) if len(noise) else 0
 
     length = int(args.length * FS)
