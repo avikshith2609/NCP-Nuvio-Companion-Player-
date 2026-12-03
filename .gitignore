@@ -15,3 +15,6 @@ local.properties
 *.keystore
 signing/
 __pycache__/
+
+# A measured profile for a personal build (see README): never in the repository
+app/src/main/assets/virtual_surround/

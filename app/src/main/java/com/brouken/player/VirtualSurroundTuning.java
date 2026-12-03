@@ -5,29 +5,20 @@ import android.app.AlertDialog;
 import android.os.Handler;
 import android.os.Looper;
 import android.util.TypedValue;
-import android.view.View;
 import android.view.ViewGroup;
-import android.widget.AdapterView;
-import android.widget.ArrayAdapter;
-import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.SeekBar;
-import android.widget.Spinner;
 import android.widget.Switch;
 import android.widget.TextView;
 
 import com.brouken.player.audio.RoomModel;
 import com.brouken.player.audio.RoomParams;
 
-import java.util.ArrayList;
-import java.util.List;
-
 /**
- * Live tuning of the headphone virtual surround, from the player: room (the built-in virtual
- * room, imported HeSuVi files), then every value of the virtual room, heard a moment after each
- * change and saved in the preferences. Moving a slider selects the virtual room. The room values
- * do not apply to imported files (measured responses).
+ * Live tuning of the headphone virtual surround, from the player: effect on / off, dialogue, and
+ * every value of the virtual room, heard a moment after each change and saved in the preferences.
+ * With a profile built into the app (measured responses) there is no room to tune.
  */
 final class VirtualSurroundTuning {
 
@@ -37,9 +28,6 @@ final class VirtualSurroundTuning {
         void onDialogueChanged(int decibels);
 
         void onEffectToggled(boolean on);
-
-        /** The user wants to import a HeSuVi file (the dialog is closed). */
-        void onImportRequested();
 
         void onClosed();
     }
@@ -53,16 +41,11 @@ final class VirtualSurroundTuning {
     private final Listener listener;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Runnable apply = this::apply;
-    /** Room keys of the spinner entries (presets, then imported files) and their labels. */
-    private final List<String> keys = new ArrayList<>();
-    private final List<String> labels = new ArrayList<>();
+    /** A profile is built into the app: no room values. */
+    private final boolean bundledProfile;
 
-    private String roomKey;
     private RoomParams params;
-    private Spinner roomSpinner;
-    private TextView fileHint;
     private boolean applyPending;
-    private final List<Slider> sliders = new ArrayList<>();
 
     private Slider distance;
     private Slider size;
@@ -76,22 +59,12 @@ final class VirtualSurroundTuning {
         this.activity = activity;
         this.prefs = prefs;
         this.listener = listener;
-        keys.add(Prefs.ROOM_VIRTUAL);
-        labels.add(activity.getString(R.string.virtual_surround_room_virtual));
-        for (String name : Prefs.getHesuviNames(activity)) {
-            keys.add(Prefs.ROOM_FILE_PREFIX + name);
-            labels.add(activity.getString(R.string.virtual_surround_room_file, name));
-        }
-        roomKey = keys.contains(prefs.virtualSurroundRoom) ? prefs.virtualSurroundRoom : Prefs.ROOM_VIRTUAL;
+        bundledProfile = Prefs.getBundledProfile(activity) != null;
         params = prefs.virtualSurroundCustom;
     }
 
     static AlertDialog show(Activity activity, Prefs prefs, boolean effectOn, Listener listener) {
         return new VirtualSurroundTuning(activity, prefs, listener).show(effectOn);
-    }
-
-    private static boolean isFile(String key) {
-        return key.startsWith(Prefs.ROOM_FILE_PREFIX);
     }
 
     private AlertDialog show(boolean effectOn) {
@@ -113,69 +86,14 @@ final class VirtualSurroundTuning {
         effect.setOnCheckedChangeListener((button, checked) -> listener.onEffectToggled(checked));
         layout.addView(effect);
 
-        final TextView roomLabel = label(layout);
-        roomLabel.setText(R.string.virtual_surround_tuning_room);
-        roomSpinner = new Spinner(activity);
-        final ArrayAdapter<String> adapter = new ArrayAdapter<>(activity, android.R.layout.simple_spinner_item, labels);
-        adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
-        roomSpinner.setAdapter(adapter);
-        roomSpinner.setSelection(keys.indexOf(roomKey));
-        roomSpinner.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
-            @Override
-            public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
-                final String key = keys.get(position);
-                if (key.equals(roomKey)) {
-                    return;
-                }
-                roomKey = key;
-                updateEnabled();
-                handler.removeCallbacks(apply);
-                apply();
-            }
+        if (bundledProfile) {
+            final TextView profile = label(layout);
+            profile.setText(R.string.virtual_surround_tuning_profile);
+        } else {
+            addRoomSliders(layout);
+        }
 
-            @Override
-            public void onNothingSelected(AdapterView<?> parent) {
-            }
-        });
-        layout.addView(roomSpinner);
-
-        final Button importButton = new Button(activity);
-        importButton.setText(R.string.virtual_surround_tuning_import);
-        layout.addView(importButton, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT));
-
-        fileHint = new TextView(activity);
-        fileHint.setText(R.string.virtual_surround_tuning_file_hint);
-        fileHint.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
-        fileHint.setAlpha(0.8f);
-        layout.addView(fileHint);
-
-        distance = new Slider(layout, RoomParams.MIN_DISTANCE, RoomParams.MAX_DISTANCE, 0.1,
-                v -> activity.getString(R.string.virtual_surround_tuning_distance, v),
-                v -> params = params.withDistance(v));
-        size = new Slider(layout, RoomParams.MIN_SIZE, RoomParams.MAX_SIZE, 0.05,
-                v -> activity.getString(R.string.virtual_surround_tuning_size, params.withSize(v).describeSize()),
-                v -> params = params.withSize(v));
-        reverb = new Slider(layout, RoomParams.MIN_REVERB, RoomParams.MAX_REVERB, 0.01,
-                v -> activity.getString(R.string.virtual_surround_tuning_reverb, v),
-                v -> params = params.withReverbTime(v));
-        level = new Slider(layout, RoomParams.MIN_ROOM_LEVEL, RoomParams.MAX_ROOM_LEVEL, 0.5,
-                v -> activity.getString(R.string.virtual_surround_tuning_level, v),
-                v -> params = params.withRoomLevel(v));
-        width = new Slider(layout, RoomParams.MIN_FRONT_WIDTH, RoomParams.MAX_FRONT_WIDTH, 1,
-                v -> activity.getString(R.string.virtual_surround_tuning_width, v),
-                v -> params = params.withFrontWidth(v));
-        brightness = new Slider(layout, RoomParams.MIN_BRIGHTNESS, RoomParams.MAX_BRIGHTNESS, 0.5,
-                v -> activity.getString(R.string.virtual_surround_tuning_brightness, v),
-                v -> params = params.withBrightness(v));
-        final double[] heights = RoomParams.SCREEN_HEIGHTS;
-        height = new Slider(layout, heights[0], heights[heights.length - 1], heights[1] - heights[0],
-                v -> activity.getString(R.string.virtual_surround_tuning_height, v),
-                v -> params = params.withScreenHeight(v));
-        updateSliders();
-        updateEnabled();
-
-        // Dialogue boost (also in the settings), for synthesised rooms and files
+        // Dialogue boost (also in the settings), for the virtual room and the profile
         final TextView dialogueLabel = label(layout);
         final SeekBar dialogue = new SeekBar(activity);
         dialogue.setMax(DIALOGUE_LEVELS.length - 1);
@@ -207,10 +125,6 @@ final class VirtualSurroundTuning {
                 .setView(scrollView)
                 .setPositiveButton(R.string.virtual_surround_tuning_close, null)
                 .create();
-        importButton.setOnClickListener(v -> {
-            dialog.dismiss();
-            listener.onImportRequested();
-        });
         dialog.setOnDismissListener(d -> {
             // Do not lose the last change
             if (applyPending) {
@@ -223,13 +137,34 @@ final class VirtualSurroundTuning {
         return dialog;
     }
 
-    /** A value of the virtual room was changed by the user: it becomes the room in use. */
+    private void addRoomSliders(LinearLayout layout) {
+        distance = new Slider(layout, RoomParams.MIN_DISTANCE, RoomParams.MAX_DISTANCE, 0.1,
+                v -> activity.getString(R.string.virtual_surround_tuning_distance, v),
+                v -> params = params.withDistance(v));
+        size = new Slider(layout, RoomParams.MIN_SIZE, RoomParams.MAX_SIZE, 0.05,
+                v -> activity.getString(R.string.virtual_surround_tuning_size, params.withSize(v).describeSize()),
+                v -> params = params.withSize(v));
+        reverb = new Slider(layout, RoomParams.MIN_REVERB, RoomParams.MAX_REVERB, 0.01,
+                v -> activity.getString(R.string.virtual_surround_tuning_reverb, v),
+                v -> params = params.withReverbTime(v));
+        level = new Slider(layout, RoomParams.MIN_ROOM_LEVEL, RoomParams.MAX_ROOM_LEVEL, 0.5,
+                v -> activity.getString(R.string.virtual_surround_tuning_level, v),
+                v -> params = params.withRoomLevel(v));
+        width = new Slider(layout, RoomParams.MIN_FRONT_WIDTH, RoomParams.MAX_FRONT_WIDTH, 1,
+                v -> activity.getString(R.string.virtual_surround_tuning_width, v),
+                v -> params = params.withFrontWidth(v));
+        brightness = new Slider(layout, RoomParams.MIN_BRIGHTNESS, RoomParams.MAX_BRIGHTNESS, 0.5,
+                v -> activity.getString(R.string.virtual_surround_tuning_brightness, v),
+                v -> params = params.withBrightness(v));
+        final double[] heights = RoomParams.SCREEN_HEIGHTS;
+        height = new Slider(layout, heights[0], heights[heights.length - 1], heights[1] - heights[0],
+                v -> activity.getString(R.string.virtual_surround_tuning_height, v),
+                v -> params = params.withScreenHeight(v));
+        updateSliders();
+    }
+
+    /** A value of the virtual room was changed by the user. */
     private void onUserChange() {
-        if (!Prefs.ROOM_VIRTUAL.equals(roomKey)) {
-            roomKey = Prefs.ROOM_VIRTUAL;
-            roomSpinner.setSelection(keys.indexOf(roomKey));
-            updateEnabled();
-        }
         handler.removeCallbacks(apply);
         handler.postDelayed(apply, APPLY_DELAY_MS);
         applyPending = true;
@@ -237,11 +172,8 @@ final class VirtualSurroundTuning {
 
     private void apply() {
         applyPending = false;
-        if (Prefs.ROOM_VIRTUAL.equals(roomKey)) {
-            prefs.updateVirtualSurroundCustom(params);
-        }
-        prefs.updateVirtualSurroundRoom(roomKey);
-        listener.onRoomChanged(prefs.getVirtualSurroundRoomModel());
+        prefs.updateVirtualSurroundCustom(params);
+        listener.onRoomChanged(params);
     }
 
     private void updateSliders() {
@@ -252,15 +184,6 @@ final class VirtualSurroundTuning {
         width.set(params.frontWidth);
         brightness.set(params.brightnessDb);
         height.set(params.screenHeight);
-    }
-
-    /** The room values do not apply to a measured file. */
-    private void updateEnabled() {
-        final boolean file = isFile(roomKey);
-        fileHint.setVisibility(file ? View.VISIBLE : View.GONE);
-        for (Slider slider : sliders) {
-            slider.setEnabled(!file);
-        }
     }
 
     private TextView label(LinearLayout layout) {
@@ -307,7 +230,6 @@ final class VirtualSurroundTuning {
                 }
             });
             layout.addView(seekBar);
-            sliders.add(this);
         }
 
         private double value(int progress) {
@@ -318,12 +240,6 @@ final class VirtualSurroundTuning {
             final int progress = (int) Math.round((value - min) / step);
             seekBar.setProgress(progress);
             label.setText(format.format(value(progress)));
-        }
-
-        void setEnabled(boolean enabled) {
-            seekBar.setEnabled(enabled);
-            label.setAlpha(enabled ? 1f : 0.4f);
-            seekBar.setAlpha(enabled ? 1f : 0.4f);
         }
     }
 

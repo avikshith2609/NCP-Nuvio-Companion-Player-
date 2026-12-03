@@ -26,15 +26,6 @@
     <item>0</item>
   </string-array>
 
-  <string-array name="virtual_surround_room_entries">
-    <item>@string/virtual_surround_room_virtual</item>
-  </string-array>
-
-  <!-- Room keys (Prefs.ROOM_VIRTUAL); imported HeSuVi files are added at run time -->
-  <string-array name="virtual_surround_room_values">
-    <item>custom</item>
-  </string-array>
-
   <string-array name="virtual_surround_dialogue_entries">
     <item>@string/virtual_surround_dialogue_normal</item>
     <item>@string/virtual_surround_dialogue_clearer</item>

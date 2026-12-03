@@ -102,7 +102,6 @@ import androidx.media3.ui.SubtitleView;
 import androidx.media3.ui.TimeBar;
 
 import com.brouken.player.audio.AudioRoutes;
-import com.brouken.player.audio.HesuviResponses;
 import com.brouken.player.audio.RoomModel;
 import com.brouken.player.audio.VirtualSurroundAudioProcessor;
 import com.brouken.player.dovi.DoviConvertingExtractorsFactory;
@@ -163,7 +162,6 @@ public class PlayerActivity extends Activity {
     private static final int REQUEST_CHOOSER_SUBTITLE_MEDIASTORE = 21;
     private static final int REQUEST_SETTINGS = 100;
     private static final int REQUEST_SYSTEM_CAPTIONS = 200;
-    private static final int REQUEST_CHOOSER_HESUVI = 300;
     public static final int CONTROLLER_TIMEOUT = 3500;
     private static final String ACTION_MEDIA_CONTROL = "media_control";
     private static final String EXTRA_CONTROL_TYPE = "control_type";
@@ -1205,10 +1203,6 @@ public class PlayerActivity extends Activity {
         } else if (requestCode == REQUEST_SETTINGS) {
             mPrefs.loadUserPreferences();
             updateSubtitleStyle(this);
-        } else if (requestCode == REQUEST_CHOOSER_HESUVI) {
-            if (resultCode == RESULT_OK && data != null && data.getData() != null) {
-                importHesuvi(data.getData());
-            }
         } else {
             super.onActivityResult(requestCode, resultCode, data);
         }
@@ -1561,19 +1555,12 @@ public class PlayerActivity extends Activity {
             text = getString(R.string.virtual_surround_off);
         } else if (!virtualSurround.isHeadphonesConnected()) {
             text = getString(R.string.virtual_surround_no_headphones);
+        } else if (Prefs.getBundledProfile(this) != null) {
+            text = getString(R.string.virtual_surround_on_profile);
         } else {
-            text = getString(R.string.virtual_surround_on, getRoomName());
+            text = getString(R.string.virtual_surround_on, getString(R.string.virtual_surround_room_virtual));
         }
         Utils.showText(playerView, text);
-    }
-
-    /** Name of the room in use. */
-    private String getRoomName() {
-        final String key = mPrefs.virtualSurroundRoom;
-        if (key != null && key.startsWith(Prefs.ROOM_FILE_PREFIX)) {
-            return getString(R.string.virtual_surround_room_file, key.substring(Prefs.ROOM_FILE_PREFIX.length()));
-        }
-        return getString(R.string.virtual_surround_room_virtual);
     }
 
     /** Live tuning of the virtual surround (long press on its button). */
@@ -1605,69 +1592,10 @@ public class PlayerActivity extends Activity {
                     }
 
                     @Override
-                    public void onImportRequested() {
-                        final Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
-                        intent.addCategory(Intent.CATEGORY_OPENABLE);
-                        intent.setType("*/*");
-                        safelyStartActivityForResult(intent, REQUEST_CHOOSER_HESUVI);
-                    }
-
-                    @Override
                     public void onClosed() {
                         resetHideCallbacks();
                     }
                 });
-    }
-
-    /**
-     * Copies a HeSuVi file (14 channel WAV) into the private storage of the app and selects it as
-     * the virtual surround room.
-     */
-    private void importHesuvi(Uri uri) {
-        String name = Utils.getFileName(this, uri);
-        if (name == null || name.trim().isEmpty()) {
-            name = "hesuvi";
-        }
-        name = name.replaceAll("[^A-Za-z0-9 ._()-]", "_").trim();
-        final File target = Prefs.getHesuviFile(this, name);
-        final File temp = new File(target.getPath() + ".tmp");
-        try {
-            try (java.io.InputStream in = getContentResolver().openInputStream(uri);
-                 java.io.OutputStream out = new java.io.FileOutputStream(temp)) {
-                if (in == null) {
-                    throw new java.io.IOException("Cannot open the file");
-                }
-                final byte[] buffer = new byte[64 * 1024];
-                long total = 0;
-                int n;
-                while ((n = in.read(buffer)) > 0) {
-                    total += n;
-                    if (total > 64L * 1024 * 1024) {
-                        throw new java.io.IOException("File too large");
-                    }
-                    out.write(buffer, 0, n);
-                }
-            }
-            try (java.io.InputStream in = new java.io.BufferedInputStream(new java.io.FileInputStream(temp))) {
-                HesuviResponses.validate(in);
-            }
-            if (target.exists() && !target.delete()) {
-                throw new java.io.IOException("Cannot replace " + target.getName());
-            }
-            if (!temp.renameTo(target)) {
-                throw new java.io.IOException("Cannot save " + target.getName());
-            }
-            mPrefs.updateVirtualSurroundRoom(Prefs.ROOM_FILE_PREFIX + name);
-            if (virtualSurround != null) {
-                virtualSurround.setRoom(mPrefs.getVirtualSurroundRoomModel());
-            }
-            Toast.makeText(this, getString(R.string.virtual_surround_import_done, name), Toast.LENGTH_LONG).show();
-        } catch (Exception e) {
-            //noinspection ResultOfMethodCallIgnored
-            temp.delete();
-            Toast.makeText(this, getString(R.string.virtual_surround_import_failed, String.valueOf(e.getMessage())),
-                    Toast.LENGTH_LONG).show();
-        }
     }
 
     /**

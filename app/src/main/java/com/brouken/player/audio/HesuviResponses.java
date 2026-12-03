@@ -1,5 +1,7 @@
 package com.brouken.player.audio;
 
+import android.content.res.AssetManager;
+
 import java.io.BufferedInputStream;
 import java.io.File;
 import java.io.FileInputStream;
@@ -42,23 +44,36 @@ public final class HesuviResponses extends RoomModel {
         }
     };
 
-    private final File file;
-    private final String key;
-
-    public HesuviResponses(File file) {
-        this.file = file;
-        this.key = "hesuvi:" + file.getAbsolutePath() + ":" + file.length() + ":" + file.lastModified();
+    /** Opens the content of the file (again at every load). */
+    interface Source {
+        InputStream open() throws IOException;
     }
 
-    public File getFile() {
-        return file;
+    private final String name;
+    private final String key;
+    private final Source source;
+
+    private HesuviResponses(String fileName, String key, Source source) {
+        final int dot = fileName.lastIndexOf('.');
+        this.name = dot > 0 ? fileName.substring(0, dot) : fileName;
+        this.key = key;
+        this.source = source;
+    }
+
+    public HesuviResponses(File file) {
+        this(file.getName(), "hesuvi:" + file.getAbsolutePath() + ":" + file.length() + ":" + file.lastModified(),
+                () -> new FileInputStream(file));
+    }
+
+    /** A file in the assets of the app, e.g. {@code "virtual_surround/profile.wav"}. */
+    public static HesuviResponses fromAsset(AssetManager assets, String path) {
+        final int slash = path.lastIndexOf('/');
+        return new HesuviResponses(path.substring(slash + 1), "asset:" + path, () -> assets.open(path));
     }
 
     /** File name without extension. */
     public String getName() {
-        final String name = file.getName();
-        final int dot = name.lastIndexOf('.');
-        return dot > 0 ? name.substring(0, dot) : name;
+        return name;
     }
 
     @Override
@@ -86,18 +101,13 @@ public final class HesuviResponses extends RoomModel {
             }
         }
         final Data data;
-        try (InputStream in = new BufferedInputStream(new FileInputStream(file))) {
+        try (InputStream in = new BufferedInputStream(source.open())) {
             data = parse(in);
         }
         synchronized (CACHE) {
             CACHE.put(key, data);
         }
         return data;
-    }
-
-    /** Checks that a file can be used, e.g. before importing it. */
-    public static void validate(InputStream in) throws IOException {
-        parse(in);
     }
 
     static Data parse(InputStream in) throws IOException {

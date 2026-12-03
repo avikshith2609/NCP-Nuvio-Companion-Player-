@@ -55,15 +55,6 @@
             app:title="@string/pref_virtual_surround" />
 
         <ListPreference
-            app:defaultValue="custom"
-            app:dependency="virtualSurround"
-            app:entries="@array/virtual_surround_room_entries"
-            app:entryValues="@array/virtual_surround_room_values"
-            app:key="virtualSurroundRoom"
-            app:title="@string/pref_virtual_surround_room"
-            app:useSimpleSummaryProvider="true" />
-
-        <ListPreference
             app:defaultValue="3"
             app:dependency="virtualSurround"
             app:entries="@array/virtual_surround_dialogue_entries"

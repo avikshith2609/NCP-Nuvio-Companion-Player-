@@ -3,6 +3,7 @@ package com.brouken.player;
 import android.content.ContentResolver;
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.content.res.AssetManager;
 import android.net.Uri;
 import android.preference.PreferenceManager;
 
@@ -19,10 +20,10 @@ import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.ObjectInputStream;
 import java.io.ObjectOutputStream;
-import java.util.ArrayList;
-import java.util.Collections;
+import java.io.IOException;
+import java.util.Arrays;
 import java.util.LinkedHashMap;
-import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 
 class Prefs {
@@ -61,6 +62,7 @@ class Prefs {
     private static final String PREF_KEY_SUBTITLE_STYLE_EMBEDDED = "subtitleStyleEmbedded";
     private static final String PREF_KEY_SUBTITLE_STYLE_BOLD = "subtitleStyleBold";
     private static final String PREF_KEY_VIRTUAL_SURROUND = "virtualSurround";
+    /** Previously used: the room chosen among presets and imported HeSuVi files (up to 1.0.50). */
     private static final String PREF_KEY_VIRTUAL_SURROUND_ROOM = "virtualSurroundRoom";
     private static final String PREF_KEY_VIRTUAL_SURROUND_DIALOGUE = "virtualSurroundDialogue";
     private static final String PREF_KEY_VIRTUAL_SURROUND_CUSTOM = "virtualSurroundCustom";
@@ -103,7 +105,6 @@ class Prefs {
     public boolean subtitleStyleEmbedded = true;
     public boolean subtitleStyleBold = false;
     public boolean virtualSurround = false;
-    public String virtualSurroundRoom = ROOM_VIRTUAL;
     /** Dialogue boost of the virtual surround, dB. */
     public int virtualSurroundDialogue = 3;
     /** The built-in virtual room, as tuned by the listener. */
@@ -164,6 +165,19 @@ class Prefs {
                             DoviDeviceSupport.get().isHdr10PlusConversionUseful(context))
                     .apply();
         }
+        // Imported HeSuVi files are no longer used (up to 1.0.50): remove them
+        if (sharedPreferences.contains(PREF_KEY_VIRTUAL_SURROUND_ROOM)) {
+            sharedPreferences.edit().remove(PREF_KEY_VIRTUAL_SURROUND_ROOM).apply();
+            final File[] files = new File(context.getFilesDir(), "hesuvi").listFiles();
+            if (files != null) {
+                for (File file : files) {
+                    //noinspection ResultOfMethodCallIgnored
+                    file.delete();
+                }
+            }
+            //noinspection ResultOfMethodCallIgnored
+            new File(context.getFilesDir(), "hesuvi").delete();
+        }
     }
 
     public void loadUserPreferences() {
@@ -183,7 +197,6 @@ class Prefs {
         subtitleStyleEmbedded = mSharedPreferences.getBoolean(PREF_KEY_SUBTITLE_STYLE_EMBEDDED, subtitleStyleEmbedded);
         subtitleStyleBold = mSharedPreferences.getBoolean(PREF_KEY_SUBTITLE_STYLE_BOLD, subtitleStyleBold);
         virtualSurround = mSharedPreferences.getBoolean(PREF_KEY_VIRTUAL_SURROUND, virtualSurround);
-        virtualSurroundRoom = mSharedPreferences.getString(PREF_KEY_VIRTUAL_SURROUND_ROOM, virtualSurroundRoom);
         try {
             virtualSurroundDialogue = Integer.parseInt(mSharedPreferences.getString(PREF_KEY_VIRTUAL_SURROUND_DIALOGUE,
                     String.valueOf(virtualSurroundDialogue)));
@@ -192,12 +205,6 @@ class Prefs {
         }
         virtualSurroundCustom = RoomParams.parse(mSharedPreferences.getString(PREF_KEY_VIRTUAL_SURROUND_CUSTOM, null),
                 RoomParams.DEFAULT);
-    }
-
-    /** Room chosen from the player (virtual surround tuning). */
-    public void updateVirtualSurroundRoom(String room) {
-        virtualSurroundRoom = room;
-        mSharedPreferences.edit().putString(PREF_KEY_VIRTUAL_SURROUND_ROOM, room).apply();
     }
 
     /** Room tuned from the player: becomes the custom room. */
@@ -211,49 +218,43 @@ class Prefs {
         mSharedPreferences.edit().putString(PREF_KEY_VIRTUAL_SURROUND_DIALOGUE, String.valueOf(decibels)).apply();
     }
 
-    /** Room key of the built-in virtual room (tunable). */
-    static final String ROOM_VIRTUAL = "custom";
-    /** Room key of an imported HeSuVi file: this prefix and the file name without extension. */
-    static final String ROOM_FILE_PREFIX = "file:";
+    /**
+     * Folder, in the assets of the app, of a profile built into the app: a HeSuVi style 14 channel
+     * WAV file, whose name (without extension) is shown in the player. Optional: without it the
+     * virtual surround uses the built-in virtual room. The repository holds none (see README).
+     */
+    static final String BUNDLED_PROFILE_DIR = "virtual_surround";
 
-    /** The room in use: an imported HeSuVi file, or the built-in virtual room. */
-    public RoomModel getVirtualSurroundRoomModel() {
-        if (virtualSurroundRoom != null && virtualSurroundRoom.startsWith(ROOM_FILE_PREFIX)) {
-            final File file = getHesuviFile(mContext, virtualSurroundRoom.substring(ROOM_FILE_PREFIX.length()));
-            if (file.isFile()) {
-                return new HesuviResponses(file);
-            }
-        }
-        // Also the rooms of older versions (studio, room, hall)
-        return virtualSurroundCustom;
-    }
+    private static HesuviResponses bundledProfile;
+    private static boolean bundledProfileChecked;
 
-    /** Folder of the imported HeSuVi files (private storage of the app). */
-    static File getHesuviDir(Context context) {
-        final File dir = new File(context.getFilesDir(), "hesuvi");
-        //noinspection ResultOfMethodCallIgnored
-        dir.mkdirs();
-        return dir;
-    }
-
-    static File getHesuviFile(Context context, String name) {
-        return new File(getHesuviDir(context), name + ".wav");
-    }
-
-    /** Names (without extension) of the imported HeSuVi files, sorted. */
-    static List<String> getHesuviNames(Context context) {
-        final List<String> names = new ArrayList<>();
-        final File[] files = getHesuviDir(context).listFiles();
-        if (files != null) {
-            for (File file : files) {
-                final String name = file.getName();
-                if (file.isFile() && name.endsWith(".wav")) {
-                    names.add(name.substring(0, name.length() - 4));
+    /** @return the profile built into the app, or null */
+    static synchronized HesuviResponses getBundledProfile(Context context) {
+        if (!bundledProfileChecked) {
+            bundledProfileChecked = true;
+            final AssetManager assets = context.getApplicationContext().getAssets();
+            try {
+                final String[] names = assets.list(BUNDLED_PROFILE_DIR);
+                if (names != null) {
+                    Arrays.sort(names);
+                    for (String name : names) {
+                        if (name.toLowerCase(Locale.ROOT).endsWith(".wav")) {
+                            bundledProfile = HesuviResponses.fromAsset(assets, BUNDLED_PROFILE_DIR + "/" + name);
+                            break;
+                        }
+                    }
                 }
+            } catch (IOException e) {
+                e.printStackTrace();
             }
         }
-        Collections.sort(names, String.CASE_INSENSITIVE_ORDER);
-        return names;
+        return bundledProfile;
+    }
+
+    /** The room in use: the profile built into the app if there is one, otherwise the virtual room. */
+    public RoomModel getVirtualSurroundRoomModel() {
+        final HesuviResponses bundled = getBundledProfile(mContext);
+        return bundled != null ? bundled : virtualSurroundCustom;
     }
 
     public void updateMedia(final Context context, final Uri uri, final String type) {

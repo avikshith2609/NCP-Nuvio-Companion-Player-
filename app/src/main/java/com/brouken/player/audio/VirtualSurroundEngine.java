@@ -443,7 +443,7 @@ public final class VirtualSurroundEngine {
         try {
             data = file.load();
         } catch (java.io.IOException e) {
-            throw new IllegalArgumentException("Cannot read " + file.getFile() + ": " + e.getMessage(), e);
+            throw new IllegalArgumentException("Cannot read " + file.getName() + ": " + e.getMessage(), e);
         }
         final float[][][] layout = HesuviResponses.forLayout(data, channelCount);
         final float[][][] responses = new float[layout.length][2][];
