@@ -31,12 +31,12 @@ In più DV Player usa sempre il **decoder Dolby Vision** per i video Dolby Visio
 ### Novità sperimentale: Dolby Vision → HDR10+
 Sui dispositivi **senza Dolby Vision ma con HDR10+** (per esempio Samsung e Google Pixel), DV Player può riprodurre i video Dolby Vision (profilo 7 MEL/FEL e profilo 8.1) come HDR10 con **metadati dinamici HDR10+** ricavati scena per scena da quelli Dolby Vision. Il risultato è un'approssimazione: migliore dell'HDR10 statico, ma non identico al Dolby Vision. Se il file contiene già metadati HDR10+, vengono usati quelli originali.
 
-### Novità: audio olografico per cuffie
-Con qualsiasi cuffia o auricolare (a filo, USB-C o Bluetooth) DV Player può far sentire l'audio come se arrivasse da **casse vere in una stanza**: i dialoghi dallo schermo davanti a te, i surround ai lati e dietro. Funziona con lo stereo e con il 5.1/7.1 decodificato dal player (AC3, E-AC3, DTS, TrueHD…). Ogni canale suona da una cassa virtuale in una stanza simulata: riflessioni e riverbero sono calcolati e filtrati con le risposte della testa artificiale MIT KEMAR; i bassi restano asciutti. La stanza virtuale integrata si regola a orecchio.
+### Novità: audio olografico 7.1 per cuffie
+Con qualsiasi cuffia o auricolare (a filo, USB-C o Bluetooth) DV Player può far sentire l'audio come se arrivasse da **casse vere intorno a te**: i dialoghi dallo schermo davanti, i surround ai lati e dietro. Funziona con lo stereo e con il 5.1/7.1 decodificato dal player (AC3, E-AC3, DTS, TrueHD…).
 - Si attiva in **Audio olografico per cuffie**, nella sezione *Audio olografico (cuffie)* delle impostazioni.
-- Nel player compare l'icona del surround: **toccala** per confrontare con l'audio originale, **tienila premuta** per regolare l'ambiente a orecchio (distanza, larghezza e altezza delle casse, stanza, riverbero, brillantezza, dialoghi): le modifiche si sentono subito e restano salvate; *Ripristina predefiniti* riporta tutto ai valori iniziali.
-- **Profilo misurato, per una build personale**: un file WAV a 14 canali nel formato di [HeSuVi](https://hesuvi.sourceforge.io/) (per esempio una tua cattura di un virtualizzatore hardware, vedi `tools/capture`) messo in `app/src/main/assets/virtual_surround/` prende il posto della stanza virtuale e si sente così com'è stato misurato, senza regolazioni né rinforzo dei dialoghi. Quella cartella è esclusa da git: il repository e le build pubbliche non contengono profili.
-- **Dialoghi**: *In primo piano* (+3 dB, predefinito) o *Molto in primo piano* (+6 dB) alza il canale centrale del 5.1/7.1 e, nello stereo, la voce al centro del mix.
+- Nel player compare l'icona del surround: **toccala** per confrontare con l'audio originale.
+- Le versioni pubblicate qui usano un **profilo misurato** incorporato nell'app: un file WAV a 14 canali nel formato di [HeSuVi](https://hesuvi.sourceforge.io/) (`app/src/main/assets/virtual_surround/`, catturato con gli strumenti di `tools/capture`). Si sente così com'è stato misurato, senza regolazioni né rinforzo dei dialoghi.
+- Senza quel file (per esempio in una build propria) l'app usa una **stanza virtuale regolabile**, calcolata con le risposte della testa artificiale MIT KEMAR: tenendo premuta l'icona si regolano a orecchio distanza, larghezza e altezza delle casse, stanza, riverbero, brillantezza e dialoghi (*In primo piano* +3 dB o *Molto in primo piano* +6 dB). Per usare un altro profilo basta sostituire il file e compilare l'app.
 - Disattiva l'audio spaziale del telefono e delle cuffie (e quello integrato, se gli auricolari lo hanno), altrimenti l'effetto viene applicato due volte.
 - Senza cuffie l'audio torna normale; con uscita HDMI verso TV o amplificatore l'effetto non interviene.
 
@@ -63,7 +63,7 @@ Avvia un video, tocca lo schermo e **tieni premuta** l'icona dell'ingranaggio �
 - File e flussi progressivi (MKV, MP4, TS); non HLS/DASH. I contenuti cifrati non vengono convertiti.
 - Serve un dispositivo con decoder Dolby Vision profilo 8; altrimenti il video viene riprodotto in HDR10.
 
-Provato su: Lenovo Tab P12 Pro (Snapdragon 870). **Hai provato DV Player sul tuo dispositivo? [Facci sapere com'è andata](../../issues/new?template=device_report.yml)**, anche se funziona: ci aiuta a capire su quali telefoni e TV box il Dolby Vision si attiva.
+Provato su: Lenovo Tab P12 Pro (Snapdragon 870, Dolby Vision) e Google Pixel 8 Pro (HDR10+). **Hai provato DV Player sul tuo dispositivo? [Facci sapere com'è andata](../../issues/new?template=device_report.yml)**, anche se funziona: ci aiuta a capire su quali telefoni e TV box il Dolby Vision si attiva.
 
 ### Sostieni il progetto
 DV Player è gratuito e senza pubblicità. Se ti è utile, puoi sostenerne lo sviluppo con una donazione libera su PayPal: **[paypal.me/imperatore31](https://paypal.me/imperatore31)**. Grazie!
@@ -88,12 +88,12 @@ DV Player also always uses the **Dolby Vision decoder** for Dolby Vision videos,
 ### New, experimental: Dolby Vision → HDR10+
 On devices **without Dolby Vision but with HDR10+** (e.g. Samsung and Google Pixel), DV Player can play Dolby Vision videos (profile 7 MEL/FEL and profile 8.1) as HDR10 with **HDR10+ dynamic metadata** derived scene by scene from the Dolby Vision metadata. It is an approximation: better than static HDR10, but not identical to Dolby Vision. If the file already carries HDR10+ metadata, the original metadata is used.
 
-### New: virtual surround for headphones
-With any headphones or earphones (wired, USB-C or Bluetooth) DV Player can make the audio sound as if it came from **real speakers in a room**: the dialogue from the screen in front of you, the surrounds at the sides and behind. It works with stereo and with 5.1/7.1 decoded by the player (AC3, E-AC3, DTS, TrueHD…). Every channel plays from a virtual speaker in a simulated room: reflections and reverb are computed and filtered with the head-related responses of the MIT KEMAR dummy head; the bass stays dry. The built-in virtual room can be tuned by ear.
+### New: 7.1 virtual surround for headphones
+With any headphones or earphones (wired, USB-C or Bluetooth) DV Player can make the audio sound as if it came from **real speakers around you**: the dialogue from the screen in front, the surrounds at the sides and behind. It works with stereo and with 5.1/7.1 decoded by the player (AC3, E-AC3, DTS, TrueHD…).
 - Enable **Virtual surround for headphones** in the *Headphone virtual surround* section of the settings.
-- A surround icon appears in the player: **tap** it to compare with the original sound, **long press** it to tune the room by ear (speaker distance, width and height, room, reverb, brightness, dialogue): changes are heard right away and are saved; *Restore defaults* brings everything back to the initial values.
-- **Measured profile, for a personal build**: a 14 channel WAV in the [HeSuVi](https://hesuvi.sourceforge.io/) format (e.g. your own capture of a hardware virtualizer, see `tools/capture`) placed in `app/src/main/assets/virtual_surround/` replaces the virtual room and is played as measured, with no tuning and no dialogue boost. That folder is excluded from git: the repository and the public builds contain no profile.
-- **Dialogue**: *Forward* (+3 dB, default) or *Well forward* (+6 dB) raises the centre channel of 5.1/7.1 and, in stereo, the voice in the middle of the mix.
+- A surround icon appears in the player: **tap** it to compare with the original sound.
+- The builds published here use a **measured profile** built into the app: a 14 channel WAV in the [HeSuVi](https://hesuvi.sourceforge.io/) format (`app/src/main/assets/virtual_surround/`, captured with the tools in `tools/capture`). It is played as measured, with no tuning and no dialogue boost.
+- Without that file (e.g. in your own build) the app uses a **tunable virtual room**, computed with the head-related responses of the MIT KEMAR dummy head: a long press on the icon tunes by ear the speaker distance, width and height, room, reverb, brightness and dialogue (*Forward* +3 dB or *Well forward* +6 dB). To use another profile, replace the file and build the app.
 - Turn off the spatial audio of the phone and of the headphones (and the built-in one, if your earphones have it), otherwise the effect is applied twice.
 - Without headphones the audio is the normal one; with HDMI output to a TV or receiver the effect stays off.
 
@@ -120,7 +120,7 @@ Start a video, tap the screen and **long press** the ⚙️ gear icon at the bot
 - Progressive files/streams (MKV, MP4, TS); not HLS/DASH. Encrypted content is not converted.
 - A device with a Dolby Vision profile 8 decoder is required; otherwise the video plays as HDR10.
 
-Tested on: Lenovo Tab P12 Pro (Snapdragon 870). **Tried DV Player on your device? [Let us know how it went](../../issues/new?template=device_report.yml)**, even if it works: it helps us learn on which phones and TV boxes Dolby Vision kicks in.
+Tested on: Lenovo Tab P12 Pro (Snapdragon 870, Dolby Vision) and Google Pixel 8 Pro (HDR10+). **Tried DV Player on your device? [Let us know how it went](../../issues/new?template=device_report.yml)**, even if it works: it helps us learn on which phones and TV boxes Dolby Vision kicks in.
 
 ### Support the project
 DV Player is free and ad-free. If you find it useful, you can support its development with a donation of any amount on PayPal: **[paypal.me/imperatore31](https://paypal.me/imperatore31)**. Thank you!
@@ -134,6 +134,7 @@ DV Player is free and ad-free. If you find it useful, you can support its develo
 - **[hdr10plus_tool](https://github.com/quietvoid/hdr10plus_tool)** by quietvoid – MIT License. The HDR10+ code in `app/src/main/java/com/brouken/player/dovi/Hdr10PlusMetadata.java` is a Java port of parts of its `hdr10plus` crate and is tested against its reference files.
 - **[AndroidX Media3](https://github.com/androidx/media)** – Apache License 2.0. FFmpeg audio decoders – LGPL.
 - **MIT KEMAR HRTF measurements** by Bill Gardner and Keith Martin, MIT Media Lab, 1994 ("HRTF measurements of a KEMAR", JASA 97 (6), 1995) – free to use with attribution. The headphone virtual surround uses a processed copy (`app/src/main/assets/hrir_kemar.bin`, see [`tools/hrtf`](tools/hrtf)).
+- The measured headphone profile (`app/src/main/assets/virtual_surround/`) was captured by the author of DV Player with the tools in [`tools/capture`](tools/capture).
 - The code added by DV Player is released under the Unlicense, like Just Player, except for the parts derived from dovi_tool and hdr10plus_tool (MIT).
 
 Dolby, Dolby Vision and the double-D symbol are trademarks of Dolby Laboratories. HDR10+ is a trademark of HDR10+ Technologies, LLC. DV Player is not affiliated with or endorsed by Dolby Laboratories or by the author of Just Player.
