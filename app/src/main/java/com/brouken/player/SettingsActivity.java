@@ -104,6 +104,18 @@ public class SettingsActivity extends AppCompatActivity {
                         getString(!doviSupport.hdr10PlusDecoders.isEmpty() ? R.string.dv_supported : R.string.dv_not_supported)));
             }
 
+            // Profile built into the app: played as measured, no dialogue boost
+            if (Prefs.getBundledProfile(requireContext()) != null) {
+                Preference preferenceVirtualSurround = findPreference("virtualSurround");
+                if (preferenceVirtualSurround != null) {
+                    preferenceVirtualSurround.setSummary(R.string.pref_virtual_surround_summary_profile);
+                }
+                Preference preferenceDialogue = findPreference("virtualSurroundDialogue");
+                if (preferenceDialogue != null) {
+                    preferenceDialogue.setVisible(false);
+                }
+            }
+
             Preference preferenceAutoPiP = findPreference("autoPiP");
             if (preferenceAutoPiP != null) {
                 preferenceAutoPiP.setEnabled(Utils.isPiPSupported(this.getContext()));
