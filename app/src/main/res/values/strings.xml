@@ -114,6 +114,7 @@
     <string name="virtual_surround_tuning_height">Screen height: %1$.0f°</string>
     <string name="virtual_surround_tuning_dialogue">Dialogue: +%1$d dB</string>
     <string name="virtual_surround_tuning_close">Close</string>
+    <string name="virtual_surround_tuning_reset">Restore defaults</string>
+    <string name="pref_virtual_surround_summary_profile">Plays the audio through virtual speakers around you, with the dialogue coming from the screen, using the measured profile built into the app: stereo, 5.1 and 7.1. Works with any wired, USB or Bluetooth headphones; turn off the spatial audio of the phone and of the headphones. In the player, tap the button to compare with the original sound.</string>
     <string name="virtual_surround_on_profile">Virtual surround on</string>
-    <string name="virtual_surround_tuning_profile">Measured profile built into the app: there is no room to tune.</string>
 </resources>

@@ -480,7 +480,13 @@ public class PlayerActivity extends Activity {
             resetHideCallbacks();
         });
         buttonVirtualSurround.setOnLongClickListener(view -> {
-            if (virtualSurround != null) {
+            if (virtualSurround == null) {
+                return true;
+            }
+            if (Prefs.getBundledProfile(this) != null) {
+                // The built-in profile is played as measured: nothing to tune
+                showVirtualSurroundState();
+            } else {
                 showVirtualSurroundTuning();
             }
             return true;
@@ -1286,7 +1292,7 @@ public class PlayerActivity extends Activity {
                 : null;
         if (virtualSurround != null) {
             virtualSurround.setUserBypassed(virtualSurroundBypassed);
-            virtualSurround.setDialogueBoost(mPrefs.virtualSurroundDialogue);
+            virtualSurround.setDialogueBoost(mPrefs.getVirtualSurroundDialogue());
             // Prefer the multichannel tracks even without a spatializer: they are rendered here
             trackSelector.setParameters(trackSelector.buildUponParameters()
                     .setConstrainAudioChannelCountToDeviceCapabilities(false));

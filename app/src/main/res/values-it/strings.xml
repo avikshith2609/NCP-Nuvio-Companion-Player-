@@ -113,6 +113,7 @@
     <string name="virtual_surround_tuning_height">Altezza dello schermo: %1$.0f°</string>
     <string name="virtual_surround_tuning_dialogue">Dialoghi: +%1$d dB</string>
     <string name="virtual_surround_tuning_close">Chiudi</string>
+    <string name="virtual_surround_tuning_reset">Ripristina predefiniti</string>
+    <string name="pref_virtual_surround_summary_profile">Riproduce l\'audio con casse virtuali intorno a te, con i dialoghi che arrivano dallo schermo, usando il profilo misurato incorporato nell\'app: stereo, 5.1 e 7.1. Funziona con qualsiasi cuffia a filo, USB o Bluetooth; disattiva l\'audio spaziale del telefono e delle cuffie. Nel player tocca il pulsante per confrontare con l\'audio originale.</string>
     <string name="virtual_surround_on_profile">Audio olografico attivo</string>
-    <string name="virtual_surround_tuning_profile">Profilo misurato incorporato nell\'app: la stanza non si regola.</string>
 </resources>

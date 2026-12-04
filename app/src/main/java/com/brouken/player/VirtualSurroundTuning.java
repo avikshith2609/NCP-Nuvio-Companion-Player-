@@ -6,6 +6,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.util.TypedValue;
 import android.view.ViewGroup;
+import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.SeekBar;
@@ -16,9 +17,10 @@ import com.brouken.player.audio.RoomModel;
 import com.brouken.player.audio.RoomParams;
 
 /**
- * Live tuning of the headphone virtual surround, from the player: effect on / off, dialogue, and
- * every value of the virtual room, heard a moment after each change and saved in the preferences.
- * With a profile built into the app (measured responses) there is no room to tune.
+ * Live tuning of the headphone virtual surround (virtual room), from the player: effect on / off,
+ * every value of the room and the dialogue, heard a moment after each change and saved in the
+ * preferences; a button restores the defaults. Not used with a profile built into the app, which
+ * is played as measured.
  */
 final class VirtualSurroundTuning {
 
@@ -41,8 +43,6 @@ final class VirtualSurroundTuning {
     private final Listener listener;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Runnable apply = this::apply;
-    /** A profile is built into the app: no room values. */
-    private final boolean bundledProfile;
 
     private RoomParams params;
     private boolean applyPending;
@@ -59,7 +59,6 @@ final class VirtualSurroundTuning {
         this.activity = activity;
         this.prefs = prefs;
         this.listener = listener;
-        bundledProfile = Prefs.getBundledProfile(activity) != null;
         params = prefs.virtualSurroundCustom;
     }
 
@@ -86,23 +85,13 @@ final class VirtualSurroundTuning {
         effect.setOnCheckedChangeListener((button, checked) -> listener.onEffectToggled(checked));
         layout.addView(effect);
 
-        if (bundledProfile) {
-            final TextView profile = label(layout);
-            profile.setText(R.string.virtual_surround_tuning_profile);
-        } else {
-            addRoomSliders(layout);
-        }
+        addRoomSliders(layout);
 
-        // Dialogue boost (also in the settings), for the virtual room and the profile
+        // Dialogue boost (also in the settings)
         final TextView dialogueLabel = label(layout);
         final SeekBar dialogue = new SeekBar(activity);
         dialogue.setMax(DIALOGUE_LEVELS.length - 1);
-        int dialogueIndex = 0;
-        for (int i = 0; i < DIALOGUE_LEVELS.length; i++) {
-            if (DIALOGUE_LEVELS[i] == prefs.virtualSurroundDialogue) {
-                dialogueIndex = i;
-            }
-        }
+        final int dialogueIndex = dialogueIndex(prefs.virtualSurroundDialogue);
         dialogue.setProgress(dialogueIndex);
         dialogueLabel.setText(activity.getString(R.string.virtual_surround_tuning_dialogue, DIALOGUE_LEVELS[dialogueIndex]));
         dialogue.setOnSeekBarChangeListener(new SimpleSeekBarListener() {
@@ -117,6 +106,22 @@ final class VirtualSurroundTuning {
             }
         });
         layout.addView(dialogue);
+
+        final Button reset = new Button(activity);
+        reset.setText(R.string.virtual_surround_tuning_reset);
+        reset.setOnClickListener(v -> {
+            prefs.resetVirtualSurround();
+            params = prefs.virtualSurroundCustom;
+            updateSliders();
+            dialogue.setProgress(dialogueIndex(prefs.virtualSurroundDialogue));
+            listener.onDialogueChanged(prefs.virtualSurroundDialogue);
+            handler.removeCallbacks(apply);
+            apply();
+        });
+        final LinearLayout.LayoutParams resetParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        resetParams.topMargin = Utils.dpToPx(16);
+        layout.addView(reset, resetParams);
 
         final ScrollView scrollView = new ScrollView(activity);
         scrollView.addView(layout);
@@ -174,6 +179,15 @@ final class VirtualSurroundTuning {
         applyPending = false;
         prefs.updateVirtualSurroundCustom(params);
         listener.onRoomChanged(params);
+    }
+
+    private static int dialogueIndex(int decibels) {
+        for (int i = 0; i < DIALOGUE_LEVELS.length; i++) {
+            if (DIALOGUE_LEVELS[i] == decibels) {
+                return i;
+            }
+        }
+        return 0;
     }
 
     private void updateSliders() {

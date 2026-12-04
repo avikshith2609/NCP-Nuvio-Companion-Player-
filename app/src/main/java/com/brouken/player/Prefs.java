@@ -105,8 +105,9 @@ class Prefs {
     public boolean subtitleStyleEmbedded = true;
     public boolean subtitleStyleBold = false;
     public boolean virtualSurround = false;
-    /** Dialogue boost of the virtual surround, dB. */
-    public int virtualSurroundDialogue = 3;
+    static final int DEFAULT_VIRTUAL_SURROUND_DIALOGUE = 3;
+    /** Dialogue boost of the virtual surround, dB (virtual room only). */
+    public int virtualSurroundDialogue = DEFAULT_VIRTUAL_SURROUND_DIALOGUE;
     /** The built-in virtual room, as tuned by the listener. */
     public RoomParams virtualSurroundCustom = RoomParams.DEFAULT;
 
@@ -201,7 +202,7 @@ class Prefs {
             virtualSurroundDialogue = Integer.parseInt(mSharedPreferences.getString(PREF_KEY_VIRTUAL_SURROUND_DIALOGUE,
                     String.valueOf(virtualSurroundDialogue)));
         } catch (NumberFormatException e) {
-            virtualSurroundDialogue = 3;
+            virtualSurroundDialogue = DEFAULT_VIRTUAL_SURROUND_DIALOGUE;
         }
         virtualSurroundCustom = RoomParams.parse(mSharedPreferences.getString(PREF_KEY_VIRTUAL_SURROUND_CUSTOM, null),
                 RoomParams.DEFAULT);
@@ -211,6 +212,24 @@ class Prefs {
     public void updateVirtualSurroundCustom(RoomParams room) {
         virtualSurroundCustom = room;
         mSharedPreferences.edit().putString(PREF_KEY_VIRTUAL_SURROUND_CUSTOM, room.serialize()).apply();
+    }
+
+    /** Virtual room and dialogue back to the defaults. */
+    public void resetVirtualSurround() {
+        virtualSurroundCustom = RoomParams.DEFAULT;
+        virtualSurroundDialogue = DEFAULT_VIRTUAL_SURROUND_DIALOGUE;
+        mSharedPreferences.edit()
+                .remove(PREF_KEY_VIRTUAL_SURROUND_CUSTOM)
+                .remove(PREF_KEY_VIRTUAL_SURROUND_DIALOGUE)
+                .apply();
+    }
+
+    /**
+     * Dialogue boost in use, dB: none with the profile built into the app, which is played as it
+     * was measured.
+     */
+    public int getVirtualSurroundDialogue() {
+        return getBundledProfile(mContext) != null ? 0 : virtualSurroundDialogue;
     }
 
     public void updateVirtualSurroundDialogue(int decibels) {
