@@ -78,6 +78,7 @@ import androidx.media3.common.TrackGroup;
 import androidx.media3.common.TrackSelectionOverride;
 import androidx.media3.common.TrackSelectionParameters;
 import androidx.media3.common.Tracks;
+import androidx.media3.datasource.DefaultDataSource;
 import androidx.media3.datasource.DefaultHttpDataSource;
 import androidx.media3.exoplayer.ExoPlaybackException;
 import androidx.media3.exoplayer.ExoPlayer;
@@ -154,6 +155,11 @@ public class PlayerActivity extends Activity {
     private boolean isScaling = false;
     private boolean isScaleStarting = false;
     private float scaleFactor = 1.0f;
+
+    // Network streams: more patient than Media3's 8 s, for servers that need time to deliver a
+    // part of a large file (e.g. the end of an MKV, where its index often is)
+    private static final int HTTP_CONNECT_TIMEOUT_MS = 15_000;
+    private static final int HTTP_READ_TIMEOUT_MS = 30_000;
 
     private static final int REQUEST_CHOOSER_VIDEO = 1;
     private static final int REQUEST_CHOOSER_SUBTITLE = 2;
@@ -1306,21 +1312,26 @@ public class PlayerActivity extends Activity {
                 .setExtensionRendererMode(mPrefs.decoderPriority);
 
         ExoPlayer.Builder playerBuilder = new ExoPlayer.Builder(this, renderersFactory)
-                .setTrackSelector(trackSelector)
-                .setMediaSourceFactory(new DefaultMediaSourceFactory(this, extractorsFactory));
+                .setTrackSelector(trackSelector);
 
+        // HTTP(S): longer timeouts, redirects between http and https followed (e.g. links that
+        // redirect to a download server), user:password@ in the address sent as Basic auth
+        final DefaultHttpDataSource.Factory httpDataSourceFactory = new DefaultHttpDataSource.Factory()
+                .setConnectTimeoutMs(HTTP_CONNECT_TIMEOUT_MS)
+                .setReadTimeoutMs(HTTP_READ_TIMEOUT_MS)
+                .setAllowCrossProtocolRedirects(true);
         if (haveMedia && isNetworkUri) {
             if (mPrefs.mediaUri.getScheme().toLowerCase().startsWith("http")) {
                 HashMap<String, String> headers = new HashMap<>();
                 String userInfo = mPrefs.mediaUri.getUserInfo();
                 if (userInfo != null && userInfo.length() > 0 && userInfo.contains(":")) {
                     headers.put("Authorization", "Basic " + Base64.encodeToString(userInfo.getBytes(), Base64.NO_WRAP));
-                    DefaultHttpDataSource.Factory defaultHttpDataSourceFactory = new DefaultHttpDataSource.Factory();
-                    defaultHttpDataSourceFactory.setDefaultRequestProperties(headers);
-                    playerBuilder.setMediaSourceFactory(new DefaultMediaSourceFactory(defaultHttpDataSourceFactory, extractorsFactory));
+                    httpDataSourceFactory.setDefaultRequestProperties(headers);
                 }
             }
         }
+        playerBuilder.setMediaSourceFactory(new DefaultMediaSourceFactory(
+                new DefaultDataSource.Factory(this, httpDataSourceFactory), extractorsFactory));
 
         player = playerBuilder.build();
 
@@ -2039,7 +2050,13 @@ public class PlayerActivity extends Activity {
             if (error instanceof ExoPlaybackException) {
                 final ExoPlaybackException exoPlaybackException = (ExoPlaybackException) error;
                 if (exoPlaybackException.type == ExoPlaybackException.TYPE_SOURCE) {
+                    // The file or stream could not be read: say why instead of stopping silently
                     releasePlayer(false);
+                    if (controllerVisible && controllerVisibleFully) {
+                        showError(exoPlaybackException);
+                    } else {
+                        errorToShow = exoPlaybackException;
+                    }
                     return;
                 }
                 if (controllerVisible && controllerVisibleFully) {
@@ -2347,26 +2364,27 @@ public class PlayerActivity extends Activity {
     }
 
     void showError(ExoPlaybackException error) {
-        final String errorGeneral = error.getLocalizedMessage();
-        String errorDetailed;
-
-        switch (error.type) {
-            case ExoPlaybackException.TYPE_SOURCE:
-                errorDetailed = error.getSourceException().getLocalizedMessage();
+        String errorGeneral = error.getLocalizedMessage();
+        if (error.type == ExoPlaybackException.TYPE_SOURCE) {
+            errorGeneral = getString(R.string.error_source);
+        }
+        // Error code and the chain of causes: enough to tell a network timeout from a server error
+        // or a file that can't be read
+        final StringBuilder errorDetailed = new StringBuilder(error.getErrorCodeName());
+        Throwable cause = error.getCause() != null ? error.getCause() : error;
+        for (int depth = 0; cause != null && depth < 5; depth++, cause = cause.getCause()) {
+            errorDetailed.append("\n\n").append(cause.getClass().getSimpleName());
+            if (cause.getLocalizedMessage() != null) {
+                errorDetailed.append(": ").append(cause.getLocalizedMessage());
+            }
+            if (cause.getCause() == cause) {
                 break;
-            case ExoPlaybackException.TYPE_RENDERER:
-                errorDetailed = error.getRendererException().getLocalizedMessage();
-                break;
-            case ExoPlaybackException.TYPE_UNEXPECTED:
-                errorDetailed = error.getUnexpectedException().getLocalizedMessage();
-                break;
-            case ExoPlaybackException.TYPE_REMOTE:
-            default:
-                errorDetailed = errorGeneral;
-                break;
+            }
         }
 
-        showSnack(errorGeneral, errorDetailed);
+        showSnack(errorGeneral, errorDetailed.toString());
+        // Long enough to tap Details
+        snackbar.setDuration(10_000);
     }
 
     void showSnack(final String textPrimary, final String textSecondary) {
