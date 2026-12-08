@@ -11,6 +11,10 @@ DV Player is an unofficial fork of [Just (Video) Player](https://github.com/mone
 
 **[🌐 Sito / Website](https://imperatore31.github.io/JustPlayerDV/)** · **[⬇️ Scarica l'ultima versione / Download the latest version](../../releases/latest)** · **[❤️ Sostieni il progetto / Support the project](https://paypal.me/imperatore31)**
 
+> **🆕 Novità / What's new – [1.0.62](../../releases/latest)**
+> - 🇮🇹 **Corretto:** i film Dolby Vision con la traccia video che ha un nome (frequente nei remux) non partivano. Ora partono. Se un video non si può leggere, adesso compare un messaggio con la causa. Streaming più tollerante con i server lenti. **Audio olografico 7.1 per cuffie.**
+> - 🇬🇧 **Fixed:** Dolby Vision movies whose video track has a name (common in remuxes) did not start. They do now. When a video can't be read, a message now tells why. More tolerant streaming with slow servers. **7.1 virtual surround for headphones.**
+
 ---
 
 ## Italiano
@@ -32,11 +36,9 @@ In più DV Player usa sempre il **decoder Dolby Vision** per i video Dolby Visio
 Sui dispositivi **senza Dolby Vision ma con HDR10+** (per esempio Samsung e Google Pixel), DV Player può riprodurre i video Dolby Vision (profilo 7 MEL/FEL e profilo 8.1) come HDR10 con **metadati dinamici HDR10+** ricavati scena per scena da quelli Dolby Vision. Il risultato è un'approssimazione: migliore dell'HDR10 statico, ma non identico al Dolby Vision. Se il file contiene già metadati HDR10+, vengono usati quelli originali.
 
 ### Novità: audio olografico 7.1 per cuffie
-Con qualsiasi cuffia o auricolare (a filo, USB-C o Bluetooth) DV Player può far sentire l'audio come se arrivasse da **casse vere intorno a te**: i dialoghi dallo schermo davanti, i surround ai lati e dietro. Funziona con lo stereo e con il 5.1/7.1 decodificato dal player (AC3, E-AC3, DTS, TrueHD…).
-- Si attiva in **Audio olografico per cuffie**, nella sezione *Audio olografico (cuffie)* delle impostazioni.
+Con qualsiasi cuffia o auricolare (a filo, USB-C o Bluetooth) DV Player può far sentire l'audio come se arrivasse da **casse vere intorno a te**: i dialoghi dallo schermo davanti, i surround ai lati e dietro. Funziona con lo stereo e con il 5.1/7.1 decodificato dal player (AC3, E-AC3, DTS, TrueHD…) e usa un profilo misurato incorporato nell'app.
+- Si attiva con **Audio olografico per cuffie**, nella sezione *Audio olografico (cuffie)* delle impostazioni. Non c'è altro da regolare.
 - Nel player compare l'icona del surround: **toccala** per confrontare con l'audio originale.
-- Le versioni pubblicate qui usano un **profilo misurato** incorporato nell'app: un file WAV a 14 canali nel formato di [HeSuVi](https://hesuvi.sourceforge.io/) (`app/src/main/assets/virtual_surround/`, catturato con gli strumenti di `tools/capture`). Si sente così com'è stato misurato, senza regolazioni né rinforzo dei dialoghi.
-- Senza quel file (per esempio in una build propria) l'app usa una **stanza virtuale regolabile**, calcolata con le risposte della testa artificiale MIT KEMAR: tenendo premuta l'icona si regolano a orecchio distanza, larghezza e altezza delle casse, stanza, riverbero, brillantezza e dialoghi (*In primo piano* +3 dB o *Molto in primo piano* +6 dB). Per usare un altro profilo basta sostituire il file e compilare l'app.
 - Disattiva l'audio spaziale del telefono e delle cuffie (e quello integrato, se gli auricolari lo hanno), altrimenti l'effetto viene applicato due volte.
 - Senza cuffie l'audio torna normale; con uscita HDMI verso TV o amplificatore l'effetto non interviene.
 
@@ -56,7 +58,8 @@ Avvia un video, tocca lo schermo e **tieni premuta** l'icona dell'ingranaggio �
 - **Converti Dolby Vision profilo 7 in 8.1**: attiva di default sui dispositivi che supportano il profilo 8 ma non il 7. Sotto è indicato cosa supporta il dispositivo.
 - **Converti Dolby Vision in HDR10+ (sperimentale)**: attiva di default sui dispositivi con HDR10+ ma senza Dolby Vision; ha la precedenza sulla conversione nel profilo 8.1.
 - **Mostra il formato HDR (stile TV)**: all'avvio di un video mostra per qualche secondo, in alto a sinistra, un'etichetta semitrasparente con il formato in uso: *Dolby Vision 8* (o il profilo nativo), *Dolby Vision 8 (7MEL)* / *Dolby Vision 8 (7FEL)* (profilo 7 convertito), *HDR10+ original* (metadati HDR10+ del file), *HDR10+ converted* (ricavati dal Dolby Vision), *HDR10* o *HLG*.
-- **Diagnostica Dolby Vision**: se attiva, alla prima pausa di un video Dolby Vision mostra il decoder usato, la modalità (Dolby Vision, HDR10+ o HDR10) e quanti metadati sono stati convertiti.
+- **Audio olografico per cuffie**: vedi sopra.
+- **Diagnostica Dolby Vision**: se attiva, a ogni pausa di un video Dolby Vision mostra il decoder usato, la modalità (Dolby Vision, HDR10+ o HDR10) e quanti metadati sono stati convertiti.
 
 ### Limiti
 - Solo profilo 7 a traccia singola (strato base + miglioramento + RPU nella stessa traccia, come nei remux MakeMKV). I file con lo strato di miglioramento in una traccia separata non sono supportati.
@@ -89,11 +92,9 @@ DV Player also always uses the **Dolby Vision decoder** for Dolby Vision videos,
 On devices **without Dolby Vision but with HDR10+** (e.g. Samsung and Google Pixel), DV Player can play Dolby Vision videos (profile 7 MEL/FEL and profile 8.1) as HDR10 with **HDR10+ dynamic metadata** derived scene by scene from the Dolby Vision metadata. It is an approximation: better than static HDR10, but not identical to Dolby Vision. If the file already carries HDR10+ metadata, the original metadata is used.
 
 ### New: 7.1 virtual surround for headphones
-With any headphones or earphones (wired, USB-C or Bluetooth) DV Player can make the audio sound as if it came from **real speakers around you**: the dialogue from the screen in front, the surrounds at the sides and behind. It works with stereo and with 5.1/7.1 decoded by the player (AC3, E-AC3, DTS, TrueHD…).
-- Enable **Virtual surround for headphones** in the *Headphone virtual surround* section of the settings.
+With any headphones or earphones (wired, USB-C or Bluetooth) DV Player can make the audio sound as if it came from **real speakers around you**: the dialogue from the screen in front, the surrounds at the sides and behind. It works with stereo and with 5.1/7.1 decoded by the player (AC3, E-AC3, DTS, TrueHD…) and uses a measured profile built into the app.
+- Enable **Virtual surround for headphones** in the *Headphone virtual surround* section of the settings. There is nothing else to tune.
 - A surround icon appears in the player: **tap** it to compare with the original sound.
-- The builds published here use a **measured profile** built into the app: a 14 channel WAV in the [HeSuVi](https://hesuvi.sourceforge.io/) format (`app/src/main/assets/virtual_surround/`, captured with the tools in `tools/capture`). It is played as measured, with no tuning and no dialogue boost.
-- Without that file (e.g. in your own build) the app uses a **tunable virtual room**, computed with the head-related responses of the MIT KEMAR dummy head: a long press on the icon tunes by ear the speaker distance, width and height, room, reverb, brightness and dialogue (*Forward* +3 dB or *Well forward* +6 dB). To use another profile, replace the file and build the app.
 - Turn off the spatial audio of the phone and of the headphones (and the built-in one, if your earphones have it), otherwise the effect is applied twice.
 - Without headphones the audio is the normal one; with HDMI output to a TV or receiver the effect stays off.
 
@@ -113,7 +114,8 @@ Start a video, tap the screen and **long press** the ⚙️ gear icon at the bot
 - **Convert Dolby Vision profile 7 to 8.1**: enabled by default on devices that support profile 8 but not profile 7. The device capabilities are shown below it.
 - **Convert Dolby Vision to HDR10+ (experimental)**: enabled by default on devices with HDR10+ but without Dolby Vision; takes precedence over the profile 8.1 conversion.
 - **Show the HDR format (TV style)**: when a video starts, a semi-transparent label in the top left corner shows the format in use for a few seconds: *Dolby Vision 8* (or the native profile), *Dolby Vision 8 (7MEL)* / *Dolby Vision 8 (7FEL)* (converted profile 7), *HDR10+ original* (the file's own HDR10+ metadata), *HDR10+ converted* (derived from Dolby Vision), *HDR10* or *HLG*.
-- **Dolby Vision diagnostics**: when enabled, the first pause of a Dolby Vision video shows the decoder in use, the mode (Dolby Vision, HDR10+ or HDR10) and how many RPUs were converted.
+- **Virtual surround for headphones**: see above.
+- **Dolby Vision diagnostics**: when enabled, every pause of a Dolby Vision video shows the decoder in use, the mode (Dolby Vision, HDR10+ or HDR10) and how many RPUs were converted.
 
 ### Limitations
 - Single-track profile 7 only (base layer + enhancement layer + RPU in one track, as in MakeMKV remuxes). Dual-track files are not supported.

@@ -3,8 +3,8 @@ name: Build DV Player APK
 on:
   push:
     branches: ['**']
-    # Documentation-only changes don't produce a new app version
-    paths-ignore: ['**.md', '.github/ISSUE_TEMPLATE/**', 'docs/**']
+    # Documentation, website, release notes and workflow changes don't produce a new app version
+    paths-ignore: ['**.md', '.github/ISSUE_TEMPLATE/**', 'docs/**', '.github/workflows/**', '.github/scripts/**']
   workflow_dispatch:
 
 permissions:
@@ -87,6 +87,11 @@ jobs:
           path: dist/*.apk
           if-no-files-found: error
 
+      # Release text: what's new (RELEASE_NOTES.md) and how to install
+      - name: Write the release text
+        if: github.ref == 'refs/heads/main'
+        run: sh .github/scripts/release-body.sh "1.0.${{ github.run_number }}" "${{ github.sha }}" > "$RUNNER_TEMP/release-body.md"
+
       # Only builds of main go to the Releases page. Older releases are kept (with their download
       # counts); make_latest makes /releases/latest point to the new one.
       - name: Publish the APK on the Releases page
@@ -97,11 +102,7 @@ jobs:
           target_commitish: ${{ github.sha }}
           name: DV Player 1.0.${{ github.run_number }}${{ steps.signing.outputs.official != 'true' && ' (test key)' || '' }}
           make_latest: true
-          body: |
-            **Italiano** – Scarica `DVPlayer-1.0.${{ github.run_number }}.apk` qui sotto e aprilo sul dispositivo Android per installarlo o aggiornarlo.
-            **English** – Download `DVPlayer-1.0.${{ github.run_number }}.apk` below and open it on your Android device to install or update.
-
-            Commit: ${{ github.sha }}
+          body_path: ${{ runner.temp }}/release-body.md
           files: dist/*.apk
 
       - uses: actions/upload-artifact@v4

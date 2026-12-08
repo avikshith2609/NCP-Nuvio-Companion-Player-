@@ -1,0 +1,47 @@
+name: Update release notes
+
+# Editing RELEASE_NOTES.md on main updates the text of the latest release, without building a new
+# APK. A push that also changes the app builds a new release instead, which gets the notes itself.
+on:
+  push:
+    branches: [main]
+    paths: ['RELEASE_NOTES.md']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  notes:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Check whether this push builds a new release
+        id: check
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          build=false
+          if [ "$GITHUB_EVENT_NAME" = "push" ] && [ -n "$BEFORE" ] && git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
+            # Same rules as paths-ignore in dv-apk.yml
+            for f in $(git diff --name-only "$BEFORE" "$GITHUB_SHA"); do
+              case "$f" in
+                *.md|.github/ISSUE_TEMPLATE/*|docs/*|.github/workflows/*|.github/scripts/*) ;;
+                *) build=true ;;
+              esac
+            done
+          fi
+          echo "build=$build" >> "$GITHUB_OUTPUT"
+
+      - name: Update the text of the latest release
+        if: steps.check.outputs.build != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag=$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName)
+          commit=$(git rev-list -n 1 "$tag")
+          sh .github/scripts/release-body.sh "${tag#v}" "$commit" > "$RUNNER_TEMP/release-body.md"
+          gh release edit "$tag" --repo "$GITHUB_REPOSITORY" --notes-file "$RUNNER_TEMP/release-body.md"
