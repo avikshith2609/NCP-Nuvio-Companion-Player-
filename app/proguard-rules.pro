@@ -34,3 +34,7 @@
 -keepclassmembers class androidx.media3.ui.PlayerControlView {
     private androidx.media3.ui.TrackNameProvider trackNameProvider;
 }
+
+# Keep class and method names readable (the code is open source anyway): the error details shown
+# in the player then say exactly where a problem happened, without a mapping file
+-dontobfuscate

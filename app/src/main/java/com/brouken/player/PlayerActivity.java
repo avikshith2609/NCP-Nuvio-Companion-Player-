@@ -2372,14 +2372,24 @@ public class PlayerActivity extends Activity {
         // or a file that can't be read
         final StringBuilder errorDetailed = new StringBuilder(error.getErrorCodeName());
         Throwable cause = error.getCause() != null ? error.getCause() : error;
+        Throwable rootCause = cause;
         for (int depth = 0; cause != null && depth < 5; depth++, cause = cause.getCause()) {
             errorDetailed.append("\n\n").append(cause.getClass().getSimpleName());
             if (cause.getLocalizedMessage() != null) {
                 errorDetailed.append(": ").append(cause.getLocalizedMessage());
             }
-            if (cause.getCause() == cause) {
-                break;
-            }
+            rootCause = cause;
+        }
+        // Where the root cause happened (class.method:line)
+        final StackTraceElement[] frames = rootCause.getStackTrace();
+        if (frames.length > 0) {
+            errorDetailed.append('\n');
+        }
+        for (int i = 0; i < Math.min(frames.length, 8); i++) {
+            final String className = frames[i].getClassName();
+            errorDetailed.append('\n').append(className.substring(className.lastIndexOf('.') + 1))
+                    .append('.').append(frames[i].getMethodName())
+                    .append(':').append(frames[i].getLineNumber());
         }
 
         showSnack(errorGeneral, errorDetailed.toString());
