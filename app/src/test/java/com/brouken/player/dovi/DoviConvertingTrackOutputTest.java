@@ -8,6 +8,7 @@ import androidx.media3.common.C;
 import androidx.media3.common.ColorInfo;
 import androidx.media3.common.DataReader;
 import androidx.media3.common.Format;
+import androidx.media3.common.Label;
 import androidx.media3.common.MimeTypes;
 import androidx.media3.common.util.ParsableByteArray;
 import androidx.media3.extractor.TrackOutput;
@@ -137,6 +138,40 @@ public class DoviConvertingTrackOutputTest {
         assertEquals("dvhe.08.06", capture.format.codecs);
         assertArrayEquals(concat(SC, VPS), capture.format.initializationData.get(0));
         assertTrue(DoviConvertingExtractorsFactory.isConvertedFormat(capture.format));
+    }
+
+    @Test
+    public void namedTrackGetsConsistentLabels() {
+        // A track with a name (Matroska "Name" element): the label is also in Format.labels, and
+        // Media3 rejects a label that is not one of the labels (IllegalStateException).
+        final Format named = profile7Format().buildUpon()
+                .setLabel("Disclosure Day")
+                .build();
+        final Format multi = profile7Format().buildUpon()
+                .setLabels(Arrays.asList(new Label("en", "Main"), new Label("it", "Principale")))
+                .build();
+        for (DoviSampleConverter.Mode mode : DoviSampleConverter.Mode.values()) {
+            final String suffix = mode == DoviSampleConverter.Mode.HDR10_PLUS
+                    ? DoviConvertingExtractorsFactory.LABEL_SUFFIX_HDR10_PLUS
+                    : DoviConvertingExtractorsFactory.LABEL_SUFFIX;
+
+            CapturingTrackOutput capture = new CapturingTrackOutput();
+            new DoviConvertingExtractorsFactory.ConvertingTrackOutput(capture, mode).format(named);
+            assertEquals("Disclosure Day - " + suffix, capture.format.label);
+            assertEquals(1, capture.format.labels.size());
+            assertEquals("Disclosure Day - " + suffix, capture.format.labels.get(0).value);
+
+            capture = new CapturingTrackOutput();
+            new DoviConvertingExtractorsFactory.ConvertingTrackOutput(capture, mode).format(multi);
+            // The default label (chosen by Media3 among the labels) keeps being one of them
+            assertEquals(multi.label + " - " + suffix, capture.format.label);
+            assertEquals("Main - " + suffix, capture.format.labels.get(0).value);
+            assertEquals("en", capture.format.labels.get(0).language);
+            assertEquals("Principale - " + suffix, capture.format.labels.get(1).value);
+        }
+        assertTrue(DoviConvertingExtractorsFactory.isConvertedFormat(
+                DoviConvertingExtractorsFactory.ConvertingTrackOutput.withLabelSuffix(
+                        named, DoviConvertingExtractorsFactory.LABEL_SUFFIX).build()));
     }
 
     @Test

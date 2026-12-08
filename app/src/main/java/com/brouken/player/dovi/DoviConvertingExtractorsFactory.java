@@ -7,6 +7,7 @@ import androidx.annotation.Nullable;
 import androidx.media3.common.C;
 import androidx.media3.common.DataReader;
 import androidx.media3.common.Format;
+import androidx.media3.common.Label;
 import androidx.media3.common.MimeTypes;
 import androidx.media3.common.util.ParsableByteArray;
 import androidx.media3.extractor.Extractor;
@@ -299,17 +300,15 @@ public final class DoviConvertingExtractorsFactory implements ExtractorsFactory 
             final Format converted;
             if (mode == DoviSampleConverter.Mode.HDR10_PLUS) {
                 // Plain HEVC (HDR10 base layer) with in-band HDR10+ metadata.
-                converted = format.buildUpon()
+                converted = withLabelSuffix(format, LABEL_SUFFIX_HDR10_PLUS)
                         .setSampleMimeType(MimeTypes.VIDEO_H265)
                         .setCodecs(null)
                         .setInitializationData(DoviSampleConverter.filterInitializationData(format.initializationData))
-                        .setLabel(appendLabel(format.label, LABEL_SUFFIX_HDR10_PLUS))
                         .build();
             } else {
-                converted = format.buildUpon()
+                converted = withLabelSuffix(format, LABEL_SUFFIX)
                         .setCodecs(DoviSampleConverter.convertCodecsString(format.codecs))
                         .setInitializationData(DoviSampleConverter.filterInitializationData(format.initializationData))
-                        .setLabel(appendLabel(format.label, LABEL_SUFFIX))
                         .build();
             }
             Log.i(TAG, "Converting Dolby Vision " + format.codecs + " to "
@@ -452,6 +451,21 @@ public final class DoviConvertingExtractorsFactory implements ExtractorsFactory 
 
         private static String appendLabel(@Nullable String label, String suffix) {
             return label == null ? suffix : label + " - " + suffix;
+        }
+
+        /**
+         * {@link Format#buildUpon()} with the suffix appended to the label and to every entry of
+         * {@link Format#labels}: Media3 requires the label to be one of the labels, so a track that
+         * has a name (e.g. a Matroska track name) can't get a new label alone.
+         */
+        static Format.Builder withLabelSuffix(Format format, String suffix) {
+            final List<Label> labels = new ArrayList<>(format.labels.size());
+            for (Label label : format.labels) {
+                labels.add(new Label(label.language, appendLabel(label.value, suffix)));
+            }
+            return format.buildUpon()
+                    .setLabels(labels)
+                    .setLabel(appendLabel(format.label, suffix));
         }
 
         private void forward(byte[] data, int offset, int length, int sampleDataPart) {
