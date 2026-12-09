@@ -1,4 +1,5 @@
 ### What's new
+- **Media info:** tap the screen to see the resolution, frame rate, codec and bitrate of the video, its HDR format (including Dolby Vision converted to profile 8.1 or to HDR10+) and the codec, channels and bitrate of the audio. The panel shows and hides with the controls. It replaces the HDR format label that appeared when a video started.
 - **New name and icon:** the app now shows up as **NCP** (Nuvio Companion Player), with a new icon.
 - **Centred dialogue on the built-in speakers:** 5.1 and 7.1 audio no longer leans to the left speakers. Dolby Digital Plus (E-AC-3) is mixed to stereo by the device's Dolby decoder, as for other apps; TrueHD, DTS and other audio decoded by the app is mixed to stereo by NCP, with the centre channel equally on both sides. Headphones, HDMI, Bluetooth and USB outputs still get every channel.
 - **More reliable audio:** when the device audio decoder fails on a file (e.g. with some Dolby Digital Plus tracks), the video restarts by itself from the same point with the app's audio decoder, instead of stopping with an error.

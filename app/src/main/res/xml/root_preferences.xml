@@ -128,12 +128,6 @@
             app:title="@string/pref_convert_dv_hdr10plus" />
 
         <SwitchPreferenceCompat
-            app:key="hdrBadge"
-            app:defaultValue="true"
-            app:summary="@string/pref_hdr_badge_summary"
-            app:title="@string/pref_hdr_badge" />
-
-        <SwitchPreferenceCompat
             app:key="mediaInfo"
             app:defaultValue="true"
             app:summary="@string/pref_media_info_summary"

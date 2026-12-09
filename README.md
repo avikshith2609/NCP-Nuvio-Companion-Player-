@@ -9,6 +9,7 @@
 **[⬇️ Download the latest version](../../releases/latest)** · **[Original DV Player](https://github.com/imperatore31/JustPlayerDV)** · **[Original website](https://imperatore31.github.io/JustPlayerDV/)**
 
 > **🆕 What's new – [latest version](../../releases/latest)**
+> - **Media info:** tap the screen to see the resolution, frame rate, codecs, HDR format and bitrates of what's playing, next to the controls.
 > - **New name and icon:** the app shows up as **NCP**, with a new icon.
 > - **Centred dialogue on the built-in speakers:** 5.1 and 7.1 audio (Dolby Digital Plus / E-AC-3, TrueHD, DTS…) no longer leans to the left speakers: it is mixed to stereo before it reaches them. Headphones, HDMI, Bluetooth and USB outputs still get every channel.
 > - **More reliable audio:** when the device audio decoder fails, the video restarts by itself with the app's one.
@@ -59,6 +60,14 @@ With any headphones or earphones (wired, USB-C or Bluetooth) NCP can make the au
 - Turn off the spatial audio of the phone and of the headphones (and the built-in one, if your earphones have it), otherwise the effect is applied twice.
 - Without headphones the audio is the normal one; with HDMI output to a TV or receiver the effect stays off.
 
+## Media info
+Tap the screen: next to the controls, a small panel in the top left corner shows what's playing. It hides with the controls, so nothing is drawn over the video while it plays.
+- **Video:** resolution, frame rate, codec (HEVC, AV1, H.264…) and bitrate.
+- **HDR:** *Dolby Vision* with its profile, *Dolby Vision 8.1 · converted from profile 7 MEL/FEL*, *HDR10+* (the file's own metadata), *HDR10+ · converted from Dolby Vision*, *HDR10*, *HLG* or *SDR*.
+- **Audio:** codec (Dolby Digital Plus, Dolby TrueHD, DTS…), channels (5.1, 7.1…), sample rate and bitrate.
+
+Most files (e.g. MKV remuxes) don't state the bitrate of each track, so NCP measures it from the file as it plays: the values shown are the average of the last few seconds around the playback position. Turn the panel off with **Show media info with the controls** in the settings.
+
 ## Installation
 1. On your Android device open the **[Releases](../../releases/latest)** page and download `NCP-….apk`.
 2. **If the official DV Player is installed, uninstall it first.** Builds of this fork are signed with a different key, so Android won't install them over the official app (uninstalling erases its settings).
@@ -75,7 +84,7 @@ NCP installs next to Just Player, it does not replace it. On the home screen and
 Start a video, tap the screen and **long press** the ⚙️ gear icon at the bottom right. At the end of the list:
 - **Convert Dolby Vision profile 7 to 8.1**: enabled by default on devices that support profile 8 but not profile 7. The device capabilities are shown below it.
 - **Convert Dolby Vision to HDR10+ (experimental)**: enabled by default on devices with HDR10+ but without Dolby Vision; takes precedence over the profile 8.1 conversion.
-- **Show the HDR format (TV style)**: when a video starts, a semi-transparent label in the top left corner shows the format in use for a few seconds: *Dolby Vision 8* (or the native profile), *Dolby Vision 8 (7MEL)* / *Dolby Vision 8 (7FEL)* (converted profile 7), *HDR10+ original* (the file's own HDR10+ metadata), *HDR10+ converted* (derived from Dolby Vision), *HDR10* or *HLG*.
+- **Show media info with the controls** (on by default): see [Media info](#media-info).
 - **Virtual surround for headphones**: see [Audio](#71-virtual-surround-for-headphones).
 - **Dolby Vision diagnostics**: when enabled, every pause of a Dolby Vision video shows the decoder in use, the mode (Dolby Vision, HDR10+ or HDR10) and how many RPUs were converted.
 
