@@ -64,6 +64,7 @@ class Prefs {
     private static final String PREF_KEY_SUBTITLE_POSITION = "subtitleOffset";
     private static final String PREF_KEY_SUBTITLE_AUTO_ENGLISH = "subtitleAutoEnglish";
     private static final String PREF_KEY_SKIP_SEGMENTS_AUTO = "skipSegmentsAuto";
+    private static final String PREF_KEY_SWIPE_BRIGHTNESS_VOLUME = "swipeBrightnessVolume";
     private static final String PREF_KEY_LANGUAGE_AUDIO = "languageAudio";
     private static final String PREF_KEY_SUBTITLE_STYLE_EMBEDDED = "subtitleStyleEmbedded";
     private static final String PREF_KEY_SUBTITLE_STYLE_BOLD = "subtitleStyleBold";
@@ -117,6 +118,8 @@ class Prefs {
     public boolean subtitleAutoEnglish = true;
     /** Skip intros, recaps and credits sent by Nuvio without asking. */
     public boolean skipSegmentsAuto = false;
+    /** Swipe up/down on the left for brightness, on the right for volume (off: the device's). */
+    public boolean swipeBrightnessVolume = false;
     public String languageAudio = TRACK_DEVICE;
     public boolean subtitleStyleEmbedded = true;
     public boolean subtitleStyleBold = false;
@@ -217,6 +220,7 @@ class Prefs {
         subtitlePosition = Math.max(SUBTITLE_POSITION_MIN, Math.min(SUBTITLE_POSITION_MAX, subtitlePosition));
         subtitleAutoEnglish = mSharedPreferences.getBoolean(PREF_KEY_SUBTITLE_AUTO_ENGLISH, subtitleAutoEnglish);
         skipSegmentsAuto = mSharedPreferences.getBoolean(PREF_KEY_SKIP_SEGMENTS_AUTO, skipSegmentsAuto);
+        swipeBrightnessVolume = mSharedPreferences.getBoolean(PREF_KEY_SWIPE_BRIGHTNESS_VOLUME, swipeBrightnessVolume);
         languageAudio = mSharedPreferences.getString(PREF_KEY_LANGUAGE_AUDIO, languageAudio);
         subtitleStyleEmbedded = mSharedPreferences.getBoolean(PREF_KEY_SUBTITLE_STYLE_EMBEDDED, subtitleStyleEmbedded);
         subtitleStyleBold = mSharedPreferences.getBoolean(PREF_KEY_SUBTITLE_STYLE_BOLD, subtitleStyleBold);

@@ -1,4 +1,7 @@
 ### What's new
+- **Brightness and volume from the device:** swiping up and down no longer changes them (can be turned back on in the settings).
+- **New look for seeking:** double tap shows a round disc with the amount (+20 s); swiping shows +0:15 and where you are, in the same style as the rest of the player.
+- **Time in the dock (tablets):** the time bar runs the full width, and the time sits in the middle of the button row with the time the video ends.
 - **Skip intro, recap and credits from Nuvio:** with *Send Intro and Outro Timestamps* on in Nuvio's external player settings, a Skip button shows while the intro, recap or credits play. Optional automatic skipping in the settings.
 - **Subtitle frame-rate fix by frame rate:** the Subtitles panel now asks which frame rate the subtitles were made for (As video, 23.976, 24 or 25 fps), based on the video's own frame rate, instead of a percentage.
 - **Media info:** the HDR row is now **Range** (SDR, HDR10, HDR10+, Dolby Vision…).

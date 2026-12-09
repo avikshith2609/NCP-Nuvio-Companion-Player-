@@ -67,10 +67,8 @@ public final class YouTubeOverlay extends ConstraintLayout implements PlayerDoub
                         if (performListener != null)
                             performListener.onAnimationEnd();
 
-                        SecondsView secondsView = findViewById(R.id.seconds_view);
-                        secondsView.setVisibility(View.INVISIBLE);
-                        secondsView.setSeconds(0);
-                        secondsView.stop();
+                        // (fades out with the overlay, then resets)
+                        ((SecondsView) findViewById(R.id.seconds_view)).finish();
                     }
                 }
         );

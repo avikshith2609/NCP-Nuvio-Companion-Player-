@@ -107,6 +107,7 @@
     <string name="popup_delay">Delay</string>
     <string name="popup_delay_hint">Subtitles too early? Tap + to delay them. Too late? Tap −. A tap moves 0.05 s, holding moves 1 s. Tap a value to reset it.</string>
     <string name="popup_subtitle_speed">Speed</string>
+    <string name="ends_at">· ends %s</string>
     <string name="skip_intro">Skip intro</string>
     <string name="skip_recap">Skip recap</string>
     <string name="skip_credits">Skip credits</string>
@@ -115,6 +116,8 @@
     <string name="skipped_recap">Recap skipped</string>
     <string name="skipped_credits">Credits skipped</string>
     <string name="skipped_preview">Preview skipped</string>
+    <string name="pref_swipe_brightness_volume">Swipe for brightness and volume</string>
+    <string name="pref_swipe_brightness_volume_summary">Swipe up or down on the left side for brightness, on the right side for volume. When off, the device\'s own brightness and volume are used.</string>
     <string name="pref_skip_segments_auto">Skip intros and credits automatically</string>
     <string name="pref_skip_segments_auto_summary">For videos from Nuvio, with Send Intro and Outro Timestamps on in its external player settings. When off, a Skip button shows during the intro, recap and credits.</string>
     <string name="popup_subtitle_made_for">Made for</string>

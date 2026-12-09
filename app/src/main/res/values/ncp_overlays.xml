@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Double tap to seek: no YouTube arc, only a faint ripple where you tap (NCP's disc and pill show the seek) -->
+    <color name="dtpv_yt_tap_circle_color">#0FFFFFFF</color>
+    <color name="dtpv_yt_background_circle_color">#00000000</color>
+
+    <style name="YTOSecondsTextAppearance">
+        <item name="android:textSize">15sp</item>
+        <item name="android:textColor">@android:color/white</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+    </style>
+</resources>

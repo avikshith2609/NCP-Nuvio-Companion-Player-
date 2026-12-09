@@ -34,13 +34,15 @@
             android:layout_marginBottom="@dimen/exo_error_message_margin_bottom"
             android:gravity="center"
             android:textColor="@color/exo_white"
-            android:textSize="@dimen/exo_error_message_text_size"
-            android:lineSpacingMultiplier="1.1"
-            android:background="@drawable/exo_rounded_rectangle"
-            android:paddingLeft="@dimen/exo_error_message_text_padding_horizontal"
-            android:paddingRight="@dimen/exo_error_message_text_padding_horizontal"
-            android:paddingTop="@dimen/exo_error_message_text_padding_vertical"
-            android:paddingBottom="@dimen/exo_error_message_text_padding_vertical"/>
+            android:textSize="22sp"
+            android:fontFamily="sans-serif-medium"
+            android:lineSpacingMultiplier="1.05"
+            android:drawablePadding="10dp"
+            android:background="@drawable/ncp_message_background"
+            android:paddingLeft="22dp"
+            android:paddingRight="22dp"
+            android:paddingTop="12dp"
+            android:paddingBottom="13dp"/>
 
     </androidx.media3.ui.AspectRatioFrameLayout>
 

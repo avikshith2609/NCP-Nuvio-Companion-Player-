@@ -1,48 +1,39 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Double tap to seek: a round disc with chevrons and, below it, the amount ("+20 s") in a pill -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
+    android:gravity="center_horizontal"
     android:orientation="vertical"
     tools:ignore="ContentDescription">
 
-    <LinearLayout
-        android:id="@+id/triangle_container"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:gravity="center_horizontal"
-        android:orientation="horizontal">
+    <FrameLayout
+        android:id="@+id/ncp_seek_disc"
+        android:layout_width="76dp"
+        android:layout_height="76dp"
+        android:background="@drawable/ncp_seek_overlay_disc">
 
         <ImageView
-            android:id="@+id/icon_1"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            app:srcCompat="@drawable/ic_play_triangle"
-            tools:alpha="0.18" />
+            android:id="@+id/ncp_seek_chevrons"
+            android:layout_width="34dp"
+            android:layout_height="34dp"
+            android:layout_gravity="center"
+            android:src="@drawable/ncp_seek_chevrons" />
 
-        <ImageView
-            android:id="@+id/icon_2"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            app:srcCompat="@drawable/ic_play_triangle"
-            tools:alpha="0.5" />
-
-        <ImageView
-            android:id="@+id/icon_3"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            app:srcCompat="@drawable/ic_play_triangle"
-            tools:alpha="1" />
-
-    </LinearLayout>
+    </FrameLayout>
 
     <TextView
         android:id="@+id/tv_seconds"
-        android:layout_width="match_parent"
+        android:layout_width="wrap_content"
         android:layout_height="wrap_content"
+        android:layout_marginTop="12dp"
+        android:background="@drawable/ncp_message_background"
         android:gravity="center"
-        android:padding="4dp"
-        tools:text="20 Sekunden" />
+        android:paddingLeft="16dp"
+        android:paddingTop="6dp"
+        android:paddingRight="16dp"
+        android:paddingBottom="7dp"
+        tools:text="+20 s" />
 
 </LinearLayout>

@@ -576,6 +576,8 @@ public class PlayerActivity extends Activity {
         }
 
         controlView = playerView.findViewById(R.id.exo_controller);
+        // Tablets: "ends 5:42 PM" next to the time, in the middle of the dock's button row
+        controlView.setProgressUpdateListener((position, bufferedPosition) -> updateEndsAt(position));
         controlView.setOnApplyWindowInsetsListener((view, windowInsets) -> {
             if (windowInsets != null) {
                 if (Build.VERSION.SDK_INT >= 31) {
@@ -678,7 +680,8 @@ public class PlayerActivity extends Activity {
         playerListener = new PlayerListener();
 
         mBrightnessControl = new BrightnessControl(this);
-        if (mPrefs.brightness >= 0) {
+        // (the brightness set by swiping, only when swiping for brightness is on)
+        if (mPrefs.swipeBrightnessVolume && mPrefs.brightness >= 0) {
             mBrightnessControl.currentBrightnessLevel = mPrefs.brightness;
             mBrightnessControl.setScreenBrightness(mBrightnessControl.levelToBrightness(mBrightnessControl.currentBrightnessLevel));
         }
@@ -3210,6 +3213,41 @@ public class PlayerActivity extends Activity {
         Utils.setViewMargins(dock, dockInsetLeft + side, 0, dockInsetRight + side, bottom);
         dockSide = side;
         layoutSkipButton();
+    }
+
+    /** "· ends 5:42 PM" after "12:34 / 45:00" (tablets), when it fits between the buttons. */
+    private void updateEndsAt(long positionMs) {
+        final TextView endsAt = playerView.findViewById(R.id.ncp_ends_at);
+        final ViewGroup timeGroup = playerView.findViewById(R.id.exo_time);
+        if (endsAt == null || timeGroup == null) {
+            return;
+        }
+        final long duration = player != null ? player.getDuration() : C.TIME_UNSET;
+        if (player == null || duration == C.TIME_UNSET || duration <= 0 || player.isCurrentMediaItemLive()) {
+            if (endsAt.getVisibility() != View.GONE) {
+                endsAt.setVisibility(View.GONE);
+            }
+            return;
+        }
+        final float speed = Math.max(0.1f, player.getPlaybackParameters().speed);
+        final long remainingMs = (long) (Math.max(0, duration - positionMs) / speed);
+        final String time = android.text.format.DateFormat.getTimeFormat(this)
+                .format(new java.util.Date(System.currentTimeMillis() + remainingMs));
+        endsAt.setText(getString(R.string.ends_at, time));
+
+        int needed = timeGroup.getPaddingLeft() + timeGroup.getPaddingRight();
+        for (int i = 0; i < timeGroup.getChildCount(); i++) {
+            final View child = timeGroup.getChildAt(i);
+            if (child != endsAt && child.getVisibility() != View.GONE) {
+                needed += child.getMeasuredWidth();
+            }
+        }
+        endsAt.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED);
+        needed += endsAt.getMeasuredWidth() + ((ViewGroup.MarginLayoutParams) endsAt.getLayoutParams()).leftMargin;
+        final int visibility = timeGroup.getWidth() > 0 && needed <= timeGroup.getWidth() ? View.VISIBLE : View.GONE;
+        if (endsAt.getVisibility() != visibility) {
+            endsAt.setVisibility(visibility);
+        }
     }
 
     // ---- Skip intro, recap and credits, with the times sent by Nuvio

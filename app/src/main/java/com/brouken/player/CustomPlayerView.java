@@ -257,11 +257,20 @@ public class CustomPlayerView extends PlayerView implements GestureDetector.OnGe
                             PlayerActivity.player.seekTo(position);
                         }
                     }
-                    String message = Utils.formatMilisSign(seekChange);
-                    if (!isControllerFullyVisible()) {
-                        message += "\n" + Utils.formatMilis(position);
+                    // "+0:15", and below it, smaller, where that is: "12:34 / 45:00"
+                    final String change = Utils.formatMilisSign(seekChange);
+                    if (isControllerFullyVisible()) {
+                        setCustomErrorMessage(change);
+                    } else {
+                        final long target = seekStart + seekChange;
+                        final String where = Utils.formatMilis(target)
+                                + (seekMax != C.TIME_UNSET ? " / " + Utils.formatMilis(seekMax) : "");
+                        final android.text.SpannableString message = new android.text.SpannableString(change + "\n" + where);
+                        final int start = change.length() + 1;
+                        message.setSpan(new android.text.style.RelativeSizeSpan(0.62f), start, message.length(), 0);
+                        message.setSpan(new android.text.style.ForegroundColorSpan(0xB3FFFFFF), start, message.length(), 0);
+                        setCustomErrorMessage(message);
                     }
-                    setCustomErrorMessage(message);
                     gestureScrollX = 0.0001f;
                 }
             }
@@ -277,7 +286,10 @@ public class CustomPlayerView extends PlayerView implements GestureDetector.OnGe
                 }
                 gestureOrientation = Orientation.VERTICAL;
 
-                if (motionEvent.getX() < (float)(getWidth() / 2)) {
+                // (off by default: brightness and volume from the device; the swipe still can't seek)
+                if (!swipeBrightnessVolume()) {
+                    // nothing
+                } else if (motionEvent.getX() < (float)(getWidth() / 2)) {
                     brightnessControl.changeBrightness(this, gestureScrollY > 0, canSetAutoBrightness);
                 } else {
                     Utils.adjustVolume(getContext(), mAudioManager, this, gestureScrollY > 0, canBoostVolume, false);
@@ -429,6 +441,10 @@ public class CustomPlayerView extends PlayerView implements GestureDetector.OnGe
             systemGestureExclusionRect.right = right;
             setSystemGestureExclusionRects(Collections.singletonList(systemGestureExclusionRect));
         }
+    }
+
+    private boolean swipeBrightnessVolume() {
+        return getContext() instanceof PlayerActivity && ((PlayerActivity) getContext()).mPrefs.swipeBrightnessVolume;
     }
 
     public void setBrightnessControl(BrightnessControl brightnessControl) {
