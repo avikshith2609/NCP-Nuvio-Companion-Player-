@@ -66,6 +66,8 @@ class Prefs {
     private static final String PREF_KEY_SKIP_SEGMENTS_AUTO = "skipSegmentsAuto";
     private static final String PREF_KEY_SWIPE_BRIGHTNESS_VOLUME = "swipeBrightnessVolume";
     private static final String PREF_KEY_SUBTITLE_AUTO_SYNC = "subtitleAutoSync";
+    private static final String PREF_KEY_PARENTAL_GUIDE = "parentalGuide";
+    private static final String PREF_KEY_LOADING_LOGO = "loadingLogo";
     private static final String PREF_KEY_LANGUAGE_AUDIO = "languageAudio";
     private static final String PREF_KEY_SUBTITLE_STYLE_EMBEDDED = "subtitleStyleEmbedded";
     private static final String PREF_KEY_SUBTITLE_STYLE_BOLD = "subtitleStyleBold";
@@ -123,6 +125,10 @@ class Prefs {
     public boolean swipeBrightnessVolume = false;
     /** Sync subtitles sent by Nuvio to the video's built-in subtitles (Nuvio's AutoSync). */
     public boolean subtitleAutoSync = true;
+    /** Content warnings (IMDb parents guide) when a video starts. */
+    public boolean parentalGuide = true;
+    /** The title's logo while the stream loads. */
+    public boolean loadingLogo = true;
     public String languageAudio = TRACK_DEVICE;
     public boolean subtitleStyleEmbedded = true;
     public boolean subtitleStyleBold = false;
@@ -225,6 +231,8 @@ class Prefs {
         skipSegmentsAuto = mSharedPreferences.getBoolean(PREF_KEY_SKIP_SEGMENTS_AUTO, skipSegmentsAuto);
         swipeBrightnessVolume = mSharedPreferences.getBoolean(PREF_KEY_SWIPE_BRIGHTNESS_VOLUME, swipeBrightnessVolume);
         subtitleAutoSync = mSharedPreferences.getBoolean(PREF_KEY_SUBTITLE_AUTO_SYNC, subtitleAutoSync);
+        parentalGuide = mSharedPreferences.getBoolean(PREF_KEY_PARENTAL_GUIDE, parentalGuide);
+        loadingLogo = mSharedPreferences.getBoolean(PREF_KEY_LOADING_LOGO, loadingLogo);
         languageAudio = mSharedPreferences.getString(PREF_KEY_LANGUAGE_AUDIO, languageAudio);
         subtitleStyleEmbedded = mSharedPreferences.getBoolean(PREF_KEY_SUBTITLE_STYLE_EMBEDDED, subtitleStyleEmbedded);
         subtitleStyleBold = mSharedPreferences.getBoolean(PREF_KEY_SUBTITLE_STYLE_BOLD, subtitleStyleBold);

@@ -480,6 +480,11 @@ public class CustomPlayerView extends PlayerView implements GestureDetector.OnGe
         }
     }
 
+    /** Whether a left/right swipe is moving through the video right now. */
+    public boolean isGestureSeeking() {
+        return gestureOrientation == Orientation.HORIZONTAL;
+    }
+
     private boolean swipeBrightnessVolume() {
         return getContext() instanceof PlayerActivity && ((PlayerActivity) getContext()).mPrefs.swipeBrightnessVolume;
     }

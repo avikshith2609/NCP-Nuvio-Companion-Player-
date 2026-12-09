@@ -649,6 +649,7 @@ public class PlayerActivity extends Activity {
                 final int titleSide = Math.max(paddingLeft, paddingRight) + titleViewPaddingHorizontal;
                 Utils.setViewParams(titleView, titleSide, titleViewPaddingVertical, titleSide, titleViewPaddingVertical,
                         marginLeft, windowInsets.getSystemWindowInsetTop(), marginRight, 0);
+                windowInsetTop = windowInsets.getSystemWindowInsetTop();
                 Utils.setViewMargins(backButton, marginLeft + paddingLeft + Utils.dpToPx(8),
                         windowInsets.getSystemWindowInsetTop() + Utils.dpToPx(4), 0, 0);
 
@@ -799,6 +800,7 @@ public class PlayerActivity extends Activity {
                 // (any touch shows the controls: the pause screen waits again)
                 if (visibility == View.VISIBLE) {
                     schedulePauseScreen();
+                    hideParentalGuide();
                 }
                 // (again once the dock is laid out, the first time the controls show)
                 playerView.post(PlayerActivity.this::applySubtitlePosition);
@@ -1511,6 +1513,7 @@ public class PlayerActivity extends Activity {
             final String rawTitle = apiTitle != null ? apiTitle : fileName;
             mediaTitle = com.brouken.player.info.MediaTitle.parse(rawTitle);
             mediaSourceText = com.brouken.player.info.MediaTitle.source(fileName != null ? fileName : apiTitle);
+            startTitleLookup();
             String title = mediaTitle.title.isEmpty() ? rawTitle : mediaTitle.display();
             displayTitle = title;
             if (!mPrefs.mediaUri.equals(subtitleDelayUri)) {
@@ -1648,6 +1651,12 @@ public class PlayerActivity extends Activity {
         playerView.removeCallbacks(skipTick);
         hideSkipButton();
         hidePauseScreen();
+        hideParentalGuide();
+        playerView.removeCallbacks(loadingScreenShow);
+        hideLoadingScreen();
+        if (parentalGuideHandle != null) {
+            parentalGuideHandle.cancel();
+        }
         if (subtitleAutoSync != null) {
             subtitleAutoSync.cancel();
         }
@@ -2861,6 +2870,13 @@ public class PlayerActivity extends Activity {
         @SuppressLint("SourceLockedOrientationActivity")
         @Override
         public void onPlaybackStateChanged(int state) {
+            if (state == Player.STATE_BUFFERING) {
+                playerView.removeCallbacks(loadingScreenShow);
+                playerView.postDelayed(loadingScreenShow, frameRendered ? LOADING_SCREEN_DELAY_MS : FIRST_LOADING_SCREEN_DELAY_MS);
+            } else {
+                playerView.removeCallbacks(loadingScreenShow);
+                hideLoadingScreen();
+            }
             boolean isNearEnd = false;
             final long duration = player.getDuration();
             if (duration != C.TIME_UNSET) {
@@ -2877,6 +2893,7 @@ public class PlayerActivity extends Activity {
 
                 if (videoLoading) {
                     videoLoading = false;
+                    startParentalGuide();
 
                     if (mPrefs.orientation == Utils.Orientation.UNSPECIFIED) {
                         mPrefs.orientation = Utils.getNextOrientation(mPrefs.orientation);
@@ -3640,6 +3657,317 @@ public class PlayerActivity extends Activity {
         if (bubble.getAlpha() < 1f) {
             bubble.animate().cancel();
             bubble.animate().alpha(1f).setDuration(120).start();
+        }
+    }
+
+    // ---- Loading screen: the title's logo while the stream loads, as in Nuvio
+
+    /** Buffering this long shows the loading screen (sooner before the first picture). */
+    private static final long LOADING_SCREEN_DELAY_MS = 1500;
+    private static final long FIRST_LOADING_SCREEN_DELAY_MS = 400;
+    @Nullable
+    private Uri titleLookupUri;
+    @Nullable
+    private com.brouken.player.info.TitleLookup.Handle titleLookupHandle;
+    @Nullable
+    private android.graphics.Bitmap titleLogo;
+    @Nullable
+    private android.graphics.Bitmap titleBackdrop;
+    @Nullable
+    private FrameLayout loadingScreen;
+    private final Runnable loadingScreenShow = this::showLoadingScreen;
+
+    /** Once per video: its logo and backdrop from the catalogue (for the loading screen). */
+    private void startTitleLookup() {
+        if (mPrefs.mediaUri == null || mPrefs.mediaUri.equals(titleLookupUri)) {
+            return;
+        }
+        titleLookupUri = mPrefs.mediaUri;
+        titleLogo = null;
+        titleBackdrop = null;
+        if (titleLookupHandle != null) {
+            titleLookupHandle.cancel();
+        }
+        if (!mPrefs.loadingLogo || mediaTitle == null || mediaTitle.title.isEmpty()) {
+            return;
+        }
+        final Uri video = mPrefs.mediaUri;
+        titleLookupHandle = com.brouken.player.info.TitleLookup.find(mediaTitle.title, mediaTitle.year,
+                mediaTitle.episode != null, meta -> {
+                    if (meta == null || !video.equals(mPrefs.mediaUri)) {
+                        return;
+                    }
+                    final int width = getResources().getDisplayMetrics().widthPixels;
+                    com.brouken.player.info.TitleLookup.loadImage(meta.logoUrl, Math.min(width, Utils.dpToPx(480)), bitmap -> {
+                        if (bitmap != null && video.equals(mPrefs.mediaUri)) {
+                            titleLogo = bitmap;
+                            updateLoadingScreen();
+                        }
+                    });
+                    com.brouken.player.info.TitleLookup.loadImage(meta.backgroundUrl, width, bitmap -> {
+                        if (bitmap != null && video.equals(mPrefs.mediaUri)) {
+                            titleBackdrop = bitmap;
+                            updateLoadingScreen();
+                        }
+                    });
+                });
+    }
+
+    /**
+     * Before the first picture: black with the title's backdrop dimmed behind its logo. Later (the stream
+     * stalls): the paused picture dimmed, with the logo. The logo breathes slowly; without one, the title
+     * is shown in large type.
+     */
+    private void showLoadingScreen() {
+        if (player == null || player.getPlaybackState() != Player.STATE_BUFFERING || !mPrefs.loadingLogo
+                || (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && isInPictureInPictureMode())) {
+            return;
+        }
+        // Not over the time readout while the user scrubs: wait for the scrubbing to end
+        if (isScrubbing || playerView.isGestureSeeking()) {
+            playerView.postDelayed(loadingScreenShow, 500);
+            return;
+        }
+        if (loadingScreen == null) {
+            final FrameLayout screen = new FrameLayout(this);
+            final android.widget.ImageView backdrop = new android.widget.ImageView(this);
+            backdrop.setId(R.id.ncp_loading_backdrop);
+            backdrop.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
+            screen.addView(backdrop, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+            final View shade = new View(this);
+            shade.setId(R.id.ncp_loading_shade);
+            shade.setBackgroundResource(R.drawable.ncp_loading_shade);
+            screen.addView(shade, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+            final android.widget.ImageView logo = new android.widget.ImageView(this);
+            logo.setId(R.id.ncp_loading_logo);
+            logo.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
+            logo.setAdjustViewBounds(true);
+            screen.addView(logo, new FrameLayout.LayoutParams(Utils.dpToPx(360), Utils.dpToPx(180), android.view.Gravity.CENTER));
+            final TextView title = new TextView(this);
+            title.setId(R.id.ncp_loading_title);
+            title.setTextColor(Color.WHITE);
+            title.setTextSize(TypedValue.COMPLEX_UNIT_SP, getResources().getConfiguration().smallestScreenWidthDp >= 600 ? 42 : 30);
+            title.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+            title.setLetterSpacing(0.02f);
+            title.setGravity(android.view.Gravity.CENTER);
+            title.setMaxLines(2);
+            title.setShadowLayer(16f, 0f, 2f, 0x99000000);
+            final FrameLayout.LayoutParams titleParams = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT, android.view.Gravity.CENTER);
+            titleParams.leftMargin = titleParams.rightMargin = Utils.dpToPx(32);
+            screen.addView(title, titleParams);
+            screen.setVisibility(View.GONE);
+            playerView.getOverlayFrameLayout().addView(screen, 0, new FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+            loadingScreen = screen;
+        }
+        updateLoadingScreen();
+        final FrameLayout screen = loadingScreen;
+        if (screen.getVisibility() != View.VISIBLE) {
+            screen.setAlpha(0f);
+            screen.setVisibility(View.VISIBLE);
+            screen.animate().alpha(1f).setDuration(frameRendered ? 400 : 700).start();
+            // Breathing: 1 to 1.04 and back, every 2 s
+            for (int id : new int[]{R.id.ncp_loading_logo, R.id.ncp_loading_title}) {
+                final View view = screen.findViewById(id);
+                final android.animation.ObjectAnimator pulse = android.animation.ObjectAnimator.ofPropertyValuesHolder(view,
+                        android.animation.PropertyValuesHolder.ofFloat(View.SCALE_X, 1f, 1.04f),
+                        android.animation.PropertyValuesHolder.ofFloat(View.SCALE_Y, 1f, 1.04f));
+                pulse.setDuration(2000);
+                pulse.setRepeatCount(android.animation.ValueAnimator.INFINITE);
+                pulse.setRepeatMode(android.animation.ValueAnimator.REVERSE);
+                pulse.setInterpolator(new android.view.animation.LinearInterpolator());
+                pulse.start();
+                view.setTag(R.id.ncp_loading_logo, pulse);
+            }
+        }
+    }
+
+    /** Puts the logo (or the title) and the backdrop in, when they arrive. */
+    private void updateLoadingScreen() {
+        final FrameLayout screen = loadingScreen;
+        if (screen == null) {
+            return;
+        }
+        final android.widget.ImageView backdrop = screen.findViewById(R.id.ncp_loading_backdrop);
+        final View shade = screen.findViewById(R.id.ncp_loading_shade);
+        final android.widget.ImageView logo = screen.findViewById(R.id.ncp_loading_logo);
+        final TextView title = screen.findViewById(R.id.ncp_loading_title);
+        if (frameRendered) {
+            // The stream stalls: over the paused picture
+            screen.setBackgroundColor(0xA6000000);
+            backdrop.setVisibility(View.GONE);
+            shade.setVisibility(View.GONE);
+        } else {
+            screen.setBackgroundColor(Color.BLACK);
+            backdrop.setImageBitmap(titleBackdrop);
+            backdrop.setVisibility(titleBackdrop != null ? View.VISIBLE : View.GONE);
+            shade.setVisibility(titleBackdrop != null ? View.VISIBLE : View.GONE);
+        }
+        if (titleLogo != null) {
+            logo.setImageBitmap(titleLogo);
+            logo.setVisibility(View.VISIBLE);
+            title.setVisibility(View.GONE);
+        } else {
+            logo.setVisibility(View.GONE);
+            title.setText(mediaTitle != null && !mediaTitle.title.isEmpty() ? mediaTitle.title : displayTitle);
+            title.setVisibility(title.getText() != null && title.getText().length() > 0 ? View.VISIBLE : View.GONE);
+        }
+    }
+
+    private void hideLoadingScreen() {
+        final FrameLayout screen = loadingScreen;
+        if (screen == null || screen.getVisibility() != View.VISIBLE) {
+            return;
+        }
+        screen.animate().cancel();
+        screen.animate().alpha(0f).setDuration(250).withEndAction(() -> {
+            screen.setVisibility(View.GONE);
+            for (int id : new int[]{R.id.ncp_loading_logo, R.id.ncp_loading_title}) {
+                final Object pulse = screen.findViewById(id).getTag(R.id.ncp_loading_logo);
+                if (pulse instanceof android.animation.Animator) {
+                    ((android.animation.Animator) pulse).cancel();
+                }
+                screen.findViewById(id).setScaleX(1f);
+                screen.findViewById(id).setScaleY(1f);
+            }
+        }).start();
+    }
+
+    // ---- Content warnings when a video starts (IMDb parents guide, as in Nuvio)
+
+    private int windowInsetTop;
+    @Nullable
+    private Uri parentalGuideUri;
+    @Nullable
+    private com.brouken.player.info.ParentalGuide.Handle parentalGuideHandle;
+    @Nullable
+    private View parentalGuideView;
+
+    /** Once per video: look up the warnings, and show them if they come within 20 s of the start. */
+    private void startParentalGuide() {
+        if (!mPrefs.parentalGuide || mediaTitle == null || mediaTitle.title.isEmpty() || mPrefs.mediaUri == null
+                || mPrefs.mediaUri.equals(parentalGuideUri)) {
+            return;
+        }
+        parentalGuideUri = mPrefs.mediaUri;
+        final Uri video = mPrefs.mediaUri;
+        final long started = android.os.SystemClock.uptimeMillis();
+        if (parentalGuideHandle != null) {
+            parentalGuideHandle.cancel();
+        }
+        parentalGuideHandle = com.brouken.player.info.ParentalGuide.load(mediaTitle.title, mediaTitle.year,
+                mediaTitle.episode != null, warnings -> {
+                    if (player != null && video.equals(mPrefs.mediaUri) && !warnings.isEmpty()
+                            && android.os.SystemClock.uptimeMillis() - started < 20_000 && !controllerVisible
+                            && !(Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && isInPictureInPictureMode())) {
+                        showParentalGuide(warnings);
+                    }
+                });
+    }
+
+    /** Top left: an accent line growing down beside "Violence · Moderate" rows, for 5 s. */
+    private void showParentalGuide(List<com.brouken.player.info.ParentalGuide.Warning> warnings) {
+        hideParentalGuide();
+        final LinearLayout container = new LinearLayout(this);
+        container.setOrientation(LinearLayout.HORIZONTAL);
+        final View bar = new View(this);
+        final android.graphics.drawable.GradientDrawable barShape = new android.graphics.drawable.GradientDrawable();
+        barShape.setColor(0xFF2EC4D6);
+        barShape.setCornerRadius(Utils.dpToPx(2));
+        bar.setBackground(barShape);
+        container.addView(bar, new LinearLayout.LayoutParams(Utils.dpToPx(3), ViewGroup.LayoutParams.MATCH_PARENT));
+        final LinearLayout column = new LinearLayout(this);
+        column.setOrientation(LinearLayout.VERTICAL);
+        column.setPadding(Utils.dpToPx(10), 0, 0, 0);
+        final List<View> rows = new ArrayList<>();
+        for (com.brouken.player.info.ParentalGuide.Warning warning : warnings) {
+            final String label = getString(parentalCategoryText(warning.category));
+            final String severity = getString(parentalSeverityText(warning.severity));
+            final android.text.SpannableStringBuilder text = new android.text.SpannableStringBuilder(label);
+            text.setSpan(new android.text.style.ForegroundColorSpan(0xD9FFFFFF), 0, text.length(), 0);
+            text.setSpan(new android.text.style.StyleSpan(Typeface.BOLD), 0, text.length(), 0);
+            int start = text.length();
+            text.append("  ·  ");
+            text.setSpan(new android.text.style.ForegroundColorSpan(0x66FFFFFF), start, text.length(), 0);
+            start = text.length();
+            text.append(severity);
+            text.setSpan(new android.text.style.ForegroundColorSpan(0x99FFFFFF), start, text.length(), 0);
+            final TextView row = new TextView(this);
+            row.setText(text);
+            row.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+            row.setShadowLayer(10f, 0f, 1f, 0xB3000000);
+            row.setPadding(0, Utils.dpToPx(1), 0, Utils.dpToPx(1));
+            row.setAlpha(0f);
+            column.addView(row);
+            rows.add(row);
+        }
+        container.addView(column);
+        final FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT, android.view.Gravity.TOP | android.view.Gravity.LEFT);
+        params.leftMargin = dockInsetLeft + Utils.dpToPx(32);
+        params.topMargin = windowInsetTop + Utils.dpToPx(24);
+        ((ViewGroup) findViewById(android.R.id.content)).addView(container, params);
+        parentalGuideView = container;
+
+        container.setAlpha(0f);
+        container.animate().alpha(1f).setDuration(300).start();
+        bar.setPivotY(0f);
+        bar.setScaleY(0f);
+        bar.animate().scaleY(1f).setStartDelay(300).setDuration(400)
+                .setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
+        for (int i = 0; i < rows.size(); i++) {
+            rows.get(i).animate().alpha(1f).setStartDelay(700 + 80L * i).setDuration(200).start();
+        }
+        final long shown = 700 + 80L * rows.size() + 5000;
+        container.postDelayed(() -> {
+            if (parentalGuideView != container) {
+                return;
+            }
+            for (int i = rows.size() - 1; i >= 0; i--) {
+                rows.get(i).animate().alpha(0f).setStartDelay(60L * (rows.size() - 1 - i)).setDuration(150).start();
+            }
+            final long rowsOut = 60L * rows.size() + 150;
+            bar.animate().scaleY(0f).setStartDelay(rowsOut + 100).setDuration(300).start();
+            container.animate().alpha(0f).setStartDelay(rowsOut + 600).setDuration(200)
+                    .withEndAction(this::hideParentalGuide).start();
+        }, shown);
+    }
+
+    private void hideParentalGuide() {
+        if (parentalGuideView != null) {
+            final View view = parentalGuideView;
+            parentalGuideView = null;
+            view.animate().cancel();
+            if (view.getParent() instanceof ViewGroup) {
+                ((ViewGroup) view.getParent()).removeView(view);
+            }
+        }
+    }
+
+    private static int parentalCategoryText(int category) {
+        switch (category) {
+            case com.brouken.player.info.ParentalGuide.NUDITY:
+                return R.string.parental_nudity;
+            case com.brouken.player.info.ParentalGuide.VIOLENCE:
+                return R.string.parental_violence;
+            case com.brouken.player.info.ParentalGuide.PROFANITY:
+                return R.string.parental_profanity;
+            case com.brouken.player.info.ParentalGuide.ALCOHOL:
+                return R.string.parental_alcohol;
+            default:
+                return R.string.parental_frightening;
+        }
+    }
+
+    private static int parentalSeverityText(int severity) {
+        switch (severity) {
+            case com.brouken.player.info.ParentalGuide.SEVERE:
+                return R.string.parental_severity_severe;
+            case com.brouken.player.info.ParentalGuide.MODERATE:
+                return R.string.parental_severity_moderate;
+            default:
+                return R.string.parental_severity_mild;
         }
     }
 
