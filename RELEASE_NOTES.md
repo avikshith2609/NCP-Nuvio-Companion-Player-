@@ -1,4 +1,7 @@
 ### What's new
+- **Subtitle Auto sync, from Nuvio:** subtitles sent by Nuvio are matched to the subtitles built into the video and their timing is fixed automatically (offset, frame rate, cuts); if one doesn't match, another that does is used. Status and "sync again" in the Subtitles panel; can be turned off in the settings.
+- **Hold for 2×:** touch and hold the video to play at double speed until you let go. Lock moved to the gear's panel (hold to unlock).
+- **License:** NCP is now GPL-3.0, as it includes code from [Nuvio](https://github.com/NuvioMedia/NuvioMobile).
 - **Subtitles above the dock** while the controls show (they were hidden behind it).
 - **Skip button** on the right, just above the dock and in line with its right edge.
 - **Seek feedback:** the back/forward 10 s buttons spin their arrow and show the amount above them; double tap no longer washes over half the screen.

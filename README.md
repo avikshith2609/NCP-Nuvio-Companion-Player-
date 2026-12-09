@@ -68,11 +68,15 @@ NCP's controls are made for holding a big tablet in your hands:
 - **Centre:** round back 10 s, play/pause and forward 10 s buttons. Tapping back/forward spins its arrow and shows the amount (adding up: *+20 s*) just above it.
 - **Time (tablets):** the time bar runs the full width of the dock; the time sits between the buttons below it, with the time the video ends: *12:34 / 45:00 · ends 5:42 PM* (the end time is left out when there isn't room).
 - **Subtitles and the dock:** while the controls show, subtitles move up above the dock instead of being hidden behind it.
-- **Gestures:** double tap on the left or right side to go back or forward 10 s (shown as a round disc with the amount, e.g. *+20 s*); swipe left or right to move through the video (shown as *+0:15* and *12:34 / 45:00*); pinch to zoom; long press to lock. Swiping up and down for brightness and volume is off, so the device's own brightness and volume are used; turn it on with **Swipe for brightness and volume** in the settings.
+- **Hold for 2×:** touch and hold anywhere on the video to play at double speed until you let go.
+- **Lock:** *Lock the screen* in the gear's panel; touch and hold to unlock.
+- **Gestures:** double tap on the left or right side to go back or forward 10 s (shown as a round disc with the amount, e.g. *+20 s*); swipe left or right to move through the video (shown as *+0:15* and *12:34 / 45:00*); pinch to zoom. Swiping up and down for brightness and volume is off, so the device's own brightness and volume are used; turn it on with **Swipe for brightness and volume** in the settings.
 - **Title:** the release name is cleaned up: *Dune.Part.One.2021.2160p.UHD.BluRay.REMUX.mkv* shows as **Dune Part One (2021)**, an episode as **Show Name · S01E02**.
 - **Subtitles, Audio and Speed buttons:** each opens its own panel just above the dock, centred on the button (not at the screen edge). *Audio* lists the audio tracks with their language, codec and channels. *Subtitles* lists the subtitle tracks, an *Off* choice, *Open a subtitle file…* and the size, position and sync settings (below). The gear opens the playback speed; hold it for all the settings. Tap outside a panel to close it; the controls stay visible while a panel is open.
 
 ## Subtitles
+**Auto sync (from Nuvio):** when a subtitle sent by Nuvio is turned on, NCP compares its timing with the subtitles built into the video (read from the file's index, or seen as the video plays) and fixes it: the offset, a different frame rate, and even parts cut differently. If that subtitle doesn't match the video, the other subtitles are tried and the best match is used. The fixed copy is loaded in its place (the video reloads for a moment) and a message says so. The *Subtitles* panel shows the result (*Synced*, *Already in sync*, *Doesn't match this video*, *No built-in subtitles*…); tap it to sync again. It needs a video with built-in subtitles (most Blu-ray remuxes have them). Turn it off with **Auto sync subtitles** in the settings. Manual Delay and Made for still work on top.
+
 **English subtitles by themselves:** when a video starts, NCP turns on its best English subtitle, so you don't have to pick one: SRT first, then other text formats (ASS, WebVTT…), then image subtitles (PGS); regular subtitles before SDH; forced/"signs & songs" and commentary tracks only if there's nothing else. Tracks without a language code (e.g. those sent by Nuvio add-ons) are recognised by their name. A subtitle you pick (or *Off*) is kept for that video. Turn it off with **Turn on English subtitles** in the settings.
 
 The *Subtitles* panel starts with the size, position and sync settings, then *Off*, *Open a subtitle file…* and the tracks, English ones first. Names like *[AIO Streams] Korean (AIO Streams)* show as **Korean**, with *AIO Streams* below.
@@ -131,13 +135,16 @@ NCP and DV Player are free and ad-free. If you find them useful, you can support
 
 ## Credits & licenses
 
+**NCP is licensed under the [GNU General Public License version 3](LICENSE)** because it includes code from Nuvio (GPL-3.0). The code it is based on (Just Player and DV Player) stays available under its own terms, see below.
+
+- **[Nuvio](https://github.com/NuvioMedia/NuvioMobile)** by the Nuvio authors – GPL-3.0. Subtitle **Auto sync** is Nuvio's AutoSync engine (`app/src/main/java/com/nuvio/`, see the [NOTICE](app/src/main/java/com/nuvio/NOTICE.md) there for the files and the changes made for NCP). The skip intro/recap/credits times and the subtitles come from Nuvio when it opens a video in NCP.
 - **[DV Player](https://github.com/imperatore31/JustPlayerDV)** by imperatore31 – the base of this fork.
-- **[Just (Video) Player](https://github.com/moneytoo/Player)** by Marcel Dopita – [Unlicense](LICENSE). DV Player is based on Just Player 0.219; see its page for the full list of player features.
+- **[Just (Video) Player](https://github.com/moneytoo/Player)** by Marcel Dopita – [Unlicense](LICENSE-UNLICENSE-just-player). DV Player is based on Just Player 0.219; see its page for the full list of player features.
 - **[dovi_tool](https://github.com/quietvoid/dovi_tool)** by quietvoid – MIT License. The RPU code in `app/src/main/java/com/brouken/player/dovi/DoviRpu.java` is a Java port of parts of its `dolby_vision` crate and is tested against its reference files (`app/src/test`).
 - **[hdr10plus_tool](https://github.com/quietvoid/hdr10plus_tool)** by quietvoid – MIT License. The HDR10+ code in `app/src/main/java/com/brouken/player/dovi/Hdr10PlusMetadata.java` is a Java port of parts of its `hdr10plus` crate and is tested against its reference files.
 - **[AndroidX Media3](https://github.com/androidx/media)** – Apache License 2.0. FFmpeg audio decoders – LGPL.
 - **MIT KEMAR HRTF measurements** by Bill Gardner and Keith Martin, MIT Media Lab, 1994 ("HRTF measurements of a KEMAR", JASA 97 (6), 1995) – free to use with attribution. The headphone virtual surround uses a processed copy (`app/src/main/assets/hrir_kemar.bin`, see [`tools/hrtf`](tools/hrtf)).
 - The measured headphone profile (`app/src/main/assets/virtual_surround/`) was captured by the author of DV Player with the tools in [`tools/capture`](tools/capture).
-- The code added by DV Player is released under the Unlicense, like Just Player, except for the parts derived from dovi_tool and hdr10plus_tool (MIT).
+- The code added by DV Player is released under the Unlicense, like Just Player, except for the parts derived from dovi_tool and hdr10plus_tool (MIT). The code added by NCP is GPL-3.0.
 
 Dolby, Dolby Vision, Dolby Atmos and the double-D symbol are trademarks of Dolby Laboratories. HDR10+ is a trademark of HDR10+ Technologies, LLC. NCP and DV Player are not affiliated with or endorsed by Dolby Laboratories or by the author of Just Player.
