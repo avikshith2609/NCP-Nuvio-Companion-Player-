@@ -1,14 +1,15 @@
-<p align="center"><img src="web_hi_res_512.png" width="128" alt="DV Player for Android"></p>
+<p align="center"><img src="web_hi_res_512.png" width="128" alt="NCP icon"></p>
 
-# DV Player for Android
+# NCP – Nuvio Companion Player
 
 **Real-time Dolby Vision profile 7 → 8.1 for Android, with Dolby Digital Plus (E-AC-3) and Dolby Atmos audio**
 
-This repository is a fork of [DV Player](https://github.com/imperatore31/JustPlayerDV) by imperatore31, which is an unofficial fork of [Just (Video) Player](https://github.com/moneytoo/Player) by Marcel Dopita. It adds an audio fix: the dialogue of 5.1 and 7.1 E-AC-3 tracks stays in the centre on the device's built-in speakers (see [Audio](#audio-dolby-digital-plus-e-ac-3-dolby-atmos-and-more)).
+**NCP** (Nuvio Companion Player) is a fork of [DV Player](https://github.com/imperatore31/JustPlayerDV) by imperatore31, which is an unofficial fork of [Just (Video) Player](https://github.com/moneytoo/Player) by Marcel Dopita. It adds an audio fix: the dialogue of 5.1 and 7.1 E-AC-3 tracks stays in the centre on the device's built-in speakers (see [Audio](#audio-dolby-digital-plus-e-ac-3-dolby-atmos-and-more)).
 
 **[⬇️ Download the latest version](../../releases/latest)** · **[Original DV Player](https://github.com/imperatore31/JustPlayerDV)** · **[Original website](https://imperatore31.github.io/JustPlayerDV/)**
 
 > **🆕 What's new – [latest version](../../releases/latest)**
+> - **New name and icon:** the app shows up as **NCP**, with a new icon.
 > - **Centred dialogue on the built-in speakers:** 5.1 and 7.1 Dolby Digital Plus (E-AC-3) no longer leans to the left speakers. On the built-in speakers the device's Dolby decoder now makes the stereo mix itself, as it does for other apps. Headphones, HDMI, Bluetooth and USB outputs still get every channel.
 > - **More reliable audio:** when the device audio decoder fails, the video restarts by itself with the app's one.
 > - **Fixed:** Dolby Vision movies whose video track has a name (common in remuxes) did not start. They do now.
@@ -22,17 +23,17 @@ This repository is a fork of [DV Player](https://github.com/imperatore31/JustPla
 UHD Blu-ray remuxes (e.g. MKV files made with MakeMKV) use **Dolby Vision profile 7** (MEL or FEL). Almost all Android phones and tablets with Dolby Vision only support **profile 8.1**: they either fail to play these files or show plain HDR10.
 
 ### The solution
-DV Player converts the video **while playing it**, with no temporary files and no re-encoding:
+NCP converts the video **while playing it**, with no temporary files and no re-encoding:
 - the enhancement layer (EL) is dropped,
 - every Dolby Vision RPU is rewritten as a profile 8.1 RPU (like `dovi_tool -m 2 convert --discard`: MEL is converted losslessly, FEL loses its enhancement layer),
 - the video is handed to the device decoder as Dolby Vision 8.1.
 
 It also works when streaming, e.g. from **Emby / Jellyfin / Plex** with *Direct Play* (original MKV file, no transcoding) or from **Stremio**, and in general from any app that can open videos in an external player. CPU usage is negligible.
 
-DV Player also always uses the **Dolby Vision decoder** for Dolby Vision videos, even when the device declares lower capabilities than it actually has (e.g. "P8 FHD 30" on a tablet that plays 4K just fine). In that case Just Player 0.219 plays 4K Dolby Vision as plain HDR10.
+NCP also always uses the **Dolby Vision decoder** for Dolby Vision videos, even when the device declares lower capabilities than it actually has (e.g. "P8 FHD 30" on a tablet that plays 4K just fine). In that case Just Player 0.219 plays 4K Dolby Vision as plain HDR10.
 
 ### Experimental: Dolby Vision → HDR10+
-On devices **without Dolby Vision but with HDR10+** (e.g. Samsung and Google Pixel), DV Player can play Dolby Vision videos (profile 7 MEL/FEL and profile 8.1) as HDR10 with **HDR10+ dynamic metadata** derived scene by scene from the Dolby Vision metadata. It is an approximation: better than static HDR10, but not identical to Dolby Vision. If the file already carries HDR10+ metadata, the original metadata is used.
+On devices **without Dolby Vision but with HDR10+** (e.g. Samsung and Google Pixel), NCP can play Dolby Vision videos (profile 7 MEL/FEL and profile 8.1) as HDR10 with **HDR10+ dynamic metadata** derived scene by scene from the Dolby Vision metadata. It is an approximation: better than static HDR10, but not identical to Dolby Vision. If the file already carries HDR10+ metadata, the original metadata is used.
 
 ## Audio: Dolby Digital Plus (E-AC-3), Dolby Atmos and more
 
@@ -44,13 +45,13 @@ On devices **without Dolby Vision but with HDR10+** (e.g. Samsung and Google Pix
 ### Centred dialogue on the built-in speakers (this fork)
 The player engine (AndroidX Media3) asks the device decoder for every channel of a multichannel track and plays them with the channel layout the decoder reports. On some devices this made 5.1 E-AC-3 play through the built-in speakers with the dialogue pulled to the left (seen on a Samsung Galaxy Tab S11 Ultra with One UI 9). Other apps don't ask for the extra channels: the Dolby decoder mixes to stereo itself, with the centre channel in the middle.
 
-DV Player now does the same, only on the built-in speakers, which play stereo anyway:
+NCP now does the same, only on the built-in speakers, which play stereo anyway:
 - **Built-in speakers:** the device's Dolby decoder makes the stereo mix, so the dialogue stays in the centre. The device's own sound effects (e.g. Dolby Atmos on Samsung devices) still apply, as for other apps.
 - **Headphones, HDMI (TV or AV receiver), Bluetooth and USB:** unchanged, they still get every channel (5.1, 7.1).
 - The output is checked when a track starts playing: after switching between the speakers and another output, the new setting applies from the next track or video.
 
 ### 7.1 virtual surround for headphones
-With any headphones or earphones (wired, USB-C or Bluetooth) DV Player can make the audio sound as if it came from **real speakers around you**: the dialogue from the screen in front, the surrounds at the sides and behind. It works with stereo and with 5.1/7.1 decoded by the player (AC-3, E-AC-3, DTS, TrueHD…) and uses a measured profile built into the app.
+With any headphones or earphones (wired, USB-C or Bluetooth) NCP can make the audio sound as if it came from **real speakers around you**: the dialogue from the screen in front, the surrounds at the sides and behind. It works with stereo and with 5.1/7.1 decoded by the player (AC-3, E-AC-3, DTS, TrueHD…) and uses a measured profile built into the app.
 - Enable **Virtual surround for headphones** in the *Headphone virtual surround* section of the settings. There is nothing else to tune.
 - A surround icon appears in the player: **tap** it to compare with the original sound.
 - Turn off the spatial audio of the phone and of the headphones (and the built-in one, if your earphones have it), otherwise the effect is applied twice.
@@ -62,11 +63,11 @@ With any headphones or earphones (wired, USB-C or Bluetooth) DV Player can make 
 3. Open the downloaded file. If Android asks, allow installing unknown apps.
 4. Updates of this fork are installed the same way, over the previous version.
 
-DV Player installs next to Just Player, it does not replace it.
+NCP installs next to Just Player, it does not replace it. On the home screen and in app lists it shows up as **NCP**.
 
 ## Usage with Emby, Jellyfin, Plex, Stremio and other apps
 1. In the app settings (Emby, Jellyfin, Plex, Stremio…) choose to play videos with an **external player**. With Emby, Jellyfin and Plex also enable *Direct Play*, so the original file is streamed without transcoding.
-2. When you start a movie, pick **DV Player**.
+2. When you start a movie, pick **NCP**.
 
 ## Settings
 Start a video, tap the screen and **long press** the ⚙️ gear icon at the bottom right. At the end of the list:
@@ -85,7 +86,7 @@ Start a video, tap the screen and **long press** the ⚙️ gear icon at the bot
 Tested on: Lenovo Tab P12 Pro (Snapdragon 870, Dolby Vision) and Google Pixel 8 Pro (HDR10+). To report how the original DV Player works on your device, use its [device report form](https://github.com/imperatore31/JustPlayerDV/issues/new?template=device_report.yml).
 
 ## Support the original project
-DV Player is free and ad-free. If you find it useful, you can support the original developer with a donation of any amount on PayPal: **[paypal.me/imperatore31](https://paypal.me/imperatore31)**.
+NCP and DV Player are free and ad-free. If you find them useful, you can support the original developer with a donation of any amount on PayPal: **[paypal.me/imperatore31](https://paypal.me/imperatore31)**.
 
 ---
 
@@ -100,4 +101,4 @@ DV Player is free and ad-free. If you find it useful, you can support the origin
 - The measured headphone profile (`app/src/main/assets/virtual_surround/`) was captured by the author of DV Player with the tools in [`tools/capture`](tools/capture).
 - The code added by DV Player is released under the Unlicense, like Just Player, except for the parts derived from dovi_tool and hdr10plus_tool (MIT).
 
-Dolby, Dolby Vision, Dolby Atmos and the double-D symbol are trademarks of Dolby Laboratories. HDR10+ is a trademark of HDR10+ Technologies, LLC. DV Player is not affiliated with or endorsed by Dolby Laboratories or by the author of Just Player.
+Dolby, Dolby Vision, Dolby Atmos and the double-D symbol are trademarks of Dolby Laboratories. HDR10+ is a trademark of HDR10+ Technologies, LLC. NCP and DV Player are not affiliated with or endorsed by Dolby Laboratories or by the author of Just Player.

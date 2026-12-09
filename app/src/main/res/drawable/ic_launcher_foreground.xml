@@ -1,17 +1,26 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- NCP launcher icon foreground: play button in an orbit ring with a companion dot.
+     Also the monochrome layer of the adaptive icon (themed icons use its alpha only). -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
-    android:viewportWidth="24"
-    android:viewportHeight="24"
-    android:tint="#FFFFFF">
-    <group android:scaleX="0.493"
-        android:scaleY="0.493"
-        android:translateX="6.084"
-        android:translateY="6.084">
-        <path
-            android:fillColor="@android:color/white"
-            android:pathData="M8,5v14l11,-7z"/>
-    </group>
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Orbit ring, open where the companion dot sits -->
+    <path
+        android:pathData="M75.751,43.857 A24,24 0 1,1 64.143,32.249"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="3.6"
+        android:strokeLineCap="round" />
+    <!-- Companion dot -->
+    <path
+        android:pathData="M66.971,37.029 a4,4 0 1,0 8,0 a4,4 0 1,0 -8,0 z"
+        android:fillColor="#FFC145" />
+    <!-- Play button, rounded corners -->
+    <path
+        android:pathData="M48.5,42 L48.5,66 L68.5,54 Z"
+        android:fillColor="#FFFFFF"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="3"
+        android:strokeLineJoin="round" />
 </vector>
-
