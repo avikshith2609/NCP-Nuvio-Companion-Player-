@@ -1,4 +1,5 @@
 ### What's new
+- **Loading screen:** the play and back/forward buttons no longer sit on the title logo.
 - **Dolby Atmos shown:** audio tracks carrying Atmos now read "Dolby Digital Plus Atmos" or "Dolby TrueHD Atmos" in the Audio panel and the media info (read from the audio itself, as MKV files don't say).
 - **Title logo while loading:** at the start and whenever the stream stalls, the show's or film's logo is shown (over its artwork at the start), as in Nuvio.
 - **Content warnings:** IMDb's parents guide at the top left for a few seconds when a video starts, as in Nuvio.

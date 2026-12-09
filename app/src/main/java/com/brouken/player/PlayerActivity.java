@@ -1508,6 +1508,7 @@ public class PlayerActivity extends Activity {
             // Clean title from the release name ("Dune.Part.One.2021.2160p...mkv": "Dune Part One (2021)"),
             // and the source ("UHD Blu-ray Remux · MKV") for the media info panel
             final String fileName = Utils.getFileName(PlayerActivity.this, mPrefs.mediaUri);
+            mediaReleaseName = (fileName != null ? fileName : "") + " " + (apiTitle != null ? apiTitle : "");
             final String rawTitle = apiTitle != null ? apiTitle : fileName;
             mediaTitle = com.brouken.player.info.MediaTitle.parse(rawTitle);
             mediaSourceText = com.brouken.player.info.MediaTitle.source(fileName != null ? fileName : apiTitle);
@@ -1669,6 +1670,9 @@ public class PlayerActivity extends Activity {
     private String displayTitle;
     @Nullable
     private String mediaSourceText;
+    /** File name and the title sent by the app, for hints like "Atmos". */
+    @Nullable
+    private String mediaReleaseName;
 
     /** "Community" over "Season 3 · Episode 16" (or the year for a film), smaller and grey. */
     private CharSequence titleText() {
@@ -1757,7 +1761,7 @@ public class PlayerActivity extends Activity {
                 final Format format = group.getTrackFormat(i);
                 final String detail = com.brouken.player.info.MediaInfoText.join(trackLabel(format),
                         com.brouken.player.info.MediaInfoText.audioCodec(format.sampleMimeType,
-                                com.brouken.player.info.AudioFeatures.isAtmos(format.id, format.sampleMimeType, format.label)),
+                                com.brouken.player.info.AudioFeatures.isAtmos(format.id, format.sampleMimeType, format.label, mediaReleaseName)),
                         com.brouken.player.info.MediaInfoText.channels(format.channelCount));
                 final TrackSelectionOverride override = new TrackSelectionOverride(group.getMediaTrackGroup(), i);
                 popup.addOption(trackTitle(format, number), detail, group.isTrackSelected(i), () -> {
@@ -2416,7 +2420,7 @@ public class PlayerActivity extends Activity {
         if (audio != null) {
             audioRow = com.brouken.player.info.MediaInfoText.join(
                     com.brouken.player.info.MediaInfoText.audioCodec(audio.sampleMimeType,
-                            com.brouken.player.info.AudioFeatures.isAtmos(audio.id, audio.sampleMimeType, audio.label)),
+                            com.brouken.player.info.AudioFeatures.isAtmos(audio.id, audio.sampleMimeType, audio.label, mediaReleaseName)),
                     com.brouken.player.info.MediaInfoText.channels(audio.channelCount),
                     com.brouken.player.info.MediaInfoText.sampleRate(audio.sampleRate),
                     com.brouken.player.info.MediaInfoText.bitrate(trackBitrate(audio,
@@ -3764,6 +3768,11 @@ public class PlayerActivity extends Activity {
         updateLoadingScreen();
         final FrameLayout screen = loadingScreen;
         if (screen.getVisibility() != View.VISIBLE) {
+            // (the play and back/forward 10 s buttons would sit on the logo)
+            final View center = findViewById(R.id.exo_center_controls);
+            if (center != null) {
+                center.setVisibility(View.INVISIBLE);
+            }
             screen.setAlpha(0f);
             screen.setVisibility(View.VISIBLE);
             screen.animate().alpha(1f).setDuration(frameRendered ? 400 : 700).start();
@@ -3819,6 +3828,10 @@ public class PlayerActivity extends Activity {
         final FrameLayout screen = loadingScreen;
         if (screen == null || screen.getVisibility() != View.VISIBLE) {
             return;
+        }
+        final View center = findViewById(R.id.exo_center_controls);
+        if (center != null) {
+            center.setVisibility(View.VISIBLE);
         }
         screen.animate().cancel();
         screen.animate().alpha(0f).setDuration(250).withEndAction(() -> {

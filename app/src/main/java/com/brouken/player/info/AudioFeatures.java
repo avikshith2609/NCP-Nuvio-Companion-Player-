@@ -29,10 +29,13 @@ public final class AudioFeatures {
     }
 
     /**
-     * Whether the track carries Dolby Atmos: from its frames, its MIME type (audio/eac3-joc, as in MP4
-     * and streaming manifests) or, failing that, its name ("English DDP 5.1 Atmos").
+     * Whether the track carries Dolby Atmos: from its frames (what the audio itself says wins), its MIME
+     * type (audio/eac3-joc, as in MP4 and streaming manifests) or, until its frames are read, its name
+     * ("English DDP 5.1 Atmos") or the release name ("...DDP5.1.Atmos...", for Dolby Digital Plus and
+     * TrueHD tracks).
      */
-    public static boolean isAtmos(@Nullable String formatId, @Nullable String mimeType, @Nullable String label) {
+    public static boolean isAtmos(@Nullable String formatId, @Nullable String mimeType, @Nullable String label,
+                                  @Nullable String releaseName) {
         if ("audio/eac3-joc".equals(mimeType)) {
             return true;
         }
@@ -40,7 +43,11 @@ public final class AudioFeatures {
         if (read != null) {
             return read;
         }
-        return label != null && label.toLowerCase(Locale.ROOT).contains("atmos");
+        if (label != null && label.toLowerCase(Locale.ROOT).contains("atmos")) {
+            return true;
+        }
+        return releaseName != null && ("audio/eac3".equals(mimeType) || "audio/true-hd".equals(mimeType))
+                && releaseName.toLowerCase(Locale.ROOT).matches("(?s).*\\batmos\\b.*");
     }
 
     /**
