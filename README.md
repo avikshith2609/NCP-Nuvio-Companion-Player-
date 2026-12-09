@@ -11,9 +11,9 @@ DV Player is an unofficial fork of [Just (Video) Player](https://github.com/mone
 
 **[🌐 Sito / Website](https://imperatore31.github.io/JustPlayerDV/)** · **[⬇️ Scarica l'ultima versione / Download the latest version](../../releases/latest)** · **[❤️ Sostieni il progetto / Support the project](https://paypal.me/imperatore31)**
 
-> **🆕 Novità / What's new – [1.0.62](../../releases/latest)**
-> - 🇮🇹 **Corretto:** i film Dolby Vision con la traccia video che ha un nome (frequente nei remux) non partivano. Ora partono. Se un video non si può leggere, adesso compare un messaggio con la causa. Streaming più tollerante con i server lenti. **Audio olografico 7.1 per cuffie.**
-> - 🇬🇧 **Fixed:** Dolby Vision movies whose video track has a name (common in remuxes) did not start. They do now. When a video can't be read, a message now tells why. More tolerant streaming with slow servers. **7.1 virtual surround for headphones.**
+> **🆕 Novità / What's new – [ultima versione / latest version](../../releases/latest)**
+> - 🇮🇹 **Audio più affidabile:** se il decoder audio del dispositivo si blocca, il video riparte da solo con quello dell'app. **Corretto:** i film Dolby Vision con la traccia video che ha un nome (frequente nei remux) non partivano. Ora partono. Se un video non si può leggere, adesso compare un messaggio con la causa. Streaming più tollerante con i server lenti. **Audio olografico 7.1 per cuffie.**
+> - 🇬🇧 **More reliable audio:** when the device audio decoder fails, the video restarts by itself with the app's one. **Fixed:** Dolby Vision movies whose video track has a name (common in remuxes) did not start. They do now. When a video can't be read, a message now tells why. More tolerant streaming with slow servers. **7.1 virtual surround for headphones.**
 
 ---
 

@@ -57,6 +57,7 @@ import android.widget.ImageButton;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.widget.TextView;
+import android.util.Log;
 import android.widget.Toast;
 
 import androidx.annotation.NonNull;
@@ -86,6 +87,8 @@ import androidx.media3.exoplayer.RenderersFactory;
 import androidx.media3.exoplayer.SeekParameters;
 import androidx.media3.exoplayer.DecoderReuseEvaluation;
 import androidx.media3.exoplayer.analytics.AnalyticsListener;
+import androidx.media3.exoplayer.DefaultRenderersFactory;
+import androidx.media3.exoplayer.mediacodec.MediaCodecDecoderException;
 import androidx.media3.exoplayer.mediacodec.MediaCodecUtil;
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory;
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector;
@@ -151,6 +154,8 @@ public class PlayerActivity extends Activity {
     public static boolean controllerVisibleFully;
     public static Snackbar snackbar;
     private ExoPlaybackException errorToShow;
+    // File on which a device audio decoder failed: played again with the app's audio decoders
+    private Uri audioDecoderFallbackUri;
     public static int boostLevel = 0;
     private boolean isScaling = false;
     private boolean isScaleStarting = false;
@@ -1308,7 +1313,9 @@ public class PlayerActivity extends Activity {
         updateButtonVirtualSurround();
         // DoviRenderersFactory: use the Dolby Vision decoder for Dolby Vision content even when it
         // under-reports its capabilities (Media3 1.12 would fall back to plain HEVC)
-        @SuppressLint("WrongConstant") RenderersFactory renderersFactory = new DoviRenderersFactory(this, mPrefs.tunneling, virtualSurround)
+        final boolean preferAppAudioDecoders = mPrefs.mediaUri != null && mPrefs.mediaUri.equals(audioDecoderFallbackUri);
+        @SuppressLint("WrongConstant") RenderersFactory renderersFactory = new DoviRenderersFactory(this, mPrefs.tunneling,
+                virtualSurround, preferAppAudioDecoders)
                 .setExtensionRendererMode(mPrefs.decoderPriority);
 
         ExoPlayer.Builder playerBuilder = new ExoPlayer.Builder(this, renderersFactory)
@@ -2059,6 +2066,9 @@ public class PlayerActivity extends Activity {
                     }
                     return;
                 }
+                if (maybeFallBackToAppAudioDecoder(exoPlaybackException)) {
+                    return;
+                }
                 if (controllerVisible && controllerVisibleFully) {
                     showError(exoPlaybackException);
                 } else {
@@ -2066,6 +2076,35 @@ public class PlayerActivity extends Activity {
                 }
             }
         }
+    }
+
+    /**
+     * A device audio decoder (e.g. c2.dolby.eac3.decoder) failed while decoding: the file is played
+     * again from the same position with the app's audio decoders (FFmpeg) first. Once per file.
+     *
+     * @return whether the player is being restarted
+     */
+    private boolean maybeFallBackToAppAudioDecoder(ExoPlaybackException error) {
+        if (error.type != ExoPlaybackException.TYPE_RENDERER
+                || error.rendererFormat == null
+                || !MimeTypes.isAudio(error.rendererFormat.sampleMimeType)
+                || !(error.getRendererException() instanceof MediaCodecDecoderException)
+                || mPrefs.decoderPriority != DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON
+                || mPrefs.mediaUri == null
+                || mPrefs.mediaUri.equals(audioDecoderFallbackUri)) {
+            return false;
+        }
+        audioDecoderFallbackUri = mPrefs.mediaUri;
+        final MediaCodecDecoderException decoderException = (MediaCodecDecoderException) error.getRendererException();
+        final String decoder = decoderException.codecInfo != null ? decoderException.codecInfo.name : "?";
+        Log.w("DVPlayer", "Audio decoder " + decoder + " failed, playing again with the app's audio decoders", error);
+        playerView.post(() -> {
+            restorePlayState = true;
+            releasePlayer();
+            initializePlayer();
+            Utils.showText(playerView, getString(R.string.audio_decoder_fallback, decoder), 4000);
+        });
+        return true;
     }
 
     private void enableRotation() {

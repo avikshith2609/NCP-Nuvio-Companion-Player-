@@ -1,5 +1,6 @@
 package com.brouken.player.dovi;
 
+import android.annotation.SuppressLint;
 import android.content.Context;
 import android.media.MediaCrypto;
 import android.media.MediaFormat;
@@ -11,6 +12,7 @@ import androidx.media3.common.MimeTypes;
 import androidx.media3.common.audio.AudioProcessor;
 import androidx.media3.exoplayer.DefaultRenderersFactory;
 import androidx.media3.exoplayer.Renderer;
+import androidx.media3.exoplayer.audio.AudioRendererEventListener;
 import androidx.media3.exoplayer.audio.AudioSink;
 import androidx.media3.exoplayer.audio.DefaultAudioSink;
 import androidx.media3.exoplayer.mediacodec.MediaCodecAdapter;
@@ -46,6 +48,7 @@ public class DoviRenderersFactory extends DefaultRenderersFactory {
     /** Extra audio processor (headphone virtual surround), first in the audio processing chain. */
     @Nullable
     private final AudioProcessor audioProcessor;
+    private final boolean preferAppAudioDecoders;
 
     /**
      * Returns the MIME type the last video decoder was configured with, e.g. video/dolby-vision or
@@ -65,9 +68,31 @@ public class DoviRenderersFactory extends DefaultRenderersFactory {
     }
 
     public DoviRenderersFactory(Context context, boolean tunnelingEnabled, @Nullable AudioProcessor audioProcessor) {
+        this(context, tunnelingEnabled, audioProcessor, false);
+    }
+
+    /**
+     * @param preferAppAudioDecoders audio decoded by the app's decoders (FFmpeg) before the
+     *                               device's ones, e.g. after a device decoder failed on the file
+     */
+    public DoviRenderersFactory(Context context, boolean tunnelingEnabled, @Nullable AudioProcessor audioProcessor,
+                                boolean preferAppAudioDecoders) {
         super(context);
         this.tunnelingEnabled = tunnelingEnabled;
         this.audioProcessor = audioProcessor;
+        this.preferAppAudioDecoders = preferAppAudioDecoders;
+    }
+
+    @SuppressLint("WrongConstant")
+    @Override
+    protected void buildAudioRenderers(Context context, int extensionRendererMode,
+                                       MediaCodecSelector mediaCodecSelector, boolean enableDecoderFallback,
+                                       AudioSink audioSink, Handler eventHandler,
+                                       AudioRendererEventListener eventListener, ArrayList<Renderer> out) {
+        super.buildAudioRenderers(context,
+                preferAppAudioDecoders && extensionRendererMode != EXTENSION_RENDERER_MODE_OFF
+                        ? EXTENSION_RENDERER_MODE_PREFER : extensionRendererMode,
+                mediaCodecSelector, enableDecoderFallback, audioSink, eventHandler, eventListener, out);
     }
 
     @Override

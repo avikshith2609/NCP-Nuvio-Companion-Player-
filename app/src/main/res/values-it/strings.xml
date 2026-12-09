@@ -2,6 +2,7 @@
 <resources>
     <string name="error_files_missing">L’applicazione File è disabilitata o mancante</string>
     <string name="error_source">Impossibile leggere il video (problema di rete o del file): tocca Dettagli per sapere perché</string>
+    <string name="audio_decoder_fallback">Il decoder audio del dispositivo (%1$s) non funziona: uso il decoder audio dell\'app</string>
     <string name="error_details">Dettagli</string>
     <string name="open_subtitles">Carica i sottotitoli</string>
     <string name="onboarding_open_description">Tocca per aprire un file video. Tocco lungo per caricare sottotitoli esterni.</string>
