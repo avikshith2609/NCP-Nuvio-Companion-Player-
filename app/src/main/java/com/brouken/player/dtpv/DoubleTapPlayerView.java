@@ -143,11 +143,71 @@ public class DoubleTapPlayerView extends CustomPlayerView {
             return true;
         }
         try {
+            if (handleHold(filtered)) {
+                return true;
+            }
             return handleTouchEvent(filtered);
         } finally {
             if (filtered != ev) {
                 filtered.recycle();
             }
+        }
+    }
+
+    // ---- Hold to play at 2x
+
+    /** Held this long without moving more than HOLD_SLOP: 2x. */
+    private static final long HOLD_DELAY_MS = 400;
+    private float holdDownX;
+    private float holdDownY;
+    private final Runnable holdStart = () -> {
+        if (canHoldSpeed()) {
+            // The detectors forget this touch first: no seeking, tap or lock when the finger moves or lifts
+            final long now = android.os.SystemClock.uptimeMillis();
+            final MotionEvent cancel = MotionEvent.obtain(now, now, MotionEvent.ACTION_CANCEL, holdDownX, holdDownY, 0);
+            handleTouchEvent(cancel);
+            cancel.recycle();
+            // (then 2x, which also stops the message timer the cancel started)
+            startHoldSpeed();
+        }
+    };
+
+    /**
+     * Android's long press gives up as soon as the finger moves a few pixels, which a hand holding a
+     * tablet often does: the hold is detected here with more room (about 24 dp). Returns true when the
+     * event belongs to a hold at 2x.
+     */
+    private boolean handleHold(MotionEvent ev) {
+        switch (ev.getActionMasked()) {
+            case MotionEvent.ACTION_DOWN:
+                holdDownX = ev.getX();
+                holdDownY = ev.getY();
+                removeCallbacks(holdStart);
+                postDelayed(holdStart, HOLD_DELAY_MS);
+                return false;
+            case MotionEvent.ACTION_MOVE:
+                if (isHoldingSpeed()) {
+                    return true;
+                }
+                final float slop = 24 * getResources().getDisplayMetrics().density;
+                if (Math.abs(ev.getX() - holdDownX) > slop || Math.abs(ev.getY() - holdDownY) > slop) {
+                    removeCallbacks(holdStart);
+                }
+                return false;
+            case MotionEvent.ACTION_POINTER_DOWN:
+                // (two fingers: pinch to zoom)
+                removeCallbacks(holdStart);
+                return isHoldingSpeed();
+            case MotionEvent.ACTION_UP:
+            case MotionEvent.ACTION_CANCEL:
+                removeCallbacks(holdStart);
+                if (isHoldingSpeed()) {
+                    endHoldSpeed();
+                    return true;
+                }
+                return false;
+            default:
+                return isHoldingSpeed();
         }
     }
 

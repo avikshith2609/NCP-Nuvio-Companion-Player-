@@ -1,4 +1,6 @@
 ### What's new
+- **Hold for 2× fixed:** it now starts reliably even if the finger moves a little while holding, and "2×" shows near the top of the picture without being cut off on wide films.
+- **Double tap:** no more dimming of half the screen; only the disc and "+10 s".
 - **Loading screen:** the play and back/forward buttons no longer sit on the title logo.
 - **Dolby Atmos shown:** audio tracks carrying Atmos now read "Dolby Digital Plus Atmos" or "Dolby TrueHD Atmos" in the Audio panel and the media info (read from the audio itself, as MKV files don't say).
 - **Title logo while loading:** at the start and whenever the stream stalls, the show's or film's logo is shown (over its artwork at the start), as in Nuvio.

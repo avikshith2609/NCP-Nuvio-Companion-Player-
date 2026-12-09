@@ -126,7 +126,7 @@ public class CustomPlayerView extends PlayerView implements GestureDetector.OnGe
                 break;
             case MotionEvent.ACTION_UP:
             case MotionEvent.ACTION_CANCEL:
-                endHoldSpeed();
+                // (the end of a hold at 2x is handled by DoubleTapPlayerView)
                 if (handleTouch) {
                     if (gestureOrientation == Orientation.HORIZONTAL) {
                         setCustomErrorMessage(null);
@@ -311,18 +311,43 @@ public class CustomPlayerView extends PlayerView implements GestureDetector.OnGe
             isHandledLongPress = true;
             return;
         }
-        // Hold to play at 2x until the finger is lifted
-        if (getPlayer() != null && getPlayer().isPlaying() && !mScaleDetector.isInProgress()) {
-            holdSpeedRestore = getPlayer().getPlaybackParameters().speed;
-            getPlayer().setPlaybackSpeed(HOLD_SPEED);
-            isHandledLongPress = true;
-            removeCallbacks(textClearRunnable);
-            setCustomErrorMessage(HOLD_SPEED_LABEL);
-            exoErrorMessage.setCompoundDrawablesWithIntrinsicBounds(0, 0, R.drawable.ncp_seek_chevrons, 0);
-            // (near the top, like other players, rather than over the middle of the picture)
-            exoErrorMessage.setTranslationY(-getHeight() * 0.32f);
-            performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS);
+        // (hold to play at 2x: detected by DoubleTapPlayerView, more tolerant of a moving finger)
+    }
+
+    /** Whether holding the video could start 2x now. */
+    protected boolean canHoldSpeed() {
+        return !PlayerActivity.locked && getPlayer() != null && getPlayer().isPlaying()
+                && !mScaleDetector.isInProgress() && gestureOrientation != Orientation.HORIZONTAL
+                && holdSpeedRestore <= 0f;
+    }
+
+    protected boolean isHoldingSpeed() {
+        return holdSpeedRestore > 0f;
+    }
+
+    /** Plays at 2x until {@link #endHoldSpeed()}, with "2x" near the top of the picture. */
+    protected void startHoldSpeed() {
+        if (getPlayer() == null) {
+            return;
         }
+        holdSpeedRestore = getPlayer().getPlaybackParameters().speed;
+        getPlayer().setPlaybackSpeed(HOLD_SPEED);
+        isHandledLongPress = true;
+        removeCallbacks(textClearRunnable);
+        setCustomErrorMessage(HOLD_SPEED_LABEL);
+        exoErrorMessage.setCompoundDrawablesWithIntrinsicBounds(0, 0, R.drawable.ncp_seek_chevrons, 0);
+        // Near the top of the picture (the message sits in the middle of the video's frame, which is
+        // shorter than the screen for wide films: measured once it is laid out, so it isn't cut off)
+        exoErrorMessage.setTranslationY(0f);
+        exoErrorMessage.setAlpha(0f);
+        exoErrorMessage.post(() -> {
+            if (holdSpeedRestore > 0f) {
+                final float top = exoErrorMessage.getTop();
+                exoErrorMessage.setTranslationY(Math.min(0f, Utils.dpToPx(20) - top));
+                exoErrorMessage.animate().alpha(1f).setDuration(120).start();
+            }
+        });
+        performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS);
     }
 
     private static final float HOLD_SPEED = 2f;
@@ -330,7 +355,7 @@ public class CustomPlayerView extends PlayerView implements GestureDetector.OnGe
     /** Speed to go back to when the finger is lifted; 0 while not holding. */
     private float holdSpeedRestore = 0f;
 
-    private void endHoldSpeed() {
+    protected void endHoldSpeed() {
         if (holdSpeedRestore <= 0f) {
             return;
         }
@@ -340,6 +365,8 @@ public class CustomPlayerView extends PlayerView implements GestureDetector.OnGe
         holdSpeedRestore = 0f;
         setCustomErrorMessage(null);
         clearIcon();
+        exoErrorMessage.animate().cancel();
+        exoErrorMessage.setAlpha(1f);
         exoErrorMessage.setTranslationY(0f);
     }
 
