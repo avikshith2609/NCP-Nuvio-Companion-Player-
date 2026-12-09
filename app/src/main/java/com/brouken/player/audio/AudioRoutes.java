@@ -1,13 +1,51 @@
 package com.brouken.player.audio;
 
 import android.content.Context;
+import android.media.AudioAttributes;
 import android.media.AudioDeviceInfo;
 import android.media.AudioManager;
+import android.os.Build;
+
+import java.util.List;
 
 /** Which kinds of audio outputs are connected. */
 public final class AudioRoutes {
 
     private AudioRoutes() {
+    }
+
+    /**
+     * Whether movie audio currently plays through the device's own speakers (not headphones, HDMI,
+     * Bluetooth, USB...). From API 33 the actual route of media audio; before, an estimate from the
+     * connected outputs.
+     */
+    public static boolean isBuiltInSpeakerRoute(Context context) {
+        if (Build.VERSION.SDK_INT >= 33) {
+            final AudioManager audioManager = (AudioManager) context.getSystemService(Context.AUDIO_SERVICE);
+            if (audioManager != null) {
+                final AudioAttributes attributes = new AudioAttributes.Builder()
+                        .setUsage(AudioAttributes.USAGE_MEDIA)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_MOVIE)
+                        .build();
+                List<AudioDeviceInfo> devices = null;
+                try {
+                    devices = audioManager.getAudioDevicesForAttributes(attributes);
+                } catch (RuntimeException ignored) {
+                    // Fall back to the estimate below
+                }
+                if (devices != null && !devices.isEmpty()) {
+                    for (AudioDeviceInfo device : devices) {
+                        final int type = device.getType();
+                        if (type != AudioDeviceInfo.TYPE_BUILTIN_SPEAKER
+                                && type != AudioDeviceInfo.TYPE_BUILTIN_SPEAKER_SAFE) {
+                            return false;
+                        }
+                    }
+                    return true;
+                }
+            }
+        }
+        return !hasHeadphones(context) && !hasExternalOutput(context);
     }
 
     /** Whether headphones (wired, USB or Bluetooth) are connected: media audio goes to them. */

@@ -15,12 +15,14 @@ import androidx.media3.exoplayer.Renderer;
 import androidx.media3.exoplayer.audio.AudioRendererEventListener;
 import androidx.media3.exoplayer.audio.AudioSink;
 import androidx.media3.exoplayer.audio.DefaultAudioSink;
+import androidx.media3.exoplayer.audio.MediaCodecAudioRenderer;
 import androidx.media3.exoplayer.mediacodec.MediaCodecAdapter;
 import androidx.media3.exoplayer.mediacodec.MediaCodecInfo;
 import androidx.media3.exoplayer.mediacodec.MediaCodecSelector;
 import androidx.media3.exoplayer.mediacodec.MediaCodecUtil;
 import androidx.media3.exoplayer.video.MediaCodecVideoRenderer;
 import androidx.media3.exoplayer.video.VideoRendererEventListener;
+import com.brouken.player.audio.SpeakerStereoAudioRenderer;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -89,10 +91,21 @@ public class DoviRenderersFactory extends DefaultRenderersFactory {
                                        MediaCodecSelector mediaCodecSelector, boolean enableDecoderFallback,
                                        AudioSink audioSink, Handler eventHandler,
                                        AudioRendererEventListener eventListener, ArrayList<Renderer> out) {
+        final int first = out.size();
         super.buildAudioRenderers(context,
                 preferAppAudioDecoders && extensionRendererMode != EXTENSION_RENDERER_MODE_OFF
                         ? EXTENSION_RENDERER_MODE_PREFER : extensionRendererMode,
                 mediaCodecSelector, enableDecoderFallback, audioSink, eventHandler, eventListener, out);
+        // Same device decoder renderer, but with a stereo mix from the decoder on the built-in
+        // speakers (see SpeakerStereoAudioRenderer). Its constructor takes over the audio sink
+        // listener from the replaced renderer, which is never used.
+        for (int i = first; i < out.size(); i++) {
+            if (out.get(i).getClass() == MediaCodecAudioRenderer.class) {
+                out.set(i, new SpeakerStereoAudioRenderer(context, getCodecAdapterFactory(), mediaCodecSelector,
+                        enableDecoderFallback, eventHandler, eventListener, audioSink));
+                break;
+            }
+        }
     }
 
     @Override
