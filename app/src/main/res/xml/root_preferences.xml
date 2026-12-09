@@ -68,6 +68,12 @@
     <PreferenceCategory app:title="@string/pref_subtitle_header">
 
         <SwitchPreferenceCompat
+            app:key="subtitleAutoEnglish"
+            app:defaultValue="true"
+            app:summary="@string/pref_subtitle_auto_english_summary"
+            app:title="@string/pref_subtitle_auto_english" />
+
+        <SwitchPreferenceCompat
             app:key="subtitleStyleEmbedded"
             app:defaultValue="true"
             android:summaryOn="@string/pref_subtitle_style_embedded_on"

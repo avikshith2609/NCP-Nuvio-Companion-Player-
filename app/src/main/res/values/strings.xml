@@ -105,7 +105,11 @@
     <string name="popup_position">Position</string>
     <string name="popup_position_default">Usual</string>
     <string name="popup_delay">Delay</string>
-    <string name="popup_delay_hint">Subtitles too early? Tap + to delay them. Too late? Tap −. Hold a button for 1 s steps, tap the value to reset. Position moves subtitles up from their usual place.</string>
+    <string name="popup_delay_hint">Subtitles too early? Tap + to delay them. Too late? Tap −. A tap moves 0.05 s, holding moves 1 s. Tap a value to reset it.</string>
+    <string name="popup_position_up">Up %d</string>
+    <string name="popup_position_down">Down %d</string>
+    <string name="pref_subtitle_auto_english">Turn on English subtitles</string>
+    <string name="pref_subtitle_auto_english_summary">When a video starts, an English subtitle is turned on, SRT first. A subtitle you pick in the player is kept for that video.</string>
     <string name="popup_speed">Playback speed</string>
     <string name="popup_speed_normal">Normal</string>
     <string name="popup_all_settings">All settings</string>

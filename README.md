@@ -70,10 +70,12 @@ NCP's controls are made for holding a big tablet in your hands:
 - **Subtitles, Audio and Speed buttons:** each opens its own panel just above the dock, centred on the button (not at the screen edge). *Audio* lists the audio tracks with their language, codec and channels. *Subtitles* lists the subtitle tracks, an *Off* choice, *Open a subtitle file…* and the size, position and sync settings (below). The gear opens the playback speed; hold it for all the settings. Tap outside a panel to close it; the controls stay visible while a panel is open.
 
 ## Subtitles
-In the *Subtitles* panel:
+**English subtitles by themselves:** when a video starts, NCP turns on its best English subtitle, so you don't have to pick one: SRT first, then other text formats (ASS, WebVTT…), then image subtitles (PGS); regular subtitles before SDH; forced/"signs & songs" and commentary tracks only if there's nothing else. Tracks without a language code (e.g. those sent by Nuvio add-ons) are recognised by their name. A subtitle you pick (or *Off*) is kept for that video. Turn it off with **Turn on English subtitles** in the settings.
+
+The *Subtitles* panel starts with the size, position and sync settings, then *Off*, *Open a subtitle file…* and the tracks, English ones first. Names like *[AIO Streams] Korean (AIO Streams)* show as **Korean**, with *AIO Streams* below.
 - **Size:** 50% to 250% of the usual size, in 10% steps. Kept for the next videos.
-- **Position:** moves the subtitles up from their usual place, in 12 steps (useful when they cover something, or to keep them away from the dock). Kept for the next videos.
-- **Delay (sync):** shifts the subtitles against the audio, from −60 s to +60 s. Subtitles come too early: tap **+** to delay them; too late: tap **−**. A tap moves 0.1 s, holding a button moves 1 s, tapping the value resets it. The delay is for the current video and goes back to 0 for the next one.
+- **Position:** **↑** moves the subtitles up, **↓** down, by 1% of the screen height (5% when held), from 5% below their usual place to 40% above it. Kept for the next videos.
+- **Delay (sync):** shifts the subtitles against the audio, from −60 s to +60 s. Subtitles come too early: tap **+** to delay them; too late: tap **−**. A tap moves 0.05 s, holding a button moves 1 s, tapping the value resets it. The delay is for the current video and goes back to 0 for the next one.
 
 Automatic subtitle sync (matching the subtitles to the speech, as in Nuvio) is not included: it needs speech detection on the audio, which NCP doesn't have.
 

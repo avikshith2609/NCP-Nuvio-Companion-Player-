@@ -1549,6 +1549,7 @@ public class PlayerActivity extends Activity {
         if (save) {
             savePlayer();
         }
+        rememberSubtitle();
 
         if (player != null) {
             notifyAudioSessionUpdate(false);
@@ -1671,10 +1672,42 @@ public class PlayerActivity extends Activity {
             return;
         }
         final ControlsPopup popup = new ControlsPopup(this);
+
+        // Size, position and sync first: with many tracks they would be far down the list
+        popup.addHeader(getString(R.string.popup_subtitle_style));
+        popup.addStepper(getString(R.string.popup_size), subtitleSizeText(), direction -> {
+            final float size = direction == 0 ? 1f
+                    : Math.max(0.5f, Math.min(2.5f, Math.round((mPrefs.subtitleSize + direction * 0.1f) * 10) / 10f));
+            mPrefs.updateSubtitleSize(size);
+            setSubtitleTextSize();
+            return subtitleSizeText();
+        });
+        // ↓ lower, ↑ higher: 1% of the height per tap, 5% when held
+        popup.addStepper(getString(R.string.popup_position), subtitlePositionText(), "\u2193", "\u2191", direction -> {
+            final int step = Integer.signum(direction) * (Math.abs(direction) >= 10 ? 5 : 1);
+            final int position = direction == 0 ? 0 : Math.max(Prefs.SUBTITLE_POSITION_MIN,
+                    Math.min(Prefs.SUBTITLE_POSITION_MAX, mPrefs.subtitlePosition + step));
+            mPrefs.updateSubtitlePosition(position);
+            applySubtitlePosition();
+            return subtitlePositionText();
+        });
+        // 0.05 s per tap, 1 s when held
+        popup.addStepper(getString(R.string.popup_delay), subtitleDelayText(), direction -> {
+            final long step = Integer.signum(direction) * (Math.abs(direction) >= 10 ? 1_000_000L : 50_000L);
+            final long delay = direction == 0 ? 0
+                    : Math.max(-60_000_000L, Math.min(60_000_000L, SubtitleDelayRenderer.getDelayUs() + step));
+            SubtitleDelayRenderer.setDelayUs(delay);
+            return subtitleDelayText();
+        });
+        popup.addHint(getString(R.string.popup_delay_hint));
+        popup.addDivider();
+
         popup.addHeader(getString(R.string.popup_subtitles));
         boolean anySelected = false;
         int number = 0;
-        final java.util.List<Object[]> rows = new java.util.ArrayList<>();
+        // English tracks first, then the others, each in the file's order
+        final java.util.List<Object[]> english = new java.util.ArrayList<>();
+        final java.util.List<Object[]> others = new java.util.ArrayList<>();
         for (Tracks.Group group : player.getCurrentTracks().getGroups()) {
             if (group.getType() != C.TRACK_TYPE_TEXT) {
                 continue;
@@ -1687,18 +1720,26 @@ public class PlayerActivity extends Activity {
                 final Format format = group.getTrackFormat(i);
                 final boolean selected = group.isTrackSelected(i);
                 anySelected |= selected;
-                final String detail = com.brouken.player.info.MediaInfoText.join(trackLabel(format),
+                // "[AIO Streams] Korean (AIO Streams)": "Korean", with "AIO Streams" below
+                final String[] nameAndSource = com.brouken.player.info.SubtitleChoice.splitSourceTag(format.label);
+                final String language = com.brouken.player.info.MediaInfoText.language(format.language);
+                final String name = nameAndSource[0] == null || nameAndSource[0].isEmpty() ? null : nameAndSource[0];
+                final String title = language != null ? language
+                        : name != null ? name : getString(R.string.popup_track, number);
+                final String nameDetail = language != null && name != null && !name.equalsIgnoreCase(language) ? name : null;
+                final String detail = com.brouken.player.info.MediaInfoText.join(nameDetail, nameAndSource[1],
                         com.brouken.player.info.MediaInfoText.subtitleFormat(format.sampleMimeType, format.codecs),
                         (format.selectionFlags & C.SELECTION_FLAG_FORCED) != 0 ? getString(R.string.popup_forced) : null);
                 final TrackSelectionOverride override = new TrackSelectionOverride(group.getMediaTrackGroup(), i);
-                rows.add(new Object[]{trackTitle(format, number), detail, selected, (Runnable) () -> {
+                final Object[] row = new Object[]{title, detail, selected, (Runnable) () -> {
                     if (player != null) {
                         player.setTrackSelectionParameters(player.getTrackSelectionParameters().buildUpon()
                                 .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
                                 .setOverrideForType(override)
                                 .build());
                     }
-                }});
+                }};
+                (com.brouken.player.info.SubtitleChoice.isEnglish(format.language, format.label) ? english : others).add(row);
             }
         }
         // Off: like Media3's own menu, forced subtitles still show
@@ -1710,33 +1751,11 @@ public class PlayerActivity extends Activity {
                         .build());
             }
         });
-        for (Object[] row : rows) {
+        popup.addAction(getString(R.string.popup_open_subtitle), () -> buttonOpen.performLongClick());
+        english.addAll(others);
+        for (Object[] row : english) {
             popup.addOption((String) row[0], (String) row[1], (Boolean) row[2], (Runnable) row[3]);
         }
-        popup.addAction(getString(R.string.popup_open_subtitle), () -> buttonOpen.performLongClick());
-
-        popup.addDivider();
-        popup.addHeader(getString(R.string.popup_subtitle_style));
-        popup.addStepper(getString(R.string.popup_size), subtitleSizeText(), direction -> {
-            final float size = direction == 0 ? 1f
-                    : Math.max(0.5f, Math.min(2.5f, Math.round((mPrefs.subtitleSize + direction * 0.1f) * 10) / 10f));
-            mPrefs.updateSubtitleSize(size);
-            setSubtitleTextSize();
-            return subtitleSizeText();
-        });
-        popup.addStepper(getString(R.string.popup_position), subtitlePositionText(), direction -> {
-            final int position = direction == 0 ? 0 : Math.max(0, Math.min(12, mPrefs.subtitlePosition + direction));
-            mPrefs.updateSubtitlePosition(position);
-            applySubtitlePosition();
-            return subtitlePositionText();
-        });
-        popup.addStepper(getString(R.string.popup_delay), subtitleDelayText(), direction -> {
-            final long delay = direction == 0 ? 0
-                    : Math.max(-60_000_000L, Math.min(60_000_000L, SubtitleDelayRenderer.getDelayUs() + direction * 100_000L));
-            SubtitleDelayRenderer.setDelayUs(delay);
-            return subtitleDelayText();
-        });
-        popup.addHint(getString(R.string.popup_delay_hint));
         showControlsPopup(popup, anchor);
     }
 
@@ -1745,23 +1764,132 @@ public class PlayerActivity extends Activity {
     }
 
     private String subtitlePositionText() {
-        return mPrefs.subtitlePosition == 0 ? getString(R.string.popup_position_default) : "+" + mPrefs.subtitlePosition;
+        final int position = mPrefs.subtitlePosition;
+        if (position == 0) {
+            return getString(R.string.popup_position_default);
+        }
+        return position > 0 ? getString(R.string.popup_position_up, position)
+                : getString(R.string.popup_position_down, -position);
     }
 
     private static String subtitleDelayText() {
         final long delay = SubtitleDelayRenderer.getDelayUs();
         if (delay == 0) {
-            return "0.0 s";
+            return "0.00 s";
         }
-        return String.format(java.util.Locale.ROOT, "%+.1f s", delay / 1_000_000f).replace('-', '\u2212');
+        return String.format(java.util.Locale.ROOT, "%+.2f s", delay / 1_000_000f).replace('-', '\u2212');
     }
 
-    /** Subtitles raised by 3% of the height per step above their usual place. */
+    /** Subtitles moved from their usual place by 1% of the height per step, up or down. */
     private void applySubtitlePosition() {
         final SubtitleView subtitleView = playerView.getSubtitleView();
         if (subtitleView != null) {
-            subtitleView.setBottomPaddingFraction(SubtitleView.DEFAULT_BOTTOM_PADDING_FRACTION * 2f / 3f
-                    + mPrefs.subtitlePosition * 0.03f);
+            subtitleView.setBottomPaddingFraction(Math.max(0f, SubtitleView.DEFAULT_BOTTOM_PADDING_FRACTION * 2f / 3f
+                    + mPrefs.subtitlePosition * 0.01f));
+        }
+    }
+
+    // ---- Subtitle turned on by itself
+
+    /** Video whose subtitle was already chosen, by NCP or by hand: not chosen again for a new player. */
+    @Nullable
+    private Uri subtitleAutoUri;
+    /** Subtitle in use when the player was released, put back when the same video plays again. */
+    @Nullable
+    private String subtitleLastId;
+
+    /** Remembers the subtitle in use, for {@link #autoSelectSubtitle(Tracks)} with the next player. */
+    private void rememberSubtitle() {
+        if (player != null && mPrefs.mediaUri != null && mPrefs.mediaUri.equals(subtitleAutoUri)
+                && !player.getCurrentTracks().isEmpty()) {
+            subtitleLastId = getSelectedTrack(C.TRACK_TYPE_TEXT);
+        }
+    }
+
+    /**
+     * When a video's tracks are first known, turns on its best English subtitle (SRT first, see
+     * {@link com.brouken.player.info.SubtitleChoice}). For the same video in a new player (e.g. back from
+     * the background) the subtitle in use before is put back instead.
+     */
+    private void autoSelectSubtitle(Tracks tracks) {
+        if (player == null || mPrefs.mediaUri == null || tracks.isEmpty()) {
+            return;
+        }
+        if (mPrefs.mediaUri.equals(subtitleAutoUri)) {
+            final String lastId = subtitleLastId;
+            subtitleLastId = null;
+            // (files opened in NCP itself get theirs back from the saved settings, see setSelectedTracks)
+            if (apiAccess && lastId != null) {
+                selectSubtitle(tracks, lastId);
+            }
+            return;
+        }
+        subtitleAutoUri = mPrefs.mediaUri;
+        subtitleLastId = null;
+        if (!mPrefs.subtitleAutoEnglish) {
+            return;
+        }
+        // A subtitle chosen earlier for this file is put back when it's ready (setSelectedTracks)
+        if (!apiAccess && mPrefs.subtitleTrackId != null) {
+            return;
+        }
+        Tracks.Group bestGroup = null;
+        int bestIndex = -1;
+        int bestScore = com.brouken.player.info.SubtitleChoice.NONE;
+        for (Tracks.Group group : tracks.getGroups()) {
+            if (group.getType() != C.TRACK_TYPE_TEXT) {
+                continue;
+            }
+            for (int i = 0; i < group.length; i++) {
+                if (!group.isTrackSupported(i)) {
+                    continue;
+                }
+                final Format format = group.getTrackFormat(i);
+                final int score = com.brouken.player.info.SubtitleChoice.score(format.language, format.label,
+                        format.sampleMimeType, format.codecs,
+                        (format.selectionFlags & C.SELECTION_FLAG_FORCED) != 0,
+                        (format.selectionFlags & C.SELECTION_FLAG_DEFAULT) != 0,
+                        (format.roleFlags & C.ROLE_FLAG_DESCRIBES_MUSIC_AND_SOUND) != 0);
+                if (score > bestScore) {
+                    bestScore = score;
+                    bestGroup = group;
+                    bestIndex = i;
+                }
+            }
+        }
+        if (bestGroup == null || bestGroup.isTrackSelected(bestIndex)) {
+            return;
+        }
+        player.setTrackSelectionParameters(player.getTrackSelectionParameters().buildUpon()
+                .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
+                .setOverrideForType(new TrackSelectionOverride(bestGroup.getMediaTrackGroup(), bestIndex))
+                .build());
+    }
+
+    /** Turns on the subtitle with this format id, or turns subtitles off for "#none". */
+    private void selectSubtitle(Tracks tracks, String id) {
+        if ("#none".equals(id)) {
+            player.setTrackSelectionParameters(player.getTrackSelectionParameters().buildUpon()
+                    .clearOverridesOfType(C.TRACK_TYPE_TEXT)
+                    .setIgnoredTextSelectionFlags(~C.SELECTION_FLAG_FORCED)
+                    .build());
+            return;
+        }
+        for (Tracks.Group group : tracks.getGroups()) {
+            if (group.getType() != C.TRACK_TYPE_TEXT) {
+                continue;
+            }
+            for (int i = 0; i < group.length; i++) {
+                if (id.equals(group.getTrackFormat(i).id)) {
+                    if (!group.isTrackSelected(i)) {
+                        player.setTrackSelectionParameters(player.getTrackSelectionParameters().buildUpon()
+                                .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
+                                .setOverrideForType(new TrackSelectionOverride(group.getMediaTrackGroup(), i))
+                                .build());
+                    }
+                    return;
+                }
+            }
         }
     }
 
@@ -2265,6 +2393,7 @@ public class PlayerActivity extends Activity {
         @Override
         public void onTracksChanged(@NonNull Tracks tracks) {
             keepSubtitleButtonEnabled();
+            autoSelectSubtitle(tracks);
         }
 
         @Override

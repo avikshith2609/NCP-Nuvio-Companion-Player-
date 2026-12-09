@@ -98,6 +98,11 @@ final class ControlsPopup {
 
     /** Label, then − value +. Tap the value to reset; hold − or + for big steps. Stays open. */
     void addStepper(String label, String value, Stepper stepper) {
+        addStepper(label, value, "\u2212", "+", stepper);
+    }
+
+    /** As {@link #addStepper(String, String, Stepper)}, with other symbols on the two buttons. */
+    void addStepper(String label, String value, String minusSymbol, String plusSymbol, Stepper stepper) {
         final LinearLayout row = new LinearLayout(context);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);
@@ -113,13 +118,13 @@ final class ControlsPopup {
         valueView.setPadding(dp(4), dp(8), dp(4), dp(8));
         valueView.setOnClickListener(view -> valueView.setText(stepper.step(0)));
 
-        final TextView minus = roundButton("−");
+        final TextView minus = roundButton(minusSymbol);
         minus.setOnClickListener(view -> valueView.setText(stepper.step(-1)));
         minus.setOnLongClickListener(view -> {
             valueView.setText(stepper.step(-10));
             return true;
         });
-        final TextView plus = roundButton("+");
+        final TextView plus = roundButton(plusSymbol);
         plus.setOnClickListener(view -> valueView.setText(stepper.step(1)));
         plus.setOnLongClickListener(view -> {
             valueView.setText(stepper.step(10));

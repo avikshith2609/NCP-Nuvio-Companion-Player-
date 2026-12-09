@@ -59,7 +59,10 @@ class Prefs {
     private static final String PREF_KEY_DV_DIAGNOSTICS = "dvDiagnostics";
     private static final String PREF_KEY_MEDIA_INFO = "mediaInfo";
     private static final String PREF_KEY_SUBTITLE_SIZE = "subtitleSize";
-    private static final String PREF_KEY_SUBTITLE_POSITION = "subtitlePosition";
+    /** Former position, in steps of 3% (up only). */
+    private static final String PREF_KEY_SUBTITLE_POSITION_OLD = "subtitlePosition";
+    private static final String PREF_KEY_SUBTITLE_POSITION = "subtitleOffset";
+    private static final String PREF_KEY_SUBTITLE_AUTO_ENGLISH = "subtitleAutoEnglish";
     private static final String PREF_KEY_LANGUAGE_AUDIO = "languageAudio";
     private static final String PREF_KEY_SUBTITLE_STYLE_EMBEDDED = "subtitleStyleEmbedded";
     private static final String PREF_KEY_SUBTITLE_STYLE_BOLD = "subtitleStyleBold";
@@ -105,8 +108,12 @@ class Prefs {
     public boolean mediaInfo = true;
     /** Subtitle size, relative to the size from the system caption settings (1 = 100%). */
     public float subtitleSize = 1f;
-    /** Subtitles raised above their usual place, in steps of 3% of the height (0 = usual place). */
+    /** Subtitles moved from their usual place, in % of the height: above 0 up, below 0 down. */
     public int subtitlePosition = 0;
+    public static final int SUBTITLE_POSITION_MIN = -5;
+    public static final int SUBTITLE_POSITION_MAX = 40;
+    /** Turn on an English subtitle (SRT first) when a video starts. */
+    public boolean subtitleAutoEnglish = true;
     public String languageAudio = TRACK_DEVICE;
     public boolean subtitleStyleEmbedded = true;
     public boolean subtitleStyleBold = false;
@@ -201,7 +208,11 @@ class Prefs {
         dvDiagnostics = mSharedPreferences.getBoolean(PREF_KEY_DV_DIAGNOSTICS, dvDiagnostics);
         mediaInfo = mSharedPreferences.getBoolean(PREF_KEY_MEDIA_INFO, mediaInfo);
         subtitleSize = mSharedPreferences.getFloat(PREF_KEY_SUBTITLE_SIZE, subtitleSize);
-        subtitlePosition = mSharedPreferences.getInt(PREF_KEY_SUBTITLE_POSITION, subtitlePosition);
+        subtitlePosition = mSharedPreferences.contains(PREF_KEY_SUBTITLE_POSITION)
+                ? mSharedPreferences.getInt(PREF_KEY_SUBTITLE_POSITION, subtitlePosition)
+                : mSharedPreferences.getInt(PREF_KEY_SUBTITLE_POSITION_OLD, 0) * 3;
+        subtitlePosition = Math.max(SUBTITLE_POSITION_MIN, Math.min(SUBTITLE_POSITION_MAX, subtitlePosition));
+        subtitleAutoEnglish = mSharedPreferences.getBoolean(PREF_KEY_SUBTITLE_AUTO_ENGLISH, subtitleAutoEnglish);
         languageAudio = mSharedPreferences.getString(PREF_KEY_LANGUAGE_AUDIO, languageAudio);
         subtitleStyleEmbedded = mSharedPreferences.getBoolean(PREF_KEY_SUBTITLE_STYLE_EMBEDDED, subtitleStyleEmbedded);
         subtitleStyleBold = mSharedPreferences.getBoolean(PREF_KEY_SUBTITLE_STYLE_BOLD, subtitleStyleBold);
@@ -216,7 +227,6 @@ class Prefs {
                 RoomParams.DEFAULT);
     }
 
-    /** Room tuned from the player: becomes the custom room. */
     public void updateSubtitleSize(float size) {
         subtitleSize = size;
         mSharedPreferences.edit().putFloat(PREF_KEY_SUBTITLE_SIZE, size).apply();
@@ -227,6 +237,7 @@ class Prefs {
         mSharedPreferences.edit().putInt(PREF_KEY_SUBTITLE_POSITION, position).apply();
     }
 
+    /** Room tuned from the player: becomes the custom room. */
     public void updateVirtualSurroundCustom(RoomParams room) {
         virtualSurroundCustom = room;
         mSharedPreferences.edit().putString(PREF_KEY_VIRTUAL_SURROUND_CUSTOM, room.serialize()).apply();
