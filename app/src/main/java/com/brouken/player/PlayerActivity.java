@@ -755,6 +755,9 @@ public class PlayerActivity extends Activity {
                 controllerVisibleFully = playerView.isControllerFullyVisible();
                 updateMediaInfoVisibility();
                 layoutSkipButton();
+                applySubtitlePosition();
+                // (again once the dock is laid out, the first time the controls show)
+                playerView.post(PlayerActivity.this::applySubtitlePosition);
 
                 if (PlayerActivity.restoreControllerTimeout) {
                     restoreControllerTimeout = false;
@@ -1824,13 +1827,33 @@ public class PlayerActivity extends Activity {
         return String.format(java.util.Locale.ROOT, "%+.2f s", delay / 1_000_000f).replace('-', '\u2212');
     }
 
-    /** Subtitles moved from their usual place by 1% of the height per step, up or down. */
+    /**
+     * Subtitles moved from their usual place by 1% of the height per step, up or down; while the
+     * controls show, lifted above the dock (and the Skip button) so they aren't hidden behind it.
+     */
     private void applySubtitlePosition() {
         final SubtitleView subtitleView = playerView.getSubtitleView();
-        if (subtitleView != null) {
-            subtitleView.setBottomPaddingFraction(Math.max(0f, SubtitleView.DEFAULT_BOTTOM_PADDING_FRACTION * 2f / 3f
-                    + mPrefs.subtitlePosition * 0.01f));
+        if (subtitleView == null) {
+            return;
         }
+        float fraction = Math.max(0f, SubtitleView.DEFAULT_BOTTOM_PADDING_FRACTION * 2f / 3f
+                + mPrefs.subtitlePosition * 0.01f);
+        final View dock = findViewById(R.id.exo_bottom_bar);
+        final int height = subtitleView.getHeight();
+        if (controllerVisible && dock != null && dock.getHeight() > 0 && height > 0) {
+            final int[] dockLocation = new int[2];
+            final int[] subtitleLocation = new int[2];
+            dock.getLocationInWindow(dockLocation);
+            subtitleView.getLocationInWindow(subtitleLocation);
+            // (where the dock ends up: without its show/hide animation)
+            final float dockTop = dockLocation[1] - dock.getTranslationY();
+            float above = subtitleLocation[1] + height - dockTop + Utils.dpToPx(12);
+            if (skipButton != null && skipButton.getVisibility() == View.VISIBLE) {
+                above += skipButton.getHeight() + Utils.dpToPx(16);
+            }
+            fraction = Math.max(fraction, above / height);
+        }
+        subtitleView.setBottomPaddingFraction(fraction);
     }
 
     /** "As video", "23.976 fps", with the speed in % when it matches no frame rate. */
@@ -2120,39 +2143,79 @@ public class PlayerActivity extends Activity {
                     com.brouken.player.info.MediaInfoText.bitrate(trackBitrate(audio,
                             com.brouken.player.info.BitrateMeter.TYPE_AUDIO, positionUs)));
         }
-        final String[] labels = {getString(R.string.media_info_source), getString(R.string.media_info_video),
-                getString(R.string.media_info_hdr), getString(R.string.media_info_audio)};
-        final String[] values = {mediaSourceText, videoRow, hdrRow, audioRow};
-
         // Labels in a column: tab stop after the widest label
         final android.text.TextPaint labelPaint = new android.text.TextPaint(mediaInfoView.getPaint());
         labelPaint.setTypeface(Typeface.DEFAULT_BOLD);
+        final android.text.TextPaint valuePaint = mediaInfoView.getPaint();
+        final String sourceLabel = getString(R.string.media_info_source);
+        final String videoLabel = getString(R.string.media_info_video);
+        final String rangeLabel = getString(R.string.media_info_hdr);
+        final String audioLabel = getString(R.string.media_info_audio);
         float labelWidth = 0;
-        for (String label : labels) {
+        for (String label : new String[]{sourceLabel, videoLabel, rangeLabel, audioLabel}) {
             labelWidth = Math.max(labelWidth, labelPaint.measureText(label));
         }
+        final float valueStart = labelWidth + Utils.dpToPx(12);
+        final float pairGap = Utils.dpToPx(20);
+
+        // Source and Range share the first line when that line is no wider than the Video/Audio ones
+        // (short values like "Blu-ray Remux" and "SDR" otherwise leave the panel ragged)
+        boolean shareLine = false;
+        float rangeStop = 0;
+        if (mediaSourceText != null && hdrRow != null) {
+            final float widest = Math.max(videoRow != null ? valuePaint.measureText(videoRow) : 0,
+                    audioRow != null ? valuePaint.measureText(audioRow) : 0);
+            rangeStop = valueStart + valuePaint.measureText(mediaSourceText) + pairGap;
+            final float shared = rangeStop - valueStart + labelPaint.measureText(rangeLabel)
+                    + valuePaint.measureText("  ") + valuePaint.measureText(hdrRow);
+            shareLine = widest > 0 && shared <= widest;
+        }
+
         final android.text.SpannableStringBuilder text = new android.text.SpannableStringBuilder();
-        for (int i = 0; i < labels.length; i++) {
-            if (values[i] == null) {
-                continue;
-            }
-            if (text.length() > 0) {
-                text.append('\n');
-            }
-            final int start = text.length();
-            text.append(labels[i]);
-            text.setSpan(new android.text.style.StyleSpan(Typeface.BOLD), start, text.length(),
-                    android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-            text.setSpan(new android.text.style.ForegroundColorSpan(0xB3FFFFFF), start, text.length(),
-                    android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-            text.append('\t').append(values[i]);
+        if (shareLine) {
+            appendInfoRow(text, sourceLabel, mediaSourceText);
+            text.append('\t');
+            appendInfoLabel(text, rangeLabel);
+            text.append("  ").append(hdrRow);
+            appendInfoRow(text, videoLabel, videoRow);
+            appendInfoRow(text, audioLabel, audioRow);
+        } else {
+            appendInfoRow(text, sourceLabel, mediaSourceText);
+            appendInfoRow(text, videoLabel, videoRow);
+            appendInfoRow(text, rangeLabel, hdrRow);
+            appendInfoRow(text, audioLabel, audioRow);
         }
         if (text.length() == 0) {
             return null;
         }
-        text.setSpan(new android.text.style.TabStopSpan.Standard(Math.round(labelWidth) + Utils.dpToPx(12)),
+        text.setSpan(new android.text.style.TabStopSpan.Standard(Math.round(valueStart)),
                 0, text.length(), android.text.Spanned.SPAN_INCLUSIVE_INCLUSIVE);
+        if (shareLine) {
+            text.setSpan(new android.text.style.TabStopSpan.Standard(Math.round(rangeStop)),
+                    0, text.length(), android.text.Spanned.SPAN_INCLUSIVE_INCLUSIVE);
+        }
         return text;
+    }
+
+    /** A line of the media info panel: label, tab, value (nothing when there's no value). */
+    private static void appendInfoRow(android.text.SpannableStringBuilder text, String label, @Nullable String value) {
+        if (value == null) {
+            return;
+        }
+        if (text.length() > 0) {
+            text.append('\n');
+        }
+        appendInfoLabel(text, label);
+        text.append('\t').append(value);
+    }
+
+    private static void appendInfoLabel(android.text.SpannableStringBuilder text, String label) {
+        final int start = text.length();
+        text.append(label);
+        text.setSpan(new android.text.style.StyleSpan(Typeface.BOLD), start, text.length(),
+                android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        text.setSpan(new android.text.style.ForegroundColorSpan(0xB3FFFFFF), start, text.length(),
+                android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
     }
 
     /** Measured bitrate of the playing track, or the one stated in the file, in bits per second. */
@@ -3377,6 +3440,7 @@ public class PlayerActivity extends Activity {
             skipButton.setAlpha(0f);
             skipButton.setVisibility(View.VISIBLE);
             skipButton.animate().alpha(1f).setDuration(200).start();
+            skipButton.post(this::applySubtitlePosition);
         }
     }
 
@@ -3385,29 +3449,40 @@ public class PlayerActivity extends Activity {
         if (skipButton != null && skipButton.getVisibility() == View.VISIBLE) {
             skipButton.animate().cancel();
             skipButton.setVisibility(View.GONE);
+            applySubtitlePosition();
         }
     }
 
-    /** Bottom right, in line with the dock's end; above the dock while the controls show. */
+    /**
+     * Centred, just above the dock (the same place whether the controls show or not: subtitles sit
+     * below it, or are lifted above the dock with it while the controls show).
+     */
     private void layoutSkipButton() {
         if (skipButton == null) {
             return;
         }
-        final float density = getResources().getDisplayMetrics().density;
-        final int end = dockInsetRight + Math.max(dockSide, Math.round(24 * density));
-        int bottom = dockInsetBottom + Math.round(40 * density);
-        final View dock = findViewById(R.id.exo_bottom_bar);
-        if (controllerVisible && dock != null && dock.getHeight() > 0) {
-            bottom = dockInsetBottom + getResources().getDimensionPixelSize(R.dimen.ncp_dock_margin_bottom)
-                    + dock.getHeight() + Math.round(16 * density);
-        }
         final FrameLayout.LayoutParams params = (FrameLayout.LayoutParams) skipButton.getLayoutParams();
-        if (params.rightMargin != end || params.bottomMargin != bottom) {
-            params.setMarginEnd(end);
-            params.rightMargin = end;
+        final int bottom = skipButtonBottom();
+        final int gravity = android.view.Gravity.BOTTOM | android.view.Gravity.CENTER_HORIZONTAL;
+        if (params.gravity != gravity || params.bottomMargin != bottom || params.leftMargin != 0 || params.rightMargin != 0) {
+            params.gravity = gravity;
+            params.setMarginStart(0);
+            params.setMarginEnd(0);
+            params.leftMargin = 0;
+            params.rightMargin = 0;
             params.bottomMargin = bottom;
             skipButton.setLayoutParams(params);
         }
+    }
+
+    /** Distance from the bottom of the screen to the Skip button: the dock's top + 16 dp. */
+    private int skipButtonBottom() {
+        final float density = getResources().getDisplayMetrics().density;
+        final View dock = findViewById(R.id.exo_bottom_bar);
+        final int dockHeight = dock != null && dock.getHeight() > 0 ? dock.getHeight()
+                : getResources().getDimensionPixelSize(R.dimen.ncp_dock_height);
+        return dockInsetBottom + getResources().getDimensionPixelSize(R.dimen.ncp_dock_margin_bottom)
+                + dockHeight + Math.round(16 * density);
     }
 
     /** Round centre buttons: a white play/pause disc between translucent back/forward 10 s discs. */

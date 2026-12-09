@@ -73,17 +73,23 @@
 
         <TextView android:id="@+id/exo_position"
             style="@style/ExoStyledControls.TimeText.Position"
+            android:paddingLeft="0dp"
+            android:paddingRight="0dp"
             android:textSize="14sp"
             android:includeFontPadding="false"/>
 
         <TextView android:id="@+id/ncp_time_separator"
             style="@style/ExoStyledControls.TimeText.Separator"
+            android:paddingLeft="6dp"
+            android:paddingRight="6dp"
             android:textSize="14sp"
             android:text="/"
             android:includeFontPadding="false"/>
 
         <TextView android:id="@+id/exo_duration"
             style="@style/ExoStyledControls.TimeText.Duration"
+            android:paddingLeft="0dp"
+            android:paddingRight="0dp"
             android:textSize="14sp"
             android:includeFontPadding="false"/>
 

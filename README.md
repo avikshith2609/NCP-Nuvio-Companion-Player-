@@ -67,6 +67,7 @@ NCP's controls are made for holding a big tablet in your hands:
 - **Grip guard (tablets):** touches that start at the very left or right edge (about 7% of the width) are ignored: a resting thumb doesn't show or hide the controls, seek or change the brightness or volume. Another finger works as usual at the same time, and the buttons are never affected.
 - **Centre:** round back 10 s, play/pause and forward 10 s buttons.
 - **Time (tablets):** the time bar runs the full width of the dock; the time sits between the buttons below it, with the time the video ends: *12:34 / 45:00 · ends 5:42 PM* (the end time is left out when there isn't room).
+- **Subtitles and the dock:** while the controls show, subtitles move up above the dock instead of being hidden behind it.
 - **Gestures:** double tap on the left or right side to go back or forward 10 s (shown as a round disc with the amount, e.g. *+20 s*); swipe left or right to move through the video (shown as *+0:15* and *12:34 / 45:00*); pinch to zoom; long press to lock. Swiping up and down for brightness and volume is off, so the device's own brightness and volume are used; turn it on with **Swipe for brightness and volume** in the settings.
 - **Title:** the release name is cleaned up: *Dune.Part.One.2021.2160p.UHD.BluRay.REMUX.mkv* shows as **Dune Part One (2021)**, an episode as **Show Name · S01E02**.
 - **Subtitles, Audio and Speed buttons:** each opens its own panel just above the dock, centred on the button (not at the screen edge). *Audio* lists the audio tracks with their language, codec and channels. *Subtitles* lists the subtitle tracks, an *Off* choice, *Open a subtitle file…* and the size, position and sync settings (below). The gear opens the playback speed; hold it for all the settings. Tap outside a panel to close it; the controls stay visible while a panel is open.
@@ -83,13 +84,13 @@ The *Subtitles* panel starts with the size, position and sync settings, then *Of
 Automatic subtitle sync (matching the subtitles to the speech, as in Nuvio) is not included: it needs speech detection on the audio, which NCP doesn't have.
 
 ## Skip intro and credits (Nuvio)
-Nuvio can send the intro, recap and credits times of an episode or movie (from AniSkip, IntroDB and others) to the external player: turn on **Send Intro and Outro Timestamps** in Nuvio's external player settings. NCP then shows a **Skip intro**, **Skip recap** or **Skip credits** button at the bottom right while that part plays. Skipping credits that run to the end of the video ends it, so you go back to Nuvio with the episode watched. To skip without a button, turn on **Skip intros and credits automatically** in NCP's settings (a short message says what was skipped; going back into a skipped part shows the button instead).
+Nuvio can send the intro, recap and credits times of an episode or movie (from AniSkip, IntroDB and others) to the external player: turn on **Send Intro and Outro Timestamps** in Nuvio's external player settings. NCP then shows a **Skip intro**, **Skip recap** or **Skip credits** button, centred just above the dock, while that part plays. Skipping credits that run to the end of the video ends it, so you go back to Nuvio with the episode watched. To skip without a button, turn on **Skip intros and credits automatically** in NCP's settings (a short message says what was skipped; going back into a skipped part shows the button instead).
 
 ## Media info
 Tap the screen: next to the controls, a small panel in the top left corner shows what's playing. It hides with the controls, so nothing is drawn over the video while it plays.
 - **Source:** from the file name, e.g. *UHD Blu-ray Remux · MKV*, *WEB-DL (Netflix) · MKV*.
 - **Video:** resolution, frame rate, codec (HEVC, AV1, H.264…) and bitrate.
-- **Range:** *SDR*, or the HDR format: *Dolby Vision* with its profile, *Dolby Vision 8.1 · converted from profile 7 MEL/FEL*, *HDR10+* (the file's own metadata), *HDR10+ · converted from Dolby Vision*, *HDR10*, *HLG* or *SDR*.
+- **Range:** on the Source line when both fit there. *SDR*, or the HDR format: *Dolby Vision* with its profile, *Dolby Vision 8.1 · converted from profile 7 MEL/FEL*, *HDR10+* (the file's own metadata), *HDR10+ · converted from Dolby Vision*, *HDR10*, *HLG* or *SDR*.
 - **Audio:** codec (Dolby Digital Plus, Dolby TrueHD, DTS…), channels (5.1, 7.1…), sample rate and bitrate.
 
 Most files (e.g. MKV remuxes) don't state the bitrate of each track, so NCP measures it from the file as it plays: the values shown are the average of the last few seconds around the playback position. Turn the panel off with **Show media info with the controls** in the settings.
