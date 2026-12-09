@@ -2021,8 +2021,11 @@ public class PlayerActivity extends Activity {
             });
         }
         popup.addDivider();
+        // Lock: long press anywhere to unlock (a long press otherwise plays at 2x while held)
+        popup.addAction(getString(R.string.popup_lock), () -> playerView.setLocked(true));
         popup.addAction(getString(R.string.popup_all_settings), () ->
                 startActivityForResult(new Intent(this, SettingsActivity.class), REQUEST_SETTINGS));
+        popup.addHint(getString(R.string.popup_hold_hint));
         showControlsPopup(popup, anchor);
     }
 

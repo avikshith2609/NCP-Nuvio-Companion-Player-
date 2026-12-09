@@ -131,6 +131,8 @@
     <string name="popup_speed">Playback speed</string>
     <string name="popup_speed_normal">Normal</string>
     <string name="popup_all_settings">All settings</string>
+    <string name="popup_lock">Lock the screen</string>
+    <string name="popup_hold_hint">Hold anywhere on the video to play at 2× until you let go. When the screen is locked, hold to unlock it.</string>
     <string name="popup_track">Track %d</string>
     <string name="popup_forced">Forced</string>
     <string name="popup_no_tracks">No audio tracks</string>

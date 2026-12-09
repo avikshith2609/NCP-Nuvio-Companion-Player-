@@ -1,7 +1,5 @@
 plugins {
     id 'com.android.application'
-    // Kotlin sources (AutoSync from Nuvio); built-in Kotlin is off for the other modules
-    id 'com.android.built-in-kotlin'
 }
 
 def ciBuildNumber = project.findProperty("ciBuildNumber") ?: "1"

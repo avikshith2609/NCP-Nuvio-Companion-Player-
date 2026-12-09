@@ -126,6 +126,7 @@ public class CustomPlayerView extends PlayerView implements GestureDetector.OnGe
                 break;
             case MotionEvent.ACTION_UP:
             case MotionEvent.ACTION_CANCEL:
+                endHoldSpeed();
                 if (handleTouch) {
                     if (gestureOrientation == Orientation.HORIZONTAL) {
                         setCustomErrorMessage(null);
@@ -304,15 +305,51 @@ public class CustomPlayerView extends PlayerView implements GestureDetector.OnGe
 
     @Override
     public void onLongPress(MotionEvent motionEvent) {
-        if (PlayerActivity.locked || (getPlayer() != null && getPlayer().isPlaying())) {
-            PlayerActivity.locked = !PlayerActivity.locked;
+        // Locked: a long press unlocks (lock from the gear's panel)
+        if (PlayerActivity.locked) {
+            setLocked(false);
             isHandledLongPress = true;
-            Utils.showText(this, "", MESSAGE_TIMEOUT_LONG);
-            setIconLock(PlayerActivity.locked);
+            return;
+        }
+        // Hold to play at 2x until the finger is lifted
+        if (getPlayer() != null && getPlayer().isPlaying() && !mScaleDetector.isInProgress()) {
+            holdSpeedRestore = getPlayer().getPlaybackParameters().speed;
+            getPlayer().setPlaybackSpeed(HOLD_SPEED);
+            isHandledLongPress = true;
+            removeCallbacks(textClearRunnable);
+            setCustomErrorMessage(HOLD_SPEED_LABEL);
+            exoErrorMessage.setCompoundDrawablesWithIntrinsicBounds(0, 0, R.drawable.ncp_seek_chevrons, 0);
+            // (near the top, like other players, rather than over the middle of the picture)
+            exoErrorMessage.setTranslationY(-getHeight() * 0.32f);
+            performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS);
+        }
+    }
 
-            if (PlayerActivity.locked && PlayerActivity.controllerVisible) {
-                hideController();
-            }
+    private static final float HOLD_SPEED = 2f;
+    private static final String HOLD_SPEED_LABEL = "2\u00d7";
+    /** Speed to go back to when the finger is lifted; 0 while not holding. */
+    private float holdSpeedRestore = 0f;
+
+    private void endHoldSpeed() {
+        if (holdSpeedRestore <= 0f) {
+            return;
+        }
+        if (getPlayer() != null) {
+            getPlayer().setPlaybackSpeed(holdSpeedRestore);
+        }
+        holdSpeedRestore = 0f;
+        setCustomErrorMessage(null);
+        clearIcon();
+        exoErrorMessage.setTranslationY(0f);
+    }
+
+    /** Locks or unlocks the controls (no taps, swipes or seeking while locked). */
+    public void setLocked(boolean locked) {
+        PlayerActivity.locked = locked;
+        Utils.showText(this, "", MESSAGE_TIMEOUT_LONG);
+        setIconLock(locked);
+        if (locked && PlayerActivity.controllerVisible) {
+            hideController();
         }
     }
 
