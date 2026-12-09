@@ -3454,8 +3454,8 @@ public class PlayerActivity extends Activity {
     }
 
     /**
-     * Centred, just above the dock (the same place whether the controls show or not: subtitles sit
-     * below it, or are lifted above the dock with it while the controls show).
+     * On the right, its right edge in line with the dock's, just above the dock (the same place whether
+     * the controls show or not).
      */
     private void layoutSkipButton() {
         if (skipButton == null) {
@@ -3463,13 +3463,22 @@ public class PlayerActivity extends Activity {
         }
         final FrameLayout.LayoutParams params = (FrameLayout.LayoutParams) skipButton.getLayoutParams();
         final int bottom = skipButtonBottom();
-        final int gravity = android.view.Gravity.BOTTOM | android.view.Gravity.CENTER_HORIZONTAL;
-        if (params.gravity != gravity || params.bottomMargin != bottom || params.leftMargin != 0 || params.rightMargin != 0) {
+        int right = dockInsetRight + Math.max(dockSide, Utils.dpToPx(24));
+        final View dock = findViewById(R.id.exo_bottom_bar);
+        final View root = (View) skipButton.getParent();
+        if (dock != null && dock.getWidth() > 0 && root != null && root.getWidth() > 0) {
+            final int[] dockLocation = new int[2];
+            final int[] rootLocation = new int[2];
+            dock.getLocationInWindow(dockLocation);
+            root.getLocationInWindow(rootLocation);
+            right = root.getWidth() - (dockLocation[0] - rootLocation[0] + dock.getWidth());
+        }
+        // (absolute RIGHT, not END, and plain margins)
+        final int gravity = android.view.Gravity.BOTTOM | android.view.Gravity.RIGHT;
+        if (params.gravity != gravity || params.bottomMargin != bottom || params.rightMargin != right) {
             params.gravity = gravity;
-            params.setMarginStart(0);
-            params.setMarginEnd(0);
             params.leftMargin = 0;
-            params.rightMargin = 0;
+            params.rightMargin = right;
             params.bottomMargin = bottom;
             skipButton.setLayoutParams(params);
         }
@@ -3483,6 +3492,71 @@ public class PlayerActivity extends Activity {
                 : getResources().getDimensionPixelSize(R.dimen.ncp_dock_height);
         return dockInsetBottom + getResources().getDimensionPixelSize(R.dimen.ncp_dock_margin_bottom)
                 + dockHeight + Math.round(16 * density);
+    }
+
+    @Nullable
+    private TextView seekAmountView;
+    private int seekAmountSeconds;
+    private boolean seekAmountForward;
+    private long seekAmountTime;
+    private final Runnable seekAmountHide = () -> {
+        if (seekAmountView != null) {
+            seekAmountView.animate().alpha(0f).setDuration(200).start();
+        }
+    };
+
+    /** Back/forward 10 s button tapped: its arrow spins, and "+20 s" (adding up) shows just above it. */
+    private void animateSeekButton(View button, boolean forward) {
+        button.animate().cancel();
+        button.setRotation(0f);
+        button.animate().rotation(forward ? 40f : -40f).setDuration(110)
+                .setInterpolator(new android.view.animation.DecelerateInterpolator())
+                .withEndAction(() -> button.animate().rotation(0f).setDuration(260)
+                        .setInterpolator(new android.view.animation.OvershootInterpolator(2f)).start())
+                .start();
+
+        final long now = android.os.SystemClock.uptimeMillis();
+        if (seekAmountForward == forward && now - seekAmountTime < 1200) {
+            seekAmountSeconds += 10;
+        } else {
+            seekAmountSeconds = 10;
+        }
+        seekAmountForward = forward;
+        seekAmountTime = now;
+
+        final FrameLayout parent = playerView.findViewById(R.id.exo_controls_background);
+        if (parent == null) {
+            return;
+        }
+        if (seekAmountView == null) {
+            final TextView pill = new TextView(this);
+            pill.setTextColor(Color.WHITE);
+            pill.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+            pill.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+            pill.setBackgroundResource(R.drawable.ncp_message_background);
+            pill.setPadding(Utils.dpToPx(12), Utils.dpToPx(4), Utils.dpToPx(12), Utils.dpToPx(5));
+            pill.setAlpha(0f);
+            parent.addView(pill, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT, android.view.Gravity.TOP | android.view.Gravity.LEFT));
+            seekAmountView = pill;
+        }
+        final TextView pill = seekAmountView;
+        pill.setText((forward ? "+" : "\u2212") + seekAmountSeconds + " s");
+        pill.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED);
+        final int[] buttonLocation = new int[2];
+        final int[] parentLocation = new int[2];
+        button.getLocationInWindow(buttonLocation);
+        parent.getLocationInWindow(parentLocation);
+        final float x = buttonLocation[0] - parentLocation[0] + (button.getWidth() - pill.getMeasuredWidth()) / 2f;
+        final float y = buttonLocation[1] - parentLocation[1] - pill.getMeasuredHeight() - Utils.dpToPx(10);
+        pill.animate().cancel();
+        pill.setTranslationX(x);
+        if (pill.getAlpha() < 0.5f) {
+            pill.setTranslationY(y + Utils.dpToPx(6));
+        }
+        pill.animate().alpha(1f).translationY(y).setDuration(160).start();
+        playerView.removeCallbacks(seekAmountHide);
+        playerView.postDelayed(seekAmountHide, 900);
     }
 
     /** Round centre buttons: a white play/pause disc between translucent back/forward 10 s discs. */
@@ -3512,6 +3586,15 @@ public class PlayerActivity extends Activity {
             // Media3 puts its own icon on a plain rewind / forward button: use ours
             button.setImageResource(id == R.id.exo_rew ? R.drawable.ncp_replay_10 : R.drawable.ncp_forward_10);
             button.setBackgroundResource(R.drawable.ncp_seek_background);
+            // (Media3 still does the seeking: the touch listener only adds the animation)
+            final boolean forward = id == R.id.exo_ffwd;
+            button.setOnTouchListener((v, event) -> {
+                if (event.getActionMasked() == android.view.MotionEvent.ACTION_UP
+                        && event.getX() >= 0 && event.getY() >= 0 && event.getX() <= v.getWidth() && event.getY() <= v.getHeight()) {
+                    animateSeekButton(v, forward);
+                }
+                return false;
+            });
             button.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
             button.setPadding(seekPadding, seekPadding, seekPadding, seekPadding);
             setCenterButtonSize(button, seekSize, gap);

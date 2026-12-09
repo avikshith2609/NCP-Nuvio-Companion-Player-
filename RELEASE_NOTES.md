@@ -1,6 +1,7 @@
 ### What's new
 - **Subtitles above the dock** while the controls show (they were hidden behind it).
-- **Skip button** centred just above the dock.
+- **Skip button** on the right, just above the dock and in line with its right edge.
+- **Seek feedback:** the back/forward 10 s buttons spin their arrow and show the amount above them; double tap no longer washes over half the screen.
 - **Media info:** Source and Range share a line when they fit.
 - **Brightness and volume from the device:** swiping up and down no longer changes them (can be turned back on in the settings).
 - **New look for seeking:** double tap shows a round disc with the amount (+20 s); swiping shows +0:15 and where you are, in the same style as the rest of the player.

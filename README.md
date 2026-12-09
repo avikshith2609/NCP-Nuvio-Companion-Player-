@@ -65,7 +65,7 @@ With any headphones or earphones (wired, USB-C or Bluetooth) NCP can make the au
 NCP's controls are made for holding a big tablet in your hands:
 - **Floating dock:** the time bar, the times and all the buttons are in one rounded panel, lifted off the bottom edge. On tablets it stays clear of the side edges (about a sixth of the width on each side), where your thumbs and palms rest. On phones it fills the width.
 - **Grip guard (tablets):** touches that start at the very left or right edge (about 7% of the width) are ignored: a resting thumb doesn't show or hide the controls, seek or change the brightness or volume. Another finger works as usual at the same time, and the buttons are never affected.
-- **Centre:** round back 10 s, play/pause and forward 10 s buttons.
+- **Centre:** round back 10 s, play/pause and forward 10 s buttons. Tapping back/forward spins its arrow and shows the amount (adding up: *+20 s*) just above it.
 - **Time (tablets):** the time bar runs the full width of the dock; the time sits between the buttons below it, with the time the video ends: *12:34 / 45:00 · ends 5:42 PM* (the end time is left out when there isn't room).
 - **Subtitles and the dock:** while the controls show, subtitles move up above the dock instead of being hidden behind it.
 - **Gestures:** double tap on the left or right side to go back or forward 10 s (shown as a round disc with the amount, e.g. *+20 s*); swipe left or right to move through the video (shown as *+0:15* and *12:34 / 45:00*); pinch to zoom; long press to lock. Swiping up and down for brightness and volume is off, so the device's own brightness and volume are used; turn it on with **Swipe for brightness and volume** in the settings.
@@ -84,7 +84,7 @@ The *Subtitles* panel starts with the size, position and sync settings, then *Of
 Automatic subtitle sync (matching the subtitles to the speech, as in Nuvio) is not included: it needs speech detection on the audio, which NCP doesn't have.
 
 ## Skip intro and credits (Nuvio)
-Nuvio can send the intro, recap and credits times of an episode or movie (from AniSkip, IntroDB and others) to the external player: turn on **Send Intro and Outro Timestamps** in Nuvio's external player settings. NCP then shows a **Skip intro**, **Skip recap** or **Skip credits** button, centred just above the dock, while that part plays. Skipping credits that run to the end of the video ends it, so you go back to Nuvio with the episode watched. To skip without a button, turn on **Skip intros and credits automatically** in NCP's settings (a short message says what was skipped; going back into a skipped part shows the button instead).
+Nuvio can send the intro, recap and credits times of an episode or movie (from AniSkip, IntroDB and others) to the external player: turn on **Send Intro and Outro Timestamps** in Nuvio's external player settings. NCP then shows a **Skip intro**, **Skip recap** or **Skip credits** button on the right, just above the dock and in line with its right edge, while that part plays. Skipping credits that run to the end of the video ends it, so you go back to Nuvio with the episode watched. To skip without a button, turn on **Skip intros and credits automatically** in NCP's settings (a short message says what was skipped; going back into a skipped part shows the button instead).
 
 ## Media info
 Tap the screen: next to the controls, a small panel in the top left corner shows what's playing. It hides with the controls, so nothing is drawn over the video while it plays.
