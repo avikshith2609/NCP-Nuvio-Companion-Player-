@@ -9,7 +9,7 @@
 **[⬇️ Download the latest version](../../releases/latest)** · **[Original DV Player](https://github.com/imperatore31/JustPlayerDV)** · **[Original website](https://imperatore31.github.io/JustPlayerDV/)**
 
 > **🆕 What's new – [latest version](../../releases/latest)**
-> - **New controls for tablets:** everything you can tap sits in a floating dock away from the edges where you hold the tablet, and touches that start at the side edges are ignored. Round play and ±10 s buttons, a clean title ("Dune Part One (2021)") and a title card while the video loads.
+> - **New controls for tablets:** everything you can tap sits in a floating dock away from the edges where you hold the tablet, and touches that start at the side edges are ignored. Round play and ±10 s buttons, and a clean title ("Dune Part One (2021)").
 > - **Media info:** tap the screen to see the resolution, frame rate, codecs, HDR format and bitrates of what's playing, next to the controls.
 > - **New name and icon:** the app shows up as **NCP**, with a new icon.
 > - **Centred dialogue on the built-in speakers:** 5.1 and 7.1 audio (Dolby Digital Plus / E-AC-3, TrueHD, DTS…) no longer leans to the left speakers: it is mixed to stereo before it reaches them. Headphones, HDMI, Bluetooth and USB outputs still get every channel.
@@ -67,7 +67,6 @@ NCP's controls are made for holding a big tablet in your hands:
 - **Grip guard (tablets):** touches that start at the very left or right edge (about 7% of the width) are ignored: a resting thumb doesn't show or hide the controls, seek or change the brightness or volume. Another finger works as usual at the same time, and the buttons are never affected.
 - **Centre:** round back 10 s, play/pause and forward 10 s buttons. Double tap on the sides of the video still seeks, swipes still change brightness, volume and position.
 - **Title:** the release name is cleaned up: *Dune.Part.One.2021.2160p.UHD.BluRay.REMUX.mkv* shows as **Dune Part One (2021)**, an episode as **Show Name · S01E02**.
-- **Title card:** while a video loads, its title and year appear big in the middle of the screen, then fade out as the video starts. Turn it off with **Show the title while a video loads** in the settings.
 
 ## Media info
 Tap the screen: next to the controls, a small panel in the top left corner shows what's playing. It hides with the controls, so nothing is drawn over the video while it plays.
@@ -118,7 +117,6 @@ NCP and DV Player are free and ad-free. If you find them useful, you can support
 - **[dovi_tool](https://github.com/quietvoid/dovi_tool)** by quietvoid – MIT License. The RPU code in `app/src/main/java/com/brouken/player/dovi/DoviRpu.java` is a Java port of parts of its `dolby_vision` crate and is tested against its reference files (`app/src/test`).
 - **[hdr10plus_tool](https://github.com/quietvoid/hdr10plus_tool)** by quietvoid – MIT License. The HDR10+ code in `app/src/main/java/com/brouken/player/dovi/Hdr10PlusMetadata.java` is a Java port of parts of its `hdr10plus` crate and is tested against its reference files.
 - **[AndroidX Media3](https://github.com/androidx/media)** – Apache License 2.0. FFmpeg audio decoders – LGPL.
-- **[Montserrat](https://github.com/JulietaUla/Montserrat)** by Julieta Ulanovsky and contributors – SIL Open Font License 1.1 (`app/src/main/assets/licenses/Montserrat-OFL.txt`). Used for the title card.
 - **MIT KEMAR HRTF measurements** by Bill Gardner and Keith Martin, MIT Media Lab, 1994 ("HRTF measurements of a KEMAR", JASA 97 (6), 1995) – free to use with attribution. The headphone virtual surround uses a processed copy (`app/src/main/assets/hrir_kemar.bin`, see [`tools/hrtf`](tools/hrtf)).
 - The measured headphone profile (`app/src/main/assets/virtual_surround/`) was captured by the author of DV Player with the tools in [`tools/capture`](tools/capture).
 - The code added by DV Player is released under the Unlicense, like Just Player, except for the parts derived from dovi_tool and hdr10plus_tool (MIT).

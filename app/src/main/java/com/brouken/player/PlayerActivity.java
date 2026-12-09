@@ -1469,9 +1469,6 @@ public class PlayerActivity extends Activity {
 
             titleView.setText(displayTitle);
             titleView.setVisibility(View.VISIBLE);
-            if (play && mPrefs.titleCard && mediaTitle != null && !mPrefs.mediaUri.equals(titleCardShownFor)) {
-                showTitleCard(mediaTitle);
-            }
 
             updateButtons(true);
 
@@ -1558,11 +1555,10 @@ public class PlayerActivity extends Activity {
             playerView.removeCallbacks(mediaInfoRefresh);
             mediaInfoView.setVisibility(View.GONE);
         }
-        hideTitleCard(false);
         updateButtons(false);
     }
 
-    // ---- Title card: the title, big, while the video loads
+    // ---- Clean title and source of the media
 
     @Nullable
     private com.brouken.player.info.MediaTitle mediaTitle;
@@ -1570,104 +1566,6 @@ public class PlayerActivity extends Activity {
     private String displayTitle;
     @Nullable
     private String mediaSourceText;
-    @Nullable
-    private View titleCard;
-    @Nullable
-    private Uri titleCardShownFor;
-    private final Runnable titleCardTimeout = () -> hideTitleCard(true);
-
-    /**
-     * Shows the title and year (or episode) in the middle of the screen while the video loads, with
-     * the controls hidden. Goes away at the first video frame (nothing stays over the video while it
-     * plays), on an error, when the controls are shown, or after 15 s at most.
-     */
-    private void showTitleCard(com.brouken.player.info.MediaTitle parsed) {
-        final FrameLayout overlay = playerView.getOverlayFrameLayout();
-        if (overlay == null || parsed.title.isEmpty() || isFinishing()
-                || (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && isInPip())) {
-            return;
-        }
-        hideTitleCard(false);
-        titleCardShownFor = mPrefs.mediaUri;
-        final boolean large = getResources().getConfiguration().smallestScreenWidthDp >= 600;
-
-        final LinearLayout card = new LinearLayout(this);
-        card.setOrientation(LinearLayout.VERTICAL);
-        card.setGravity(android.view.Gravity.CENTER_HORIZONTAL);
-
-        final TextView name = new TextView(this);
-        name.setText(parsed.title.toUpperCase(java.util.Locale.getDefault()));
-        name.setTypeface(androidx.core.content.res.ResourcesCompat.getFont(this, R.font.ncp_title_light));
-        name.setTextColor(Color.WHITE);
-        name.setTextSize(TypedValue.COMPLEX_UNIT_SP, large ? 44 : 30);
-        name.setLetterSpacing(0.16f);
-        name.setGravity(android.view.Gravity.CENTER);
-        name.setMaxLines(2);
-        name.setEllipsize(TextUtils.TruncateAt.END);
-        name.setShadowLayer(16f, 0f, 2f, 0x99000000);
-        card.addView(name, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-
-        final View rule = new View(this);
-        rule.setBackgroundColor(0xFF2EC4D6);
-        final LinearLayout.LayoutParams ruleParams = new LinearLayout.LayoutParams(Utils.dpToPx(40), Utils.dpToPx(2));
-        ruleParams.topMargin = Utils.dpToPx(large ? 20 : 14);
-        card.addView(rule, ruleParams);
-
-        final String detail = parsed.episode != null ? parsed.episode : parsed.year;
-        if (detail != null) {
-            final TextView sub = new TextView(this);
-            sub.setText(detail);
-            sub.setTypeface(androidx.core.content.res.ResourcesCompat.getFont(this, R.font.ncp_title_medium));
-            sub.setTextColor(0xB3FFFFFF);
-            sub.setTextSize(TypedValue.COMPLEX_UNIT_SP, large ? 16 : 14);
-            sub.setLetterSpacing(0.3f);
-            final LinearLayout.LayoutParams subParams = new LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            subParams.topMargin = Utils.dpToPx(large ? 14 : 10);
-            card.addView(sub, subParams);
-        }
-
-        final ProgressBar spinner = new ProgressBar(this, null, android.R.attr.progressBarStyleSmall);
-        spinner.setIndeterminateTintList(android.content.res.ColorStateList.valueOf(0x99FFFFFF));
-        final LinearLayout.LayoutParams spinnerParams = new LinearLayout.LayoutParams(Utils.dpToPx(22), Utils.dpToPx(22));
-        spinnerParams.topMargin = Utils.dpToPx(large ? 32 : 22);
-        card.addView(spinner, spinnerParams);
-
-        final int side = Math.round(getResources().getDisplayMetrics().widthPixels * 0.08f);
-        final FrameLayout.LayoutParams cardParams = new FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT,
-                FrameLayout.LayoutParams.WRAP_CONTENT, android.view.Gravity.CENTER);
-        cardParams.leftMargin = side;
-        cardParams.rightMargin = side;
-
-        // The card replaces the controls while loading
-        playerView.hideController();
-        card.setAlpha(0f);
-        overlay.addView(card, cardParams);
-        titleCard = card;
-        card.animate().alpha(1f).setDuration(450).start();
-        playerView.postDelayed(titleCardTimeout, 15_000);
-    }
-
-    private void hideTitleCard(boolean animate) {
-        playerView.removeCallbacks(titleCardTimeout);
-        final View card = titleCard;
-        if (card == null) {
-            return;
-        }
-        titleCard = null;
-        card.animate().cancel();
-        if (animate) {
-            card.animate().alpha(0f).setDuration(600).withEndAction(() -> removeFromParent(card)).start();
-        } else {
-            removeFromParent(card);
-        }
-    }
-
-    private static void removeFromParent(View view) {
-        if (view.getParent() instanceof ViewGroup) {
-            ((ViewGroup) view.getParent()).removeView(view);
-        }
-    }
 
     // ---- Media info panel
 
@@ -1702,9 +1600,6 @@ public class PlayerActivity extends Activity {
     }
 
     private void updateMediaInfoVisibility() {
-        if (controllerVisible) {
-            hideTitleCard(true);
-        }
         if (mediaInfoView == null) {
             return;
         }
@@ -2130,17 +2025,8 @@ public class PlayerActivity extends Activity {
         }
 
         @Override
-        public void onRenderedFirstFrame() {
-            hideTitleCard(true);
-        }
-
-        @Override
         public void onIsPlayingChanged(boolean isPlaying) {
             playerView.setKeepScreenOn(isPlaying);
-            if (isPlaying && titleCard != null) {
-                // Audio only: no first frame
-                playerView.postDelayed(() -> hideTitleCard(true), 1500);
-            }
 
             if (Utils.isPiPSupported(PlayerActivity.this)) {
                 if (isPlaying) {
@@ -2281,7 +2167,6 @@ public class PlayerActivity extends Activity {
 
         @Override
         public void onPlayerError(PlaybackException error) {
-            hideTitleCard(false);
             updateLoading(false);
             if (error instanceof ExoPlaybackException) {
                 final ExoPlaybackException exoPlaybackException = (ExoPlaybackException) error;

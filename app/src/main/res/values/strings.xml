@@ -96,8 +96,6 @@
     <string name="pref_media_info_summary">When you tap the screen, show the resolution, frame rate, codecs, HDR format and bitrates of the video and audio in the top left corner</string>
     <string name="media_info_source">Source</string>
     <string name="media_info_video">Video</string>
-    <string name="pref_title_card">Show the title while a video loads</string>
-    <string name="pref_title_card_summary">The title and year, big in the middle of the screen, until the video starts</string>
     <string name="media_info_hdr">HDR</string>
     <string name="media_info_audio">Audio</string>
     <string name="pref_audio_header">Headphone virtual surround</string>
