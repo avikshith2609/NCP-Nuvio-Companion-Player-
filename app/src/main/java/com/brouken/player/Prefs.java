@@ -65,6 +65,7 @@ class Prefs {
     private static final String PREF_KEY_SUBTITLE_AUTO_ENGLISH = "subtitleAutoEnglish";
     private static final String PREF_KEY_SKIP_SEGMENTS_AUTO = "skipSegmentsAuto";
     private static final String PREF_KEY_SWIPE_BRIGHTNESS_VOLUME = "swipeBrightnessVolume";
+    private static final String PREF_KEY_SUBTITLE_AUTO_SYNC = "subtitleAutoSync";
     private static final String PREF_KEY_LANGUAGE_AUDIO = "languageAudio";
     private static final String PREF_KEY_SUBTITLE_STYLE_EMBEDDED = "subtitleStyleEmbedded";
     private static final String PREF_KEY_SUBTITLE_STYLE_BOLD = "subtitleStyleBold";
@@ -120,6 +121,8 @@ class Prefs {
     public boolean skipSegmentsAuto = false;
     /** Swipe up/down on the left for brightness, on the right for volume (off: the device's). */
     public boolean swipeBrightnessVolume = false;
+    /** Sync subtitles sent by Nuvio to the video's built-in subtitles (Nuvio's AutoSync). */
+    public boolean subtitleAutoSync = true;
     public String languageAudio = TRACK_DEVICE;
     public boolean subtitleStyleEmbedded = true;
     public boolean subtitleStyleBold = false;
@@ -221,6 +224,7 @@ class Prefs {
         subtitleAutoEnglish = mSharedPreferences.getBoolean(PREF_KEY_SUBTITLE_AUTO_ENGLISH, subtitleAutoEnglish);
         skipSegmentsAuto = mSharedPreferences.getBoolean(PREF_KEY_SKIP_SEGMENTS_AUTO, skipSegmentsAuto);
         swipeBrightnessVolume = mSharedPreferences.getBoolean(PREF_KEY_SWIPE_BRIGHTNESS_VOLUME, swipeBrightnessVolume);
+        subtitleAutoSync = mSharedPreferences.getBoolean(PREF_KEY_SUBTITLE_AUTO_SYNC, subtitleAutoSync);
         languageAudio = mSharedPreferences.getString(PREF_KEY_LANGUAGE_AUDIO, languageAudio);
         subtitleStyleEmbedded = mSharedPreferences.getBoolean(PREF_KEY_SUBTITLE_STYLE_EMBEDDED, subtitleStyleEmbedded);
         subtitleStyleBold = mSharedPreferences.getBoolean(PREF_KEY_SUBTITLE_STYLE_BOLD, subtitleStyleBold);

@@ -234,6 +234,8 @@ public class PlayerActivity extends Activity {
     static final String API_SUBS_ENABLE = "subs.enable";
     /** Intro, recap and credits times from Nuvio, see SkipSegments. */
     static final String API_SKIP_SEGMENTS = "skip_segments";
+    /** Format id of the n-th subtitle sent by the app: "sub:3". */
+    static final String API_SUB_ID_PREFIX = "sub:";
     static final String API_SUBS_NAME = "subs.name";
     static final String API_TITLE = "title";
     static final String API_END_BY = "end_by";
@@ -338,7 +340,8 @@ public class PlayerActivity extends Activity {
                             if (subsName != null && subsName.length > i) {
                                 name = subsName[i];
                             }
-                            apiSubs.add(SubtitleUtils.buildSubtitle(this, sub, name, sub.equals(defaultSub)));
+                            apiSubs.add(SubtitleUtils.buildSubtitle(this, sub, name, sub.equals(defaultSub))
+                                    .buildUpon().setId(API_SUB_ID_PREFIX + i).build());
                         }
                     }
                 }
@@ -1349,10 +1352,15 @@ public class PlayerActivity extends Activity {
                 : mPrefs.convertDV7ToP81 ? DoviSampleConverter.Mode.PROFILE_8_1 : null;
         // (with no conversion the wrapper only looks for HDR10+ metadata, for the media info panel)
         // (it also measures the bitrates shown in the media info panel)
-        final ExtractorsFactory extractorsFactory = doviMode != null || mPrefs.dvDiagnostics
+        final ExtractorsFactory baseExtractorsFactory = doviMode != null || mPrefs.dvDiagnostics
                 || mPrefs.mediaInfo
                 ? new DoviConvertingExtractorsFactory(defaultExtractorsFactory, doviMode)
                 : defaultExtractorsFactory;
+        // Subtitle AutoSync (from Nuvio) also uses the video's built-in subtitles seen while playing
+        final ExtractorsFactory extractorsFactory = autoSyncPossible()
+                ? com.brouken.player.autosync.SubtitleAutoSync.observeEmbeddedSubtitles(baseExtractorsFactory,
+                        mPrefs.mediaUri.toString())
+                : baseExtractorsFactory;
         MediaCodecUtil.setMapDV7ToHevc(mPrefs.mapDV7ToHevc);
         // Headphone virtual surround: an audio processor in the audio sink
         unregisterAudioDeviceCallback();
@@ -1482,7 +1490,8 @@ public class PlayerActivity extends Activity {
                 MediaItem.SubtitleConfiguration subtitle = SubtitleUtils.buildSubtitle(this, mPrefs.subtitleUri, null, true);
                 mediaItemBuilder.setSubtitleConfigurations(Collections.singletonList(subtitle));
             }
-            player.setMediaItem(mediaItemBuilder.build(), mPrefs.getPosition());
+            lastMediaItem = mediaItemBuilder.build();
+            player.setMediaItem(lastMediaItem, mPrefs.getPosition());
 
             try {
                 if (loudnessEnhancer != null) {
@@ -1597,6 +1606,9 @@ public class PlayerActivity extends Activity {
         }
         playerView.removeCallbacks(skipTick);
         hideSkipButton();
+        if (subtitleAutoSync != null) {
+            subtitleAutoSync.cancel();
+        }
         updateButtons(false);
     }
 
@@ -1696,6 +1708,13 @@ public class PlayerActivity extends Activity {
 
         // Size, position and sync first: with many tracks they would be far down the list
         popup.addHeader(getString(R.string.popup_subtitle_style));
+        final String selectedSubtitleId = selectedTextTrackId(player.getCurrentTracks());
+        if (autoSyncPossible() && selectedSubtitleId != null && selectedSubtitleId.startsWith(API_SUB_ID_PREFIX)) {
+            popup.addOption(getString(R.string.autosync_title), autoSyncStatusText(selectedSubtitleId), false, () -> {
+                autoSyncDone.remove(selectedSubtitleId);
+                startAutoSync(selectedSubtitleId);
+            });
+        }
         popup.addStepper(getString(R.string.popup_size), subtitleSizeText(), direction -> {
             final float size = direction == 0 ? 1f
                     : Math.max(0.5f, Math.min(2.5f, Math.round((mPrefs.subtitleSize + direction * 0.1f) * 10) / 10f));
@@ -1898,6 +1917,185 @@ public class PlayerActivity extends Activity {
             player.setSeekParameters(previous);
         }
     };
+
+    // ---- Subtitle AutoSync (Nuvio's, see com.brouken.player.autosync.SubtitleAutoSync)
+
+    @Nullable
+    private MediaItem lastMediaItem;
+    /** Subtitle to select once the tracks of a reloaded video are known. */
+    @Nullable
+    private String pendingSubtitleId;
+    @Nullable
+    private com.brouken.player.autosync.SubtitleAutoSync subtitleAutoSync;
+    /** Video whose subtitles {@link #autoSyncDone} are about. */
+    @Nullable
+    private Uri autoSyncUri;
+    /** Subtitles (ids) already synced or tried for this video: not again unless asked. */
+    private final java.util.Set<String> autoSyncDone = new java.util.HashSet<>();
+    @Nullable
+    private String autoSyncStateId;
+    private int autoSyncState;
+
+    /** Subtitles sent by an app (Nuvio) with a video streamed over http(s): what AutoSync works with. */
+    private boolean autoSyncPossible() {
+        return mPrefs.subtitleAutoSync && apiAccess && !apiSubs.isEmpty() && mPrefs.mediaUri != null
+                && mPrefs.mediaUri.getScheme() != null && mPrefs.mediaUri.getScheme().toLowerCase(Locale.ROOT).startsWith("http");
+    }
+
+    /** The id of the selected text track, or null. */
+    @Nullable
+    private static String selectedTextTrackId(Tracks tracks) {
+        for (Tracks.Group group : tracks.getGroups()) {
+            if (group.getType() != C.TRACK_TYPE_TEXT) {
+                continue;
+            }
+            for (int i = 0; i < group.length; i++) {
+                if (group.isTrackSelected(i)) {
+                    return group.getTrackFormat(i).id;
+                }
+            }
+        }
+        return null;
+    }
+
+    /** A subtitle sent by the app was turned on (by NCP or by hand): sync it once. */
+    private void maybeAutoSyncSubtitle(Tracks tracks) {
+        if (!autoSyncPossible() || tracks.isEmpty()) {
+            return;
+        }
+        if (!mPrefs.mediaUri.equals(autoSyncUri)) {
+            autoSyncUri = mPrefs.mediaUri;
+            autoSyncDone.clear();
+            autoSyncStateId = null;
+        }
+        final String id = selectedTextTrackId(tracks);
+        if (id == null || !id.startsWith(API_SUB_ID_PREFIX) || autoSyncDone.contains(id)) {
+            return;
+        }
+        startAutoSync(id);
+    }
+
+    /** Syncs the subtitle with this id ("sub:3") to the video, in the background. */
+    private void startAutoSync(String id) {
+        final int index = apiSubIndex(id);
+        if (index < 0 || mPrefs.mediaUri == null) {
+            return;
+        }
+        autoSyncDone.add(id);
+        if (subtitleAutoSync == null) {
+            subtitleAutoSync = new com.brouken.player.autosync.SubtitleAutoSync(this);
+        }
+        final List<com.brouken.player.autosync.SubtitleAutoSync.Candidate> candidates = new ArrayList<>();
+        for (MediaItem.SubtitleConfiguration subtitle : apiSubs) {
+            candidates.add(new com.brouken.player.autosync.SubtitleAutoSync.Candidate(subtitle.uri.toString(),
+                    autoSyncLanguage(subtitle), subtitle.label));
+        }
+        final HashMap<String, String> headers = new HashMap<>();
+        final String userInfo = mPrefs.mediaUri.getUserInfo();
+        if (userInfo != null && userInfo.contains(":")) {
+            headers.put("Authorization", "Basic " + Base64.encodeToString(userInfo.getBytes(), Base64.NO_WRAP));
+        }
+        final Uri video = mPrefs.mediaUri;
+        subtitleAutoSync.start(video.toString(), headers, candidates.get(index), candidates,
+                new com.brouken.player.autosync.SubtitleAutoSync.Listener() {
+                    @Override
+                    public void onState(@NonNull String subtitleKey, int state) {
+                        if (!video.equals(mPrefs.mediaUri)) {
+                            return;
+                        }
+                        autoSyncStateId = id;
+                        autoSyncState = state;
+                    }
+
+                    @Override
+                    public void onSynced(@NonNull String selectedKey, @NonNull String subtitleKey, @NonNull java.io.File retimedFile) {
+                        if (!video.equals(mPrefs.mediaUri) || player == null) {
+                            return;
+                        }
+                        applyAutoSync(id, subtitleKey, retimedFile);
+                    }
+                });
+    }
+
+    private int apiSubIndex(String id) {
+        for (int i = 0; i < apiSubs.size(); i++) {
+            if (id.equals(apiSubs.get(i).id)) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    /** The subtitle's language for AutoSync: its code, or "en" from a name like "[AIO Streams] English". */
+    @Nullable
+    private static String autoSyncLanguage(MediaItem.SubtitleConfiguration subtitle) {
+        if (subtitle.language != null && !subtitle.language.isEmpty() && !"und".equals(subtitle.language)) {
+            return subtitle.language;
+        }
+        return com.brouken.player.info.SubtitleChoice.isEnglish(null, subtitle.label) ? "en" : null;
+    }
+
+    /**
+     * Puts the re-timed copy in place of the subtitle it was made from (the selected one, or another
+     * that fits better) and reloads the video where it was, with that subtitle on.
+     */
+    private void applyAutoSync(String selectedId, String subtitleKey, java.io.File retimedFile) {
+        int index = -1;
+        for (int i = 0; i < apiSubs.size(); i++) {
+            if (subtitleKey.equals(apiSubs.get(i).uri.toString())) {
+                index = i;
+            }
+        }
+        if (index < 0 || lastMediaItem == null) {
+            autoSyncStateId = selectedId;
+            autoSyncState = com.brouken.player.autosync.SubtitleAutoSync.STATE_FAILED;
+            return;
+        }
+        final MediaItem.SubtitleConfiguration original = apiSubs.get(index);
+        final String extension = retimedFile.getName().substring(retimedFile.getName().lastIndexOf('.') + 1);
+        final String mime = "vtt".equals(extension) ? androidx.media3.common.MimeTypes.TEXT_VTT
+                : "ass".equals(extension) ? androidx.media3.common.MimeTypes.TEXT_SSA
+                : androidx.media3.common.MimeTypes.APPLICATION_SUBRIP;
+        apiSubs.set(index, original.buildUpon().setUri(Uri.fromFile(retimedFile)).setMimeType(mime).build());
+        final String id = original.id;
+        autoSyncDone.add(id);
+        autoSyncStateId = id;
+        autoSyncState = com.brouken.player.autosync.SubtitleAutoSync.STATE_SYNCED;
+        // The copy is already in time: no manual fixes on top
+        SubtitleDelayRenderer.setDelayUs(0);
+        com.brouken.player.subtitle.SubtitleSpeed.reset();
+
+        final long position = player.getCurrentPosition();
+        final boolean playWhenReady = player.getPlayWhenReady();
+        lastMediaItem = lastMediaItem.buildUpon().setSubtitleConfigurations(new ArrayList<>(apiSubs)).build();
+        pendingSubtitleId = id;
+        player.setMediaItem(lastMediaItem, position);
+        player.prepare();
+        player.setPlayWhenReady(playWhenReady);
+        Utils.showText(playerView, getString(id.equals(selectedId) ? R.string.autosync_done : R.string.autosync_done_other), 2500);
+    }
+
+    /** The AutoSync line of the Subtitles panel, for the selected subtitle; null when it doesn't apply. */
+    @Nullable
+    private String autoSyncStatusText(@Nullable String selectedId) {
+        if (selectedId == null || !selectedId.equals(autoSyncStateId)) {
+            return selectedId != null && autoSyncDone.contains(selectedId) ? null : getString(R.string.autosync_tap);
+        }
+        switch (autoSyncState) {
+            case com.brouken.player.autosync.SubtitleAutoSync.STATE_IN_PROGRESS:
+                return getString(R.string.autosync_in_progress);
+            case com.brouken.player.autosync.SubtitleAutoSync.STATE_SYNCED:
+                return getString(R.string.autosync_synced);
+            case com.brouken.player.autosync.SubtitleAutoSync.STATE_NOT_NEEDED:
+                return getString(R.string.autosync_not_needed);
+            case com.brouken.player.autosync.SubtitleAutoSync.STATE_NO_REFERENCE:
+                return getString(R.string.autosync_no_reference);
+            case com.brouken.player.autosync.SubtitleAutoSync.STATE_NO_FIT:
+                return getString(R.string.autosync_no_fit);
+            default:
+                return getString(R.string.autosync_failed);
+        }
+    }
 
     // ---- Subtitle turned on by itself
 
@@ -2546,7 +2744,13 @@ public class PlayerActivity extends Activity {
         @Override
         public void onTracksChanged(@NonNull Tracks tracks) {
             keepSubtitleButtonEnabled();
+            if (pendingSubtitleId != null && !tracks.isEmpty()) {
+                final String id = pendingSubtitleId;
+                pendingSubtitleId = null;
+                selectSubtitle(tracks, id);
+            }
             autoSelectSubtitle(tracks);
+            maybeAutoSyncSubtitle(tracks);
         }
 
         @Override

@@ -80,6 +80,12 @@
     <PreferenceCategory app:title="@string/pref_subtitle_header">
 
         <SwitchPreferenceCompat
+            app:key="subtitleAutoSync"
+            app:defaultValue="true"
+            app:summary="@string/pref_subtitle_auto_sync_summary"
+            app:title="@string/pref_subtitle_auto_sync" />
+
+        <SwitchPreferenceCompat
             app:key="subtitleAutoEnglish"
             app:defaultValue="true"
             app:summary="@string/pref_subtitle_auto_english_summary"
