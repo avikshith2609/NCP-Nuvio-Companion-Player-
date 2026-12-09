@@ -106,6 +106,8 @@
     <string name="popup_position_default">Usual</string>
     <string name="popup_delay">Delay</string>
     <string name="popup_delay_hint">Subtitles too early? Tap + to delay them. Too late? Tap −. A tap moves 0.05 s, holding moves 1 s. Tap a value to reset it.</string>
+    <string name="popup_subtitle_speed">Speed</string>
+    <string name="popup_subtitle_speed_hint">Subtitles drift further off as the video goes on? They were made for a release with another frame rate. Change Speed: + if they come later and later, − if earlier and earlier (about 4% for 25 vs 23.976 fps, 0.1% for 24 vs 23.976), then fine-tune the delay. The video reloads for a moment after a change.</string>
     <string name="popup_position_up">Up %d</string>
     <string name="popup_position_down">Down %d</string>
     <string name="pref_subtitle_auto_english">Turn on English subtitles</string>

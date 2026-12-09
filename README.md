@@ -76,6 +76,7 @@ The *Subtitles* panel starts with the size, position and sync settings, then *Of
 - **Size:** 50% to 250% of the usual size, in 10% steps. Kept for the next videos.
 - **Position:** **↑** moves the subtitles up, **↓** down, by 1% of the screen height (5% when held), from 5% below their usual place to 40% above it. Kept for the next videos.
 - **Delay (sync):** shifts the subtitles against the audio, from −60 s to +60 s. Subtitles come too early: tap **+** to delay them; too late: tap **−**. A tap moves 0.05 s, holding a button moves 1 s, tapping the value resets it. The delay is for the current video and goes back to 0 for the next one.
+- **Speed (frame-rate fix):** for subtitles from add-ons or files. Subtitles made for a release with another frame rate drift further off as the video goes on (e.g. made for a 23.976 fps release, played on a 25 fps one). Tap **+** if they come later and later, **−** if earlier and earlier: 95.9%, 96.0%, 99.9%, 100%, 100.1%, 104.2%, 104.3% (25 vs 23.976 fps, 24 vs 25 fps, 24 vs 23.976 fps). Then fine-tune with Delay. The video reloads for a moment after a change, so the subtitles are read again with the new timing; seeking stays exact. Goes back to 100% for the next video.
 
 Automatic subtitle sync (matching the subtitles to the speech, as in Nuvio) is not included: it needs speech detection on the audio, which NCP doesn't have.
 

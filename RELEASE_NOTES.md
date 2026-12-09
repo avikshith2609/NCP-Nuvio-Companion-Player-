@@ -1,4 +1,5 @@
 ### What's new
+- **Subtitle speed (frame-rate fix):** subtitles from add-ons or files that drift further off as the video goes on (made for a release with another frame rate) can be sped up or slowed down in the Subtitles panel: 95.9% to 104.3%, covering 23.976, 24 and 25 fps.
 - **English subtitles by themselves:** when a video starts, an English subtitle is turned on, SRT first (regular before SDH, forced and commentary tracks last). A subtitle you pick is kept for that video. Can be turned off in the settings.
 - **Subtitles panel:** size, position and sync are now at the top; English tracks are listed first; add-on names like "[AIO Streams] Korean (AIO Streams)" are cleaned up. Position moves the subtitles down as well as up, the delay moves 0.05 s per tap (1 s when held).
 - **Audio and Subtitles buttons:** separate buttons in the dock, each opening a clean panel right above it (no more menus opening at the screen edge or audio hidden behind the gear). The gear now opens the playback speed; hold it for all the settings.

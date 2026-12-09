@@ -1380,7 +1380,8 @@ public class PlayerActivity extends Activity {
                 }
             }
         }
-        playerBuilder.setMediaSourceFactory(new DefaultMediaSourceFactory(
+        // (external subtitles can be sped up or slowed down, see SubtitleSpeed)
+        playerBuilder.setMediaSourceFactory(new com.brouken.player.subtitle.SubtitleMediaSourceFactory(
                 new DefaultDataSource.Factory(this, httpDataSourceFactory), extractorsFactory));
 
         player = playerBuilder.build();
@@ -1448,6 +1449,7 @@ public class PlayerActivity extends Activity {
             displayTitle = title;
             if (!mPrefs.mediaUri.equals(subtitleDelayUri)) {
                 SubtitleDelayRenderer.setDelayUs(0);
+                com.brouken.player.subtitle.SubtitleSpeed.reset();
                 subtitleDelayUri = mPrefs.mediaUri;
             }
             if (title != null) {
@@ -1699,7 +1701,21 @@ public class PlayerActivity extends Activity {
             SubtitleDelayRenderer.setDelayUs(delay);
             return subtitleDelayText();
         });
+        // Speed: external subtitles made for another frame rate, which drift further off over time
+        final boolean speedAvailable = com.brouken.player.subtitle.SubtitleSpeed.isAvailable();
+        if (speedAvailable) {
+            popup.addStepper(getString(R.string.popup_subtitle_speed), com.brouken.player.subtitle.SubtitleSpeed.label(), direction -> {
+                com.brouken.player.subtitle.SubtitleSpeed.step(Integer.signum(direction) * (Math.abs(direction) >= 10 ? 3 : 1));
+                // Cues already read were timed with the former speed: read them again shortly
+                playerView.removeCallbacks(subtitleResync);
+                playerView.postDelayed(subtitleResync, 800);
+                return com.brouken.player.subtitle.SubtitleSpeed.label();
+            });
+        }
         popup.addHint(getString(R.string.popup_delay_hint));
+        if (speedAvailable) {
+            popup.addHint(getString(R.string.popup_subtitle_speed_hint));
+        }
         popup.addDivider();
 
         popup.addHeader(getString(R.string.popup_subtitles));
@@ -1788,6 +1804,19 @@ public class PlayerActivity extends Activity {
                     + mPrefs.subtitlePosition * 0.01f));
         }
     }
+
+    /**
+     * Seeks to the current position, exactly, so the subtitles are read again with the new speed (the
+     * video rebuffers briefly).
+     */
+    private final Runnable subtitleResync = () -> {
+        if (player != null && player.isCurrentMediaItemSeekable()) {
+            final androidx.media3.exoplayer.SeekParameters previous = player.getSeekParameters();
+            player.setSeekParameters(androidx.media3.exoplayer.SeekParameters.EXACT);
+            player.seekTo(player.getCurrentPosition());
+            player.setSeekParameters(previous);
+        }
+    };
 
     // ---- Subtitle turned on by itself
 
