@@ -22,6 +22,7 @@ import androidx.media3.exoplayer.mediacodec.MediaCodecSelector;
 import androidx.media3.exoplayer.mediacodec.MediaCodecUtil;
 import androidx.media3.exoplayer.video.MediaCodecVideoRenderer;
 import androidx.media3.exoplayer.video.VideoRendererEventListener;
+import com.brouken.player.audio.SpeakerDownmixAudioProcessor;
 import com.brouken.player.audio.SpeakerStereoAudioRenderer;
 
 import java.util.ArrayList;
@@ -111,14 +112,17 @@ public class DoviRenderersFactory extends DefaultRenderersFactory {
     @Override
     protected AudioSink buildAudioSink(Context context, boolean enableFloatOutput,
                                        boolean enableAudioOutputPlaybackParameters) {
-        if (audioProcessor == null) {
-            return super.buildAudioSink(context, enableFloatOutput, enableAudioOutputPlaybackParameters);
-        }
-        // Same as DefaultRenderersFactory, plus the audio processor
+        // Same as DefaultRenderersFactory, plus the app's audio processors: headphone virtual
+        // surround (when on), then the stereo mix for the built-in speakers. The virtual surround
+        // already outputs stereo, so the second one then has nothing to do.
+        final AudioProcessor speakerDownmix = new SpeakerDownmixAudioProcessor(context);
+        final AudioProcessor[] processors = audioProcessor != null
+                ? new AudioProcessor[]{audioProcessor, speakerDownmix}
+                : new AudioProcessor[]{speakerDownmix};
         return new DefaultAudioSink.Builder(context)
                 .setEnableFloatOutput(enableFloatOutput)
                 .setEnableAudioOutputPlaybackParameters(enableAudioOutputPlaybackParameters)
-                .setAudioProcessors(new AudioProcessor[]{audioProcessor})
+                .setAudioProcessors(processors)
                 .build();
     }
 

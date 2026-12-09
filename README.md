@@ -4,13 +4,13 @@
 
 **Real-time Dolby Vision profile 7 → 8.1 for Android, with Dolby Digital Plus (E-AC-3) and Dolby Atmos audio**
 
-**NCP** (Nuvio Companion Player) is a fork of [DV Player](https://github.com/imperatore31/JustPlayerDV) by imperatore31, which is an unofficial fork of [Just (Video) Player](https://github.com/moneytoo/Player) by Marcel Dopita. It adds an audio fix: the dialogue of 5.1 and 7.1 E-AC-3 tracks stays in the centre on the device's built-in speakers (see [Audio](#audio-dolby-digital-plus-e-ac-3-dolby-atmos-and-more)).
+**NCP** (Nuvio Companion Player) is a fork of [DV Player](https://github.com/imperatore31/JustPlayerDV) by imperatore31, which is an unofficial fork of [Just (Video) Player](https://github.com/moneytoo/Player) by Marcel Dopita. It adds an audio fix: the dialogue of 5.1 and 7.1 tracks (E-AC-3, TrueHD, DTS…) stays in the centre on the device's built-in speakers (see [Audio](#audio-dolby-digital-plus-e-ac-3-dolby-atmos-and-more)).
 
 **[⬇️ Download the latest version](../../releases/latest)** · **[Original DV Player](https://github.com/imperatore31/JustPlayerDV)** · **[Original website](https://imperatore31.github.io/JustPlayerDV/)**
 
 > **🆕 What's new – [latest version](../../releases/latest)**
 > - **New name and icon:** the app shows up as **NCP**, with a new icon.
-> - **Centred dialogue on the built-in speakers:** 5.1 and 7.1 Dolby Digital Plus (E-AC-3) no longer leans to the left speakers. On the built-in speakers the device's Dolby decoder now makes the stereo mix itself, as it does for other apps. Headphones, HDMI, Bluetooth and USB outputs still get every channel.
+> - **Centred dialogue on the built-in speakers:** 5.1 and 7.1 audio (Dolby Digital Plus / E-AC-3, TrueHD, DTS…) no longer leans to the left speakers: it is mixed to stereo before it reaches them. Headphones, HDMI, Bluetooth and USB outputs still get every channel.
 > - **More reliable audio:** when the device audio decoder fails, the video restarts by itself with the app's one.
 > - **Fixed:** Dolby Vision movies whose video track has a name (common in remuxes) did not start. They do now.
 > - When a video can't be read, a message now tells why. More tolerant streaming with slow servers. **7.1 virtual surround for headphones.**
@@ -43,10 +43,12 @@ On devices **without Dolby Vision but with HDR10+** (e.g. Samsung and Google Pix
 - **Decoder fallback:** if the device's audio decoder fails on a file (e.g. with some Dolby Digital Plus tracks), the video restarts by itself from the same point with the app's FFmpeg decoder, instead of stopping with an error.
 
 ### Centred dialogue on the built-in speakers (this fork)
-The player engine (AndroidX Media3) asks the device decoder for every channel of a multichannel track and plays them with the channel layout the decoder reports. On some devices this made 5.1 E-AC-3 play through the built-in speakers with the dialogue pulled to the left (seen on a Samsung Galaxy Tab S11 Ultra with One UI 9). Other apps don't ask for the extra channels: the Dolby decoder mixes to stereo itself, with the centre channel in the middle.
+The player engine (AndroidX Media3) hands multichannel audio to the system with every channel, and the device then mixes it down for its speakers. On some devices this pulled the dialogue to the left speakers (seen on a Samsung Galaxy Tab S11 Ultra with One UI 9, with E-AC-3 and TrueHD). Other apps usually hand the speakers a stereo mix, with the centre channel in the middle.
 
 NCP now does the same, only on the built-in speakers, which play stereo anyway:
-- **Built-in speakers:** the device's Dolby decoder makes the stereo mix, so the dialogue stays in the centre. The device's own sound effects (e.g. Dolby Atmos on Samsung devices) still apply, as for other apps.
+- **Dolby Digital Plus (E-AC-3) and Dolby Digital (AC-3):** the device's Dolby decoder makes the stereo mix itself, as it does for other apps.
+- **TrueHD, DTS and other multichannel audio decoded by the app:** NCP mixes it to stereo itself, with the centre channel equally on both sides (standard stereo mix, without the LFE channel) and a limiter against clipping.
+- The device's own sound effects (e.g. Dolby Atmos on Samsung devices) still apply, as for other apps.
 - **Headphones, HDMI (TV or AV receiver), Bluetooth and USB:** unchanged, they still get every channel (5.1, 7.1).
 - The output is checked when a track starts playing: after switching between the speakers and another output, the new setting applies from the next track or video.
 

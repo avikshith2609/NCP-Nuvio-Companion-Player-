@@ -1,6 +1,6 @@
 ### What's new
 - **New name and icon:** the app now shows up as **NCP** (Nuvio Companion Player), with a new icon.
-- **Centred dialogue on the built-in speakers:** 5.1 and 7.1 Dolby Digital Plus (E-AC-3) no longer leans to the left speakers. On the built-in speakers the device's Dolby decoder now makes the stereo mix itself, as it does for other apps, so the dialogue stays in the centre. Headphones, HDMI, Bluetooth and USB outputs still get every channel.
+- **Centred dialogue on the built-in speakers:** 5.1 and 7.1 audio no longer leans to the left speakers. Dolby Digital Plus (E-AC-3) is mixed to stereo by the device's Dolby decoder, as for other apps; TrueHD, DTS and other audio decoded by the app is mixed to stereo by NCP, with the centre channel equally on both sides. Headphones, HDMI, Bluetooth and USB outputs still get every channel.
 - **More reliable audio:** when the device audio decoder fails on a file (e.g. with some Dolby Digital Plus tracks), the video restarts by itself from the same point with the app's audio decoder, instead of stopping with an error.
 - **Fixed:** Dolby Vision movies whose video track has a name (common in remuxes) did not start: loading stopped and the player went back to the play button. They play now.
 - **Clear error messages:** when a video can't be read, a message with *Details* on the cause is shown, instead of stopping without a word.
