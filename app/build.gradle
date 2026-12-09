@@ -1,5 +1,7 @@
 plugins {
     id 'com.android.application'
+    // Kotlin sources (AutoSync from Nuvio); built-in Kotlin is off for the other modules
+    id 'com.android.built-in-kotlin'
 }
 
 def ciBuildNumber = project.findProperty("ciBuildNumber") ?: "1"
@@ -124,6 +126,8 @@ dependencies {
     implementation 'androidx.preference:preference:1.2.1'
     implementation 'com.squareup.okhttp3:okhttp:5.5.0'
     implementation 'com.sigpwned:chardet4j:78.1.0'
+    implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2'
+    implementation 'org.jetbrains.kotlinx:atomicfu:0.32.1'
     implementation project(path: ':doubletapplayerview')
     implementation project(path: ':android-file-chooser')
     implementation fileTree(dir: "libs", include: ["lib-*.aar"])
