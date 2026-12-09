@@ -63,6 +63,7 @@ class Prefs {
     private static final String PREF_KEY_SUBTITLE_POSITION_OLD = "subtitlePosition";
     private static final String PREF_KEY_SUBTITLE_POSITION = "subtitleOffset";
     private static final String PREF_KEY_SUBTITLE_AUTO_ENGLISH = "subtitleAutoEnglish";
+    private static final String PREF_KEY_SKIP_SEGMENTS_AUTO = "skipSegmentsAuto";
     private static final String PREF_KEY_LANGUAGE_AUDIO = "languageAudio";
     private static final String PREF_KEY_SUBTITLE_STYLE_EMBEDDED = "subtitleStyleEmbedded";
     private static final String PREF_KEY_SUBTITLE_STYLE_BOLD = "subtitleStyleBold";
@@ -114,6 +115,8 @@ class Prefs {
     public static final int SUBTITLE_POSITION_MAX = 40;
     /** Turn on an English subtitle (SRT first) when a video starts. */
     public boolean subtitleAutoEnglish = true;
+    /** Skip intros, recaps and credits sent by Nuvio without asking. */
+    public boolean skipSegmentsAuto = false;
     public String languageAudio = TRACK_DEVICE;
     public boolean subtitleStyleEmbedded = true;
     public boolean subtitleStyleBold = false;
@@ -213,6 +216,7 @@ class Prefs {
                 : mSharedPreferences.getInt(PREF_KEY_SUBTITLE_POSITION_OLD, 0) * 3;
         subtitlePosition = Math.max(SUBTITLE_POSITION_MIN, Math.min(SUBTITLE_POSITION_MAX, subtitlePosition));
         subtitleAutoEnglish = mSharedPreferences.getBoolean(PREF_KEY_SUBTITLE_AUTO_ENGLISH, subtitleAutoEnglish);
+        skipSegmentsAuto = mSharedPreferences.getBoolean(PREF_KEY_SKIP_SEGMENTS_AUTO, skipSegmentsAuto);
         languageAudio = mSharedPreferences.getString(PREF_KEY_LANGUAGE_AUDIO, languageAudio);
         subtitleStyleEmbedded = mSharedPreferences.getBoolean(PREF_KEY_SUBTITLE_STYLE_EMBEDDED, subtitleStyleEmbedded);
         subtitleStyleBold = mSharedPreferences.getBoolean(PREF_KEY_SUBTITLE_STYLE_BOLD, subtitleStyleBold);

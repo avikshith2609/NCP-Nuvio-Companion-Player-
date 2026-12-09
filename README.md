@@ -76,15 +76,18 @@ The *Subtitles* panel starts with the size, position and sync settings, then *Of
 - **Size:** 50% to 250% of the usual size, in 10% steps. Kept for the next videos.
 - **Position:** **↑** moves the subtitles up, **↓** down, by 1% of the screen height (5% when held), from 5% below their usual place to 40% above it. Kept for the next videos.
 - **Delay (sync):** shifts the subtitles against the audio, from −60 s to +60 s. Subtitles come too early: tap **+** to delay them; too late: tap **−**. A tap moves 0.05 s, holding a button moves 1 s, tapping the value resets it. The delay is for the current video and goes back to 0 for the next one.
-- **Speed (frame-rate fix):** for subtitles from add-ons or files. Subtitles made for a release with another frame rate drift further off as the video goes on (e.g. made for a 23.976 fps release, played on a 25 fps one). Tap **+** if they come later and later, **−** if earlier and earlier: 95.9%, 96.0%, 99.9%, 100%, 100.1%, 104.2%, 104.3% (25 vs 23.976 fps, 24 vs 25 fps, 24 vs 23.976 fps). Then fine-tune with Delay. The video reloads for a moment after a change, so the subtitles are read again with the new timing; seeking stays exact. Goes back to 100% for the next video.
+- **Made for (frame-rate fix):** for subtitles from add-ons or files. Subtitles made for a release with another frame rate drift further off as the video goes on, e.g. subtitles made for a 23.976 fps web release on a 24 fps Blu-ray. NCP knows the video's frame rate (shown in the media info), so you pick the frame rate the subtitles were made for: *As video*, 23.976, 24 or 25 fps; the timing is stretched to match (24 fps video, 23.976 fps subtitles: 0.1%, about 1.3 s over a 22-minute episode). Then fine-tune with Delay. When the video's frame rate is unknown the row shows a speed in % instead. The video reloads for a moment after a change, so the subtitles are read again with the new timing; seeking stays exact. Goes back to *As video* for the next video.
 
 Automatic subtitle sync (matching the subtitles to the speech, as in Nuvio) is not included: it needs speech detection on the audio, which NCP doesn't have.
+
+## Skip intro and credits (Nuvio)
+Nuvio can send the intro, recap and credits times of an episode or movie (from AniSkip, IntroDB and others) to the external player: turn on **Send Intro and Outro Timestamps** in Nuvio's external player settings. NCP then shows a **Skip intro**, **Skip recap** or **Skip credits** button at the bottom right while that part plays. Skipping credits that run to the end of the video ends it, so you go back to Nuvio with the episode watched. To skip without a button, turn on **Skip intros and credits automatically** in NCP's settings (a short message says what was skipped; going back into a skipped part shows the button instead).
 
 ## Media info
 Tap the screen: next to the controls, a small panel in the top left corner shows what's playing. It hides with the controls, so nothing is drawn over the video while it plays.
 - **Source:** from the file name, e.g. *UHD Blu-ray Remux · MKV*, *WEB-DL (Netflix) · MKV*.
 - **Video:** resolution, frame rate, codec (HEVC, AV1, H.264…) and bitrate.
-- **HDR:** *Dolby Vision* with its profile, *Dolby Vision 8.1 · converted from profile 7 MEL/FEL*, *HDR10+* (the file's own metadata), *HDR10+ · converted from Dolby Vision*, *HDR10*, *HLG* or *SDR*.
+- **Range:** *SDR*, or the HDR format: *Dolby Vision* with its profile, *Dolby Vision 8.1 · converted from profile 7 MEL/FEL*, *HDR10+* (the file's own metadata), *HDR10+ · converted from Dolby Vision*, *HDR10*, *HLG* or *SDR*.
 - **Audio:** codec (Dolby Digital Plus, Dolby TrueHD, DTS…), channels (5.1, 7.1…), sample rate and bitrate.
 
 Most files (e.g. MKV remuxes) don't state the bitrate of each track, so NCP measures it from the file as it plays: the values shown are the average of the last few seconds around the playback position. Turn the panel off with **Show media info with the controls** in the settings.

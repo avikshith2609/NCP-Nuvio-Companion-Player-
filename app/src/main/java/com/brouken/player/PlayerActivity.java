@@ -232,6 +232,8 @@ public class PlayerActivity extends Activity {
     static final String API_RETURN_RESULT = "return_result";
     static final String API_SUBS = "subs";
     static final String API_SUBS_ENABLE = "subs.enable";
+    /** Intro, recap and credits times from Nuvio, see SkipSegments. */
+    static final String API_SKIP_SEGMENTS = "skip_segments";
     static final String API_SUBS_NAME = "subs.name";
     static final String API_TITLE = "title";
     static final String API_END_BY = "end_by";
@@ -343,6 +345,12 @@ public class PlayerActivity extends Activity {
 
                 if (apiSubs.isEmpty()) {
                     searchSubtitles();
+                }
+
+                if (bundle != null) {
+                    final Object segments = bundle.get(API_SKIP_SEGMENTS);
+                    skipSegments = com.brouken.player.info.SkipSegments.parse(segments instanceof String ? (String) segments : null);
+                    skipAutoDone.clear();
                 }
 
                 if (bundle != null) {
@@ -743,6 +751,7 @@ public class PlayerActivity extends Activity {
                 controllerVisible = visibility == View.VISIBLE;
                 controllerVisibleFully = playerView.isControllerFullyVisible();
                 updateMediaInfoVisibility();
+                layoutSkipButton();
 
                 if (PlayerActivity.restoreControllerTimeout) {
                     restoreControllerTimeout = false;
@@ -1170,6 +1179,8 @@ public class PlayerActivity extends Activity {
         apiAccessPartial = false;
         apiTitle = null;
         apiSubs.clear();
+        skipSegments = Collections.emptyList();
+        skipAutoDone.clear();
         mPrefs.setPersistent(true);
     }
 
@@ -1578,6 +1589,8 @@ public class PlayerActivity extends Activity {
         if (controlsPopup != null) {
             controlsPopup.dismiss();
         }
+        playerView.removeCallbacks(skipTick);
+        hideSkipButton();
         updateButtons(false);
     }
 
@@ -1703,18 +1716,30 @@ public class PlayerActivity extends Activity {
         });
         // Speed: external subtitles made for another frame rate, which drift further off over time
         final boolean speedAvailable = com.brouken.player.subtitle.SubtitleSpeed.isAvailable();
+        // (with the video's frame rate known, as the frame rate the subtitles were made for)
+        final double videoFrameRate = com.brouken.player.subtitle.SubtitleSpeed.videoFrameRate(videoFrameRate());
         if (speedAvailable) {
-            popup.addStepper(getString(R.string.popup_subtitle_speed), com.brouken.player.subtitle.SubtitleSpeed.label(), direction -> {
-                com.brouken.player.subtitle.SubtitleSpeed.step(Integer.signum(direction) * (Math.abs(direction) >= 10 ? 3 : 1));
-                // Cues already read were timed with the former speed: read them again shortly
-                playerView.removeCallbacks(subtitleResync);
-                playerView.postDelayed(subtitleResync, 800);
-                return com.brouken.player.subtitle.SubtitleSpeed.label();
-            });
+            if (videoFrameRate > 0) {
+                popup.addStepper(getString(R.string.popup_subtitle_made_for), subtitleMadeForText(videoFrameRate), direction -> {
+                    com.brouken.player.subtitle.SubtitleSpeed.stepFrameRate(videoFrameRate, direction);
+                    scheduleSubtitleResync();
+                    return subtitleMadeForText(videoFrameRate);
+                });
+            } else {
+                popup.addStepper(getString(R.string.popup_subtitle_speed), com.brouken.player.subtitle.SubtitleSpeed.percentLabel(), direction -> {
+                    com.brouken.player.subtitle.SubtitleSpeed.stepPercent(Integer.signum(direction) * (Math.abs(direction) >= 10 ? 3 : 1));
+                    scheduleSubtitleResync();
+                    return com.brouken.player.subtitle.SubtitleSpeed.percentLabel();
+                });
+            }
         }
         popup.addHint(getString(R.string.popup_delay_hint));
         if (speedAvailable) {
-            popup.addHint(getString(R.string.popup_subtitle_speed_hint));
+            popup.addHint(videoFrameRate > 0
+                    ? getString(R.string.popup_subtitle_made_for_hint,
+                    com.brouken.player.subtitle.SubtitleSpeed.frameRateLabel(videoFrameRate),
+                    com.brouken.player.subtitle.SubtitleSpeed.frameRateLabel(videoFrameRate == 23.976 ? 25 : 23.976))
+                    : getString(R.string.popup_subtitle_speed_hint));
         }
         popup.addDivider();
 
@@ -1803,6 +1828,36 @@ public class PlayerActivity extends Activity {
             subtitleView.setBottomPaddingFraction(Math.max(0f, SubtitleView.DEFAULT_BOTTOM_PADDING_FRACTION * 2f / 3f
                     + mPrefs.subtitlePosition * 0.01f));
         }
+    }
+
+    /** "As video", "23.976 fps", with the speed in % when it matches no frame rate. */
+    private String subtitleMadeForText(double videoFrameRate) {
+        final double rate = com.brouken.player.subtitle.SubtitleSpeed.subtitleFrameRate(videoFrameRate);
+        if (rate == 0) {
+            return com.brouken.player.subtitle.SubtitleSpeed.percentLabel();
+        }
+        return rate == videoFrameRate ? getString(R.string.popup_subtitle_made_for_video)
+                : com.brouken.player.subtitle.SubtitleSpeed.frameRateLabel(rate);
+    }
+
+    /** The video's frame rate, from its format or measured from the file; 0 if unknown. */
+    private float videoFrameRate() {
+        if (player == null) {
+            return 0;
+        }
+        final Format video = player.getVideoFormat();
+        if (video == null) {
+            return 0;
+        }
+        return video.frameRate > 0 ? video.frameRate
+                : com.brouken.player.info.BitrateMeter.getSampleRate(video.id,
+                com.brouken.player.info.BitrateMeter.TYPE_VIDEO, player.getCurrentPosition() * 1000);
+    }
+
+    /** Cues already read were timed with the former speed: read them again shortly. */
+    private void scheduleSubtitleResync() {
+        playerView.removeCallbacks(subtitleResync);
+        playerView.postDelayed(subtitleResync, 800);
     }
 
     /**
@@ -2471,6 +2526,7 @@ public class PlayerActivity extends Activity {
 
             if (state == Player.STATE_READY) {
                 frameRendered = true;
+                startSkipButtonUpdates();
 
                 if (videoLoading) {
                     videoLoading = false;
@@ -3152,6 +3208,168 @@ public class PlayerActivity extends Activity {
         }
         final int bottom = getResources().getDimensionPixelSize(R.dimen.ncp_dock_margin_bottom) + dockInsetBottom;
         Utils.setViewMargins(dock, dockInsetLeft + side, 0, dockInsetRight + side, bottom);
+        dockSide = side;
+        layoutSkipButton();
+    }
+
+    // ---- Skip intro, recap and credits, with the times sent by Nuvio
+
+    private List<com.brouken.player.info.SkipSegments.Segment> skipSegments = Collections.emptyList();
+    /** Segments skipped automatically once: if the user goes back into one, the button shows instead. */
+    private final java.util.Set<com.brouken.player.info.SkipSegments.Segment> skipAutoDone = new java.util.HashSet<>();
+    @Nullable
+    private TextView skipButton;
+    @Nullable
+    private com.brouken.player.info.SkipSegments.Segment skipButtonSegment;
+    private int dockSide;
+
+    private final Runnable skipTick = new Runnable() {
+        @Override
+        public void run() {
+            updateSkipButton();
+            if (player != null && !skipSegments.isEmpty()) {
+                playerView.postDelayed(this, 400);
+            }
+        }
+    };
+
+    private void startSkipButtonUpdates() {
+        playerView.removeCallbacks(skipTick);
+        if (!skipSegments.isEmpty()) {
+            playerView.post(skipTick);
+        }
+    }
+
+    private void updateSkipButton() {
+        if (player == null || skipSegments.isEmpty()
+                || (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && isInPictureInPictureMode())) {
+            hideSkipButton();
+            return;
+        }
+        final com.brouken.player.info.SkipSegments.Segment segment =
+                com.brouken.player.info.SkipSegments.at(skipSegments, player.getCurrentPosition());
+        if (segment == null) {
+            hideSkipButton();
+            return;
+        }
+        if (mPrefs.skipSegmentsAuto && player.isPlaying() && !skipAutoDone.contains(segment)) {
+            skipAutoDone.add(segment);
+            skipSegment(segment);
+            Toast.makeText(this, skippedText(segment.kind), Toast.LENGTH_SHORT).show();
+            return;
+        }
+        showSkipButton(segment);
+    }
+
+    /** Seeks to the end of the segment; credits that run to the end end the video (back to Nuvio). */
+    private void skipSegment(com.brouken.player.info.SkipSegments.Segment segment) {
+        if (player == null) {
+            return;
+        }
+        hideSkipButton();
+        final long duration = player.getDuration();
+        long target = segment.endMs;
+        if (duration != C.TIME_UNSET && target >= duration - 2000) {
+            target = duration;
+        }
+        // (exactly: the nearest key frame could be back inside the segment)
+        final androidx.media3.exoplayer.SeekParameters previous = player.getSeekParameters();
+        player.setSeekParameters(androidx.media3.exoplayer.SeekParameters.EXACT);
+        player.seekTo(target);
+        player.setSeekParameters(previous);
+    }
+
+    private String skipButtonText(int kind) {
+        switch (kind) {
+            case com.brouken.player.info.SkipSegments.RECAP:
+                return getString(R.string.skip_recap);
+            case com.brouken.player.info.SkipSegments.CREDITS:
+                return getString(R.string.skip_credits);
+            case com.brouken.player.info.SkipSegments.PREVIEW:
+                return getString(R.string.skip_preview);
+            default:
+                return getString(R.string.skip_intro);
+        }
+    }
+
+    private String skippedText(int kind) {
+        switch (kind) {
+            case com.brouken.player.info.SkipSegments.RECAP:
+                return getString(R.string.skipped_recap);
+            case com.brouken.player.info.SkipSegments.CREDITS:
+                return getString(R.string.skipped_credits);
+            case com.brouken.player.info.SkipSegments.PREVIEW:
+                return getString(R.string.skipped_preview);
+            default:
+                return getString(R.string.skipped_intro);
+        }
+    }
+
+    private void showSkipButton(com.brouken.player.info.SkipSegments.Segment segment) {
+        if (skipButton == null) {
+            final float density = getResources().getDisplayMetrics().density;
+            final TextView button = new TextView(this);
+            button.setTextColor(Color.WHITE);
+            button.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+            button.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+            button.setGravity(android.view.Gravity.CENTER);
+            button.setPadding(Math.round(22 * density), Math.round(12 * density), Math.round(22 * density), Math.round(12 * density));
+            final android.graphics.drawable.GradientDrawable background = new android.graphics.drawable.GradientDrawable();
+            background.setColor(0xEB101826);
+            background.setCornerRadius(24 * density);
+            background.setStroke(Math.max(1, Math.round(density)), 0x73FFFFFF);
+            button.setBackground(new android.graphics.drawable.RippleDrawable(
+                    android.content.res.ColorStateList.valueOf(0x33FFFFFF), background, null));
+            button.setElevation(6 * density);
+            button.setOnClickListener(view -> {
+                if (skipButtonSegment != null) {
+                    skipSegment(skipButtonSegment);
+                }
+            });
+            button.setVisibility(View.GONE);
+            final ViewGroup root = findViewById(android.R.id.content);
+            root.addView(button, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT, android.view.Gravity.BOTTOM | android.view.Gravity.END));
+            skipButton = button;
+            layoutSkipButton();
+        }
+        skipButtonSegment = segment;
+        skipButton.setText(skipButtonText(segment.kind));
+        if (skipButton.getVisibility() != View.VISIBLE) {
+            skipButton.setAlpha(0f);
+            skipButton.setVisibility(View.VISIBLE);
+            skipButton.animate().alpha(1f).setDuration(200).start();
+        }
+    }
+
+    private void hideSkipButton() {
+        skipButtonSegment = null;
+        if (skipButton != null && skipButton.getVisibility() == View.VISIBLE) {
+            skipButton.animate().cancel();
+            skipButton.setVisibility(View.GONE);
+        }
+    }
+
+    /** Bottom right, in line with the dock's end; above the dock while the controls show. */
+    private void layoutSkipButton() {
+        if (skipButton == null) {
+            return;
+        }
+        final float density = getResources().getDisplayMetrics().density;
+        final int end = dockInsetRight + Math.max(dockSide, Math.round(24 * density));
+        int bottom = dockInsetBottom + Math.round(40 * density);
+        final View dock = findViewById(R.id.exo_bottom_bar);
+        if (controllerVisible && dock != null && dock.getHeight() > 0) {
+            bottom = dockInsetBottom + getResources().getDimensionPixelSize(R.dimen.ncp_dock_margin_bottom)
+                    + dock.getHeight() + Math.round(16 * density);
+        }
+        final FrameLayout.LayoutParams params = (FrameLayout.LayoutParams) skipButton.getLayoutParams();
+        if (params.rightMargin != end || params.bottomMargin != bottom) {
+            params.setMarginEnd(end);
+            params.rightMargin = end;
+            params.bottomMargin = bottom;
+            skipButton.setLayoutParams(params);
+        }
     }
 
     /** Round centre buttons: a white play/pause disc between translucent back/forward 10 s discs. */

@@ -44,6 +44,12 @@
             app:summary="@string/pref_repeat_toggle_summary"
             app:title="@string/pref_repeat_toggle" />
 
+        <SwitchPreferenceCompat
+            app:key="skipSegmentsAuto"
+            app:defaultValue="false"
+            app:summary="@string/pref_skip_segments_auto_summary"
+            app:title="@string/pref_skip_segments_auto" />
+
     </PreferenceCategory>
 
     <PreferenceCategory app:title="@string/pref_audio_header">
