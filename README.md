@@ -63,7 +63,10 @@ With any headphones or earphones (wired, USB-C or Bluetooth) NCP can make the au
 
 ## Controls
 NCP's controls are made for holding a big tablet in your hands:
-- **Floating dock:** the time bar, the times and all the buttons are in one rounded panel, lifted off the bottom edge. On tablets it stays clear of the side edges (about a sixth of the width on each side), where your thumbs and palms rest. On phones it fills the width.
+- **Look:** like the players of streaming apps: a back button and the centred title ("Community" over "Season 3 · Episode 16") at the top, plain white play and back/forward 10 s icons in the middle, and the time bar and buttons floating over a dark gradient at the bottom, without a panel.
+- **Time bubble:** dragging the time bar shows the time above the scrubber.
+- **Pause screen:** after 10 seconds paused, the controls give way to a "You're watching" screen with the title, the episode, the time left and the source; tap to bring the controls back.
+- **Bottom controls:** the time bar, the time and all the buttons, lifted off the bottom edge. On tablets they stay clear of the side edges where your thumbs and palms rest (the grip band plus a margin, up to 1280 dp wide). On phones they fill the width.
 - **Grip guard (tablets):** touches that start at the very left or right edge (about 7% of the width) are ignored: a resting thumb doesn't show or hide the controls, seek or change the brightness or volume. Another finger works as usual at the same time, and the buttons are never affected.
 - **Centre:** round back 10 s, play/pause and forward 10 s buttons. Tapping back/forward spins its arrow and shows the amount (adding up: *+20 s*) just above it.
 - **Time (tablets):** the time bar runs the full width of the dock; the time sits between the buttons below it, with the time the video ends: *12:34 / 45:00 · ends 5:42 PM* (the end time is left out when there isn't room).
@@ -75,6 +78,8 @@ NCP's controls are made for holding a big tablet in your hands:
 - **Subtitles, Audio and Speed buttons:** each opens its own panel just above the dock, centred on the button (not at the screen edge). *Audio* lists the audio tracks with their language, codec and channels. *Subtitles* lists the subtitle tracks, an *Off* choice, *Open a subtitle file…* and the size, position and sync settings (below). The gear opens the playback speed; hold it for all the settings. Tap outside a panel to close it; the controls stay visible while a panel is open.
 
 ## Subtitles
+**Look:** white, medium weight, with a soft drop shadow, as in streaming apps (the system caption settings still apply when set).
+
 **Auto sync (from Nuvio):** when a subtitle sent by Nuvio is turned on, NCP compares its timing with the subtitles built into the video (read from the file's index, or seen as the video plays) and fixes it: the offset, a different frame rate, and even parts cut differently. If that subtitle doesn't match the video, the other subtitles are tried and the best match is used. The fixed copy is loaded in its place (the video reloads for a moment) and a message says so. The *Subtitles* panel shows the result (*Synced*, *Already in sync*, *Doesn't match this video*, *No built-in subtitles*…); tap it to sync again. It needs a video with built-in subtitles (most Blu-ray remuxes have them). Turn it off with **Auto sync subtitles** in the settings. Manual Delay and Made for still work on top.
 
 **English subtitles by themselves:** when a video starts, NCP turns on its best English subtitle, so you don't have to pick one: SRT first, then other text formats (ASS, WebVTT…), then image subtitles (PGS); regular subtitles before SDH; forced/"signs & songs" and commentary tracks only if there's nothing else. Tracks without a language code (e.g. those sent by Nuvio add-ons) are recognised by their name. A subtitle you pick (or *Off*) is kept for that video. Turn it off with **Turn on English subtitles** in the settings.

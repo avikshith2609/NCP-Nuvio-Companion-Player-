@@ -1,7 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Floating dock: translucent navy, rounded, hairline border -->
+<!-- The dock has no panel: its controls float over the bottom gradient of the scrim -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
-    <solid android:color="#C70B1220" />
-    <corners android:radius="24dp" />
-    <stroke android:width="1dp" android:color="#1AFFFFFF" />
+    <solid android:color="#00000000" />
 </shape>

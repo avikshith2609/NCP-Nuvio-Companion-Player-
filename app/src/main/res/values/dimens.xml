@@ -23,10 +23,10 @@
     <dimen name="ncp_timebar_height">32dp</dimen>
     <dimen name="ncp_time_margin_top">18dp</dimen>
     <dimen name="ncp_time_width">62dp</dimen>
-    <dimen name="ncp_play_size">68dp</dimen>
-    <dimen name="ncp_play_padding">16dp</dimen>
-    <dimen name="ncp_seek_size">52dp</dimen>
-    <dimen name="ncp_seek_padding">12dp</dimen>
+    <dimen name="ncp_play_size">76dp</dimen>
+    <dimen name="ncp_play_padding">12dp</dimen>
+    <dimen name="ncp_seek_size">56dp</dimen>
+    <dimen name="ncp_seek_padding">10dp</dimen>
     <dimen name="ncp_center_gap">20dp</dimen>
 
     <dimen name="marker_width">3dp</dimen>

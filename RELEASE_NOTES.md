@@ -1,4 +1,5 @@
 ### What's new
+- **Streaming-app look:** back button and centred two-line title at the top, plain white centre icons, controls floating over a deep gradient without a panel, a time bubble while dragging the time bar, a "You're watching" screen after 10 s paused, and subtitles in white with a soft shadow.
 - **Subtitle Auto sync, from Nuvio:** subtitles sent by Nuvio are matched to the subtitles built into the video and their timing is fixed automatically (offset, frame rate, cuts); if one doesn't match, another that does is used. Status and "sync again" in the Subtitles panel; can be turned off in the settings.
 - **Hold for 2×:** touch and hold the video to play at double speed until you let go. Lock moved to the gear's panel (hold to unlock).
 - **License:** NCP is now GPL-3.0, as it includes code from [Nuvio](https://github.com/NuvioMedia/NuvioMobile).

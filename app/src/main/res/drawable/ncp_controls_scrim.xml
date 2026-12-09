@@ -1,19 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Behind the controls: a light dim, darker at the top (title) and bottom (dock) -->
+<!-- Behind the controls, as in streaming apps: a light dim, deep gradients at the top (title) and the
+     bottom (time bar and buttons, which float over it without a panel) -->
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
     <item>
         <shape android:shape="rectangle">
-            <solid android:color="#26060A12" />
+            <solid android:color="#2E000000" />
         </shape>
     </item>
-    <item android:gravity="top|fill_horizontal" android:height="180dp">
+    <item android:gravity="top|fill_horizontal" android:height="200dp">
         <shape android:shape="rectangle">
-            <gradient android:angle="270" android:startColor="#B3060A12" android:endColor="#00060A12" />
+            <gradient android:angle="270" android:startColor="#C7000000" android:centerColor="#59000000" android:endColor="#00000000" />
         </shape>
     </item>
-    <item android:gravity="bottom|fill_horizontal" android:height="240dp">
+    <item android:gravity="bottom|fill_horizontal" android:height="300dp">
         <shape android:shape="rectangle">
-            <gradient android:angle="90" android:startColor="#A6060A12" android:endColor="#00060A12" />
+            <gradient android:angle="90" android:startColor="#E0000000" android:centerColor="#73000000" android:endColor="#00000000" />
         </shape>
     </item>
 </layer-list>

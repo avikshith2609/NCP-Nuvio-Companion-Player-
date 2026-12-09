@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Centre buttons: plain white icons over a soft dark glow (readable on bright frames), ripple on tap -->
+<ripple xmlns:android="http://schemas.android.com/apk/res/android" android:color="#33FFFFFF">
+    <item>
+        <shape android:shape="oval">
+            <gradient
+                android:type="radial"
+                android:gradientRadius="50%"
+                android:startColor="#4D000000"
+                android:centerColor="#26000000"
+                android:endColor="#00000000" />
+        </shape>
+    </item>
+</ripple>

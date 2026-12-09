@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <item name="ncp_pause_title" type="id"/>
+    <item name="ncp_pause_detail" type="id"/>
+    <item name="ncp_pause_meta" type="id"/>
+</resources>

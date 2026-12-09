@@ -183,6 +183,7 @@ public class PlayerActivity extends Activity {
 
     private CoordinatorLayout coordinatorLayout;
     private TextView titleView;
+    private ImageButton backButton;
     private ImageButton buttonOpen;
     private ImageButton buttonAudio;
     @Nullable
@@ -523,7 +524,8 @@ public class PlayerActivity extends Activity {
             return true;
         });
 
-        final int titleViewPaddingHorizontal = Utils.dpToPx(14);
+        // (room for the back button on the left, and the same on the right: the title is centred)
+        final int titleViewPaddingHorizontal = Utils.dpToPx(72);
         final int titleViewPaddingVertical = getResources().getDimensionPixelOffset(R.dimen.exo_styled_bottom_bar_time_padding);
         FrameLayout centerView = playerView.findViewById(R.id.exo_controls_background);
         titleView = new TextView(this);
@@ -532,12 +534,25 @@ public class PlayerActivity extends Activity {
         titleView.setTextColor(Color.WHITE);
         titleView.setLayoutParams(new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         titleView.setPadding(titleViewPaddingHorizontal, titleViewPaddingVertical, titleViewPaddingHorizontal, titleViewPaddingVertical);
-        titleView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+        titleView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17);
         titleView.setVisibility(View.GONE);
-        titleView.setMaxLines(1);
+        titleView.setGravity(android.view.Gravity.CENTER_HORIZONTAL);
+        titleView.setMaxLines(2);
         titleView.setEllipsize(TextUtils.TruncateAt.END);
         titleView.setTextDirection(View.TEXT_DIRECTION_LOCALE);
         centerView.addView(titleView);
+
+        // Back, top left, as in streaming apps (same as the system back: returns to Nuvio)
+        backButton = new ImageButton(this);
+        backButton.setImageResource(R.drawable.ncp_back);
+        backButton.setContentDescription(getString(R.string.button_back));
+        backButton.setBackgroundResource(R.drawable.ncp_center_glow);
+        backButton.setScaleType(android.widget.ImageView.ScaleType.CENTER);
+        backButton.setOnClickListener(view -> onBackPressed());
+        centerView.addView(backButton, new FrameLayout.LayoutParams(Utils.dpToPx(48), Utils.dpToPx(48),
+                android.view.Gravity.TOP | android.view.Gravity.START));
+        backButton.addOnLayoutChangeListener((v, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) ->
+                positionMediaInfo());
 
         // Media info panel: below the title, part of the controls, so it shows and hides with them
         mediaInfoView = new TextView(this);
@@ -630,8 +645,12 @@ public class PlayerActivity extends Activity {
                     view.setPadding(0, windowInsets.getSystemWindowInsetTop(),0, windowInsets.getSystemWindowInsetBottom());
                 }
 
-                Utils.setViewParams(titleView, paddingLeft + titleViewPaddingHorizontal, titleViewPaddingVertical, paddingRight + titleViewPaddingHorizontal, titleViewPaddingVertical,
+                // (the same padding on both sides, so the title is centred on the screen)
+                final int titleSide = Math.max(paddingLeft, paddingRight) + titleViewPaddingHorizontal;
+                Utils.setViewParams(titleView, titleSide, titleViewPaddingVertical, titleSide, titleViewPaddingVertical,
                         marginLeft, windowInsets.getSystemWindowInsetTop(), marginRight, 0);
+                Utils.setViewMargins(backButton, marginLeft + paddingLeft + Utils.dpToPx(8),
+                        windowInsets.getSystemWindowInsetTop() + Utils.dpToPx(4), 0, 0);
 
                 // Floating dock: clear of system bars and cutouts, on tablets also of the grip zones
                 dockInsetLeft = insetLeft;
@@ -644,6 +663,24 @@ public class PlayerActivity extends Activity {
                 windowInsets.consumeSystemWindowInsets();
             }
             return windowInsets;
+        });
+        timeBar.addListener(new TimeBar.OnScrubListener() {
+            @Override
+            public void onScrubStart(@NonNull TimeBar bar, long position) {
+                showScrubBubble(position);
+            }
+
+            @Override
+            public void onScrubMove(@NonNull TimeBar bar, long position) {
+                showScrubBubble(position);
+            }
+
+            @Override
+            public void onScrubStop(@NonNull TimeBar bar, long position, boolean canceled) {
+                if (scrubBubble != null) {
+                    scrubBubble.animate().alpha(0f).setDuration(150).start();
+                }
+            }
         });
         timeBar.setAdMarkerColor(Color.argb(0x00, 0xFF, 0xFF, 0xFF));
         timeBar.setPlayedAdMarkerColor(Color.argb(0x98, 0xFF, 0xFF, 0xFF));
@@ -759,6 +796,10 @@ public class PlayerActivity extends Activity {
                 updateMediaInfoVisibility();
                 layoutSkipButton();
                 applySubtitlePosition();
+                // (any touch shows the controls: the pause screen waits again)
+                if (visibility == View.VISIBLE) {
+                    schedulePauseScreen();
+                }
                 // (again once the dock is laid out, the first time the controls show)
                 playerView.post(PlayerActivity.this::applySubtitlePosition);
 
@@ -1512,7 +1553,7 @@ public class PlayerActivity extends Activity {
                 play = true;
             }
 
-            titleView.setText(displayTitle);
+            titleView.setText(titleText());
             titleView.setVisibility(View.VISIBLE);
 
             updateButtons(true);
@@ -1606,6 +1647,7 @@ public class PlayerActivity extends Activity {
         }
         playerView.removeCallbacks(skipTick);
         hideSkipButton();
+        hidePauseScreen();
         if (subtitleAutoSync != null) {
             subtitleAutoSync.cancel();
         }
@@ -1620,6 +1662,31 @@ public class PlayerActivity extends Activity {
     private String displayTitle;
     @Nullable
     private String mediaSourceText;
+
+    /** "Community" over "Season 3 · Episode 16" (or the year for a film), smaller and grey. */
+    private CharSequence titleText() {
+        if (mediaTitle == null || mediaTitle.title.isEmpty()) {
+            return displayTitle;
+        }
+        final String second = mediaTitle.episode != null ? episodeText(mediaTitle.episode) : mediaTitle.year;
+        final android.text.SpannableStringBuilder text = new android.text.SpannableStringBuilder(mediaTitle.title);
+        if (second != null) {
+            final int start = text.length() + 1;
+            text.append('\n').append(second);
+            text.setSpan(new android.text.style.RelativeSizeSpan(0.76f), start, text.length(), 0);
+            text.setSpan(new android.text.style.ForegroundColorSpan(0xBFFFFFFF), start, text.length(), 0);
+        }
+        return text;
+    }
+
+    /** "S03E16" as "Season 3 · Episode 16". */
+    private String episodeText(String episode) {
+        final java.util.regex.Matcher matcher = java.util.regex.Pattern.compile("(?i)S(\\d+)\\s*E(\\d+)").matcher(episode);
+        if (matcher.find()) {
+            return getString(R.string.title_episode, Integer.parseInt(matcher.group(1)), Integer.parseInt(matcher.group(2)));
+        }
+        return episode;
+    }
 
     // ---- Popups of the dock: audio, subtitles, speed
 
@@ -1642,6 +1709,7 @@ public class PlayerActivity extends Activity {
             if (player != null && player.isPlaying()) {
                 playerView.setControllerShowTimeoutMs(PlayerActivity.CONTROLLER_TIMEOUT);
             }
+            schedulePauseScreen();
         });
     }
 
@@ -2245,13 +2313,14 @@ public class PlayerActivity extends Activity {
 
     /** Below the title, aligned with its text (the title already keeps clear of cutouts). */
     private void positionMediaInfo() {
-        if (mediaInfoView == null) {
+        if (mediaInfoView == null || backButton == null) {
             return;
         }
+        // Top left, below the back button (and below the centred title's line)
         final FrameLayout.LayoutParams params = (FrameLayout.LayoutParams) mediaInfoView.getLayoutParams();
-        final int left = titleView.getLeft() + titleView.getPaddingLeft() - Utils.dpToPx(10);
-        final int top = (titleView.getVisibility() == View.VISIBLE ? titleView.getBottom() : titleView.getTop())
-                + Utils.dpToPx(8);
+        final int left = backButton.getLeft() + Utils.dpToPx(4);
+        final int top = Math.max(backButton.getBottom(),
+                titleView.getVisibility() == View.VISIBLE ? titleView.getBottom() : 0) + Utils.dpToPx(8);
         if (params.leftMargin != Math.max(0, left) || params.topMargin != top) {
             params.leftMargin = Math.max(0, left);
             params.topMargin = top;
@@ -2756,6 +2825,11 @@ public class PlayerActivity extends Activity {
         @Override
         public void onIsPlayingChanged(boolean isPlaying) {
             playerView.setKeepScreenOn(isPlaying);
+            if (isPlaying) {
+                hidePauseScreen();
+            } else {
+                schedulePauseScreen();
+            }
 
             if (Utils.isPiPSupported(PlayerActivity.this)) {
                 if (isPlaying) {
@@ -3324,9 +3398,10 @@ public class PlayerActivity extends Activity {
                     userStyle.hasForegroundColor() ? userStyleCompat.foregroundColor : Color.WHITE,
                     userStyle.hasBackgroundColor() ? userStyleCompat.backgroundColor : Color.TRANSPARENT,
                     userStyle.hasWindowColor() ? userStyleCompat.windowColor : Color.TRANSPARENT,
-                    userStyle.hasEdgeType() ? userStyleCompat.edgeType : CaptionStyleCompat.EDGE_TYPE_OUTLINE,
-                    userStyle.hasEdgeColor() ? userStyleCompat.edgeColor : Color.BLACK,
-                    Typeface.create(userStyleCompat.typeface != null ? userStyleCompat.typeface : Typeface.DEFAULT,
+                    userStyle.hasEdgeType() ? userStyleCompat.edgeType : CaptionStyleCompat.EDGE_TYPE_DROP_SHADOW,
+                    userStyle.hasEdgeColor() ? userStyleCompat.edgeColor : 0xE6000000,
+                    Typeface.create(userStyleCompat.typeface != null ? userStyleCompat.typeface
+                                    : Typeface.create("sans-serif-medium", Typeface.NORMAL),
                             mPrefs.subtitleStyleBold ? Typeface.BOLD : Typeface.NORMAL));
             subtitleView.setStyle(captionStyle);
             subtitleView.setApplyEmbeddedStyles(mPrefs.subtitleStyleEmbedded);
@@ -3474,9 +3549,12 @@ public class PlayerActivity extends Activity {
                 : Math.round(getResources().getConfiguration().screenWidthDp * density);
         int side = getResources().getDimensionPixelSize(R.dimen.ncp_dock_margin_side);
         if (getResources().getConfiguration().smallestScreenWidthDp >= 600) {
+            // No panel: the controls float over the bottom gradient, wide like in streaming apps
+            // (up to 1280 dp), but clear of the grip band at each side where the hands hold the tablet
             final int available = width - dockInsetLeft - dockInsetRight;
-            int grip = Math.max(Math.round(available * 0.16f), (available - Math.round(880 * density)) / 2);
-            grip = Math.min(grip, (available - Math.round(560 * density)) / 2);
+            final int band = Math.round(GripGuard.bandFor(getResources(), available)) + Math.round(24 * density);
+            int grip = Math.max(band, (available - Math.round(1280 * density)) / 2);
+            grip = Math.min(grip, Math.max(0, (available - Math.round(560 * density)) / 2));
             side = Math.max(side, grip);
         }
         final int bottom = getResources().getDimensionPixelSize(R.dimen.ncp_dock_margin_bottom) + dockInsetBottom;
@@ -3517,6 +3595,155 @@ public class PlayerActivity extends Activity {
         final int visibility = timeGroup.getWidth() > 0 && needed <= timeGroup.getWidth() ? View.VISIBLE : View.GONE;
         if (endsAt.getVisibility() != visibility) {
             endsAt.setVisibility(visibility);
+        }
+    }
+
+    // ---- Time bubble while scrubbing
+
+    @Nullable
+    private TextView scrubBubble;
+
+    /** "12:34" in a pill just above the scrubber, following it. */
+    private void showScrubBubble(long positionMs) {
+        final FrameLayout parent = playerView.findViewById(R.id.exo_controls_background);
+        if (parent == null || player == null) {
+            return;
+        }
+        if (scrubBubble == null) {
+            final TextView bubble = new TextView(this);
+            bubble.setTextColor(Color.WHITE);
+            bubble.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+            bubble.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+            bubble.setBackgroundResource(R.drawable.ncp_message_background);
+            bubble.setPadding(Utils.dpToPx(14), Utils.dpToPx(6), Utils.dpToPx(14), Utils.dpToPx(7));
+            bubble.setAlpha(0f);
+            parent.addView(bubble, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT, android.view.Gravity.TOP | android.view.Gravity.LEFT));
+            scrubBubble = bubble;
+        }
+        final TextView bubble = scrubBubble;
+        bubble.setText(Utils.formatMilis(positionMs));
+        bubble.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED);
+        final long duration = player.getDuration();
+        final float fraction = duration > 0 ? Math.max(0f, Math.min(1f, positionMs / (float) duration)) : 0f;
+        final int[] barLocation = new int[2];
+        final int[] parentLocation = new int[2];
+        timeBar.getLocationInWindow(barLocation);
+        parent.getLocationInWindow(parentLocation);
+        final int pad = Utils.dpToPx(9);
+        final float scrubberX = barLocation[0] - parentLocation[0] + pad + fraction * (timeBar.getWidth() - 2 * pad);
+        final float x = Math.max(Utils.dpToPx(8), Math.min(parent.getWidth() - bubble.getMeasuredWidth() - Utils.dpToPx(8),
+                scrubberX - bubble.getMeasuredWidth() / 2f));
+        final float y = barLocation[1] - parentLocation[1] - bubble.getMeasuredHeight() - Utils.dpToPx(2);
+        bubble.setTranslationX(x);
+        bubble.setTranslationY(y);
+        if (bubble.getAlpha() < 1f) {
+            bubble.animate().cancel();
+            bubble.animate().alpha(1f).setDuration(120).start();
+        }
+    }
+
+    // ---- Pause screen ("You're watching"), as in streaming apps
+
+    private static final long PAUSE_SCREEN_DELAY_MS = 10_000;
+    @Nullable
+    private View pauseScreen;
+    private final Runnable pauseScreenShow = this::showPauseScreen;
+
+    /** After 10 s paused, the controls give way to the pause screen. */
+    private void schedulePauseScreen() {
+        playerView.removeCallbacks(pauseScreenShow);
+        if (player != null && haveMedia && !player.isPlaying() && player.getPlaybackState() == Player.STATE_READY
+                && !playbackFinished) {
+            playerView.postDelayed(pauseScreenShow, PAUSE_SCREEN_DELAY_MS);
+        }
+    }
+
+    private void showPauseScreen() {
+        if (player == null || player.isPlaying() || locked || controlsPopup != null
+                || (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && isInPictureInPictureMode())) {
+            return;
+        }
+        if (pauseScreen == null) {
+            final FrameLayout screen = new FrameLayout(this);
+            screen.setBackgroundResource(R.drawable.ncp_pause_scrim);
+            screen.setClickable(true);
+            screen.setOnClickListener(view -> {
+                hidePauseScreen();
+                playerView.showController();
+            });
+            final LinearLayout column = new LinearLayout(this);
+            column.setOrientation(LinearLayout.VERTICAL);
+            final TextView label = pauseText(15, 0xB3FFFFFF, "sans-serif");
+            label.setText(R.string.pause_watching);
+            final TextView title = pauseText(36, Color.WHITE, "sans-serif-medium");
+            title.setId(R.id.ncp_pause_title);
+            title.setMaxLines(2);
+            title.setEllipsize(TextUtils.TruncateAt.END);
+            final TextView detail = pauseText(17, 0xE6FFFFFF, "sans-serif-medium");
+            detail.setId(R.id.ncp_pause_detail);
+            final TextView meta = pauseText(14, 0x99FFFFFF, "sans-serif");
+            meta.setId(R.id.ncp_pause_meta);
+            column.addView(label);
+            column.addView(title, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+            column.addView(detail);
+            column.addView(meta);
+            ((LinearLayout.LayoutParams) title.getLayoutParams()).topMargin = Utils.dpToPx(6);
+            ((LinearLayout.LayoutParams) detail.getLayoutParams()).topMargin = Utils.dpToPx(8);
+            ((LinearLayout.LayoutParams) meta.getLayoutParams()).topMargin = Utils.dpToPx(14);
+            final FrameLayout.LayoutParams columnParams = new FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+                    android.view.Gravity.CENTER_VERTICAL | android.view.Gravity.START);
+            screen.addView(column, columnParams);
+            screen.setVisibility(View.GONE);
+            ((ViewGroup) findViewById(android.R.id.content)).addView(screen, new FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+            pauseScreen = screen;
+        }
+        final View screen = pauseScreen;
+        // Text: title, "Season 3 · Episode 16" or the year, then time left and the source
+        final View column = ((ViewGroup) screen).getChildAt(0);
+        final int width = ((View) screen.getParent()).getWidth();
+        final FrameLayout.LayoutParams columnParams = (FrameLayout.LayoutParams) column.getLayoutParams();
+        columnParams.leftMargin = Math.max(Utils.dpToPx(32), Math.round(width * 0.08f)) + dockInsetLeft;
+        columnParams.width = Math.round(width * 0.5f);
+        column.setLayoutParams(columnParams);
+        final String titleTextValue = mediaTitle != null && !mediaTitle.title.isEmpty() ? mediaTitle.title : displayTitle;
+        ((TextView) screen.findViewById(R.id.ncp_pause_title)).setText(titleTextValue);
+        final String second = mediaTitle == null ? null
+                : mediaTitle.episode != null ? episodeText(mediaTitle.episode) : mediaTitle.year;
+        final TextView detail = screen.findViewById(R.id.ncp_pause_detail);
+        detail.setText(second);
+        detail.setVisibility(second != null ? View.VISIBLE : View.GONE);
+        final long duration = player.getDuration();
+        final String left = duration != C.TIME_UNSET && duration > 0
+                ? getString(R.string.pause_left, Math.max(1, Math.round((duration - player.getCurrentPosition()) / 60000f)))
+                : null;
+        final String meta = com.brouken.player.info.MediaInfoText.join(left, mediaSourceText);
+        final TextView metaView = screen.findViewById(R.id.ncp_pause_meta);
+        metaView.setText(meta);
+        metaView.setVisibility(meta != null && !meta.isEmpty() ? View.VISIBLE : View.GONE);
+
+        playerView.hideController();
+        screen.setAlpha(0f);
+        screen.setVisibility(View.VISIBLE);
+        screen.animate().alpha(1f).setDuration(600).start();
+    }
+
+    private TextView pauseText(int sizeSp, int color, String family) {
+        final TextView text = new TextView(this);
+        text.setTextSize(TypedValue.COMPLEX_UNIT_SP, sizeSp);
+        text.setTextColor(color);
+        text.setTypeface(Typeface.create(family, Typeface.NORMAL));
+        text.setShadowLayer(12f, 0f, 2f, 0x80000000);
+        return text;
+    }
+
+    private void hidePauseScreen() {
+        playerView.removeCallbacks(pauseScreenShow);
+        if (pauseScreen != null && pauseScreen.getVisibility() == View.VISIBLE) {
+            pauseScreen.animate().cancel();
+            pauseScreen.animate().alpha(0f).setDuration(200).withEndAction(() -> pauseScreen.setVisibility(View.GONE)).start();
         }
     }
 
@@ -3774,13 +4001,14 @@ public class PlayerActivity extends Activity {
         final int seekPadding = getResources().getDimensionPixelSize(R.dimen.ncp_seek_padding);
         final int gap = getResources().getDimensionPixelSize(R.dimen.ncp_center_gap);
 
-        exoPlayPause.setBackgroundResource(R.drawable.ncp_play_background);
-        exoPlayPause.setImageTintList(android.content.res.ColorStateList.valueOf(0xFF0B1E4A));
+        exoPlayPause.setBackgroundResource(R.drawable.ncp_center_glow);
+        exoPlayPause.setImageTintList(android.content.res.ColorStateList.valueOf(Color.WHITE));
         exoPlayPause.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
         exoPlayPause.setPadding(playPadding, playPadding, playPadding, playPadding);
         setCenterButtonSize(exoPlayPause, playSize, gap);
         if (loadingProgressBar != null) {
             setCenterButtonSize(loadingProgressBar, playSize, gap);
+            loadingProgressBar.setIndeterminateTintList(android.content.res.ColorStateList.valueOf(Color.WHITE));
         }
 
         final int[] ids = {R.id.exo_rew, R.id.exo_ffwd};
@@ -3792,7 +4020,7 @@ public class PlayerActivity extends Activity {
             final ImageButton button = (ImageButton) view;
             // Media3 puts its own icon on a plain rewind / forward button: use ours
             button.setImageResource(id == R.id.exo_rew ? R.drawable.ncp_replay_10 : R.drawable.ncp_forward_10);
-            button.setBackgroundResource(R.drawable.ncp_seek_background);
+            button.setBackgroundResource(R.drawable.ncp_center_glow);
             // (Media3 still does the seeking: the touch listener only adds the animation)
             final boolean forward = id == R.id.exo_ffwd;
             button.setOnTouchListener((v, event) -> {
