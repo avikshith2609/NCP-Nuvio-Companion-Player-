@@ -58,6 +58,8 @@ class Prefs {
     static final String PREF_KEY_CONVERT_DV_HDR10PLUS = "convertDVToHdr10Plus";
     private static final String PREF_KEY_DV_DIAGNOSTICS = "dvDiagnostics";
     private static final String PREF_KEY_MEDIA_INFO = "mediaInfo";
+    private static final String PREF_KEY_SUBTITLE_SIZE = "subtitleSize";
+    private static final String PREF_KEY_SUBTITLE_POSITION = "subtitlePosition";
     private static final String PREF_KEY_LANGUAGE_AUDIO = "languageAudio";
     private static final String PREF_KEY_SUBTITLE_STYLE_EMBEDDED = "subtitleStyleEmbedded";
     private static final String PREF_KEY_SUBTITLE_STYLE_BOLD = "subtitleStyleBold";
@@ -101,6 +103,10 @@ class Prefs {
     public boolean convertDVToHdr10Plus = false;
     public boolean dvDiagnostics = false;
     public boolean mediaInfo = true;
+    /** Subtitle size, relative to the size from the system caption settings (1 = 100%). */
+    public float subtitleSize = 1f;
+    /** Subtitles raised above their usual place, in steps of 3% of the height (0 = usual place). */
+    public int subtitlePosition = 0;
     public String languageAudio = TRACK_DEVICE;
     public boolean subtitleStyleEmbedded = true;
     public boolean subtitleStyleBold = false;
@@ -194,6 +200,8 @@ class Prefs {
         convertDVToHdr10Plus = mSharedPreferences.getBoolean(PREF_KEY_CONVERT_DV_HDR10PLUS, convertDVToHdr10Plus);
         dvDiagnostics = mSharedPreferences.getBoolean(PREF_KEY_DV_DIAGNOSTICS, dvDiagnostics);
         mediaInfo = mSharedPreferences.getBoolean(PREF_KEY_MEDIA_INFO, mediaInfo);
+        subtitleSize = mSharedPreferences.getFloat(PREF_KEY_SUBTITLE_SIZE, subtitleSize);
+        subtitlePosition = mSharedPreferences.getInt(PREF_KEY_SUBTITLE_POSITION, subtitlePosition);
         languageAudio = mSharedPreferences.getString(PREF_KEY_LANGUAGE_AUDIO, languageAudio);
         subtitleStyleEmbedded = mSharedPreferences.getBoolean(PREF_KEY_SUBTITLE_STYLE_EMBEDDED, subtitleStyleEmbedded);
         subtitleStyleBold = mSharedPreferences.getBoolean(PREF_KEY_SUBTITLE_STYLE_BOLD, subtitleStyleBold);
@@ -209,6 +217,16 @@ class Prefs {
     }
 
     /** Room tuned from the player: becomes the custom room. */
+    public void updateSubtitleSize(float size) {
+        subtitleSize = size;
+        mSharedPreferences.edit().putFloat(PREF_KEY_SUBTITLE_SIZE, size).apply();
+    }
+
+    public void updateSubtitlePosition(int position) {
+        subtitlePosition = position;
+        mSharedPreferences.edit().putInt(PREF_KEY_SUBTITLE_POSITION, position).apply();
+    }
+
     public void updateVirtualSurroundCustom(RoomParams room) {
         virtualSurroundCustom = room;
         mSharedPreferences.edit().putString(PREF_KEY_VIRTUAL_SURROUND_CUSTOM, room.serialize()).apply();

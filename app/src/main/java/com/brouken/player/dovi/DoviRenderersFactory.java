@@ -5,6 +5,7 @@ import android.content.Context;
 import android.media.MediaCrypto;
 import android.media.MediaFormat;
 import android.os.Handler;
+import android.os.Looper;
 
 import androidx.annotation.Nullable;
 import androidx.media3.common.Format;
@@ -17,11 +18,13 @@ import androidx.media3.exoplayer.audio.AudioSink;
 import androidx.media3.exoplayer.audio.DefaultAudioSink;
 import androidx.media3.exoplayer.audio.MediaCodecAudioRenderer;
 import androidx.media3.exoplayer.mediacodec.MediaCodecAdapter;
+import androidx.media3.exoplayer.text.TextOutput;
 import androidx.media3.exoplayer.mediacodec.MediaCodecInfo;
 import androidx.media3.exoplayer.mediacodec.MediaCodecSelector;
 import androidx.media3.exoplayer.mediacodec.MediaCodecUtil;
 import androidx.media3.exoplayer.video.MediaCodecVideoRenderer;
 import androidx.media3.exoplayer.video.VideoRendererEventListener;
+import com.brouken.player.SubtitleDelayRenderer;
 import com.brouken.player.audio.SpeakerDownmixAudioProcessor;
 import com.brouken.player.audio.SpeakerStereoAudioRenderer;
 
@@ -106,6 +109,17 @@ public class DoviRenderersFactory extends DefaultRenderersFactory {
                         enableDecoderFallback, eventHandler, eventListener, audioSink));
                 break;
             }
+        }
+    }
+
+    /** Text renderers wrapped for the subtitle delay (see SubtitleDelayRenderer). */
+    @Override
+    protected void buildTextRenderers(Context context, TextOutput output, Looper outputLooper,
+                                      int extensionRendererMode, ArrayList<Renderer> out) {
+        final int first = out.size();
+        super.buildTextRenderers(context, output, outputLooper, extensionRendererMode, out);
+        for (int i = first; i < out.size(); i++) {
+            out.set(i, new SubtitleDelayRenderer(out.get(i)));
         }
     }
 

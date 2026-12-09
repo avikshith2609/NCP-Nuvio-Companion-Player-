@@ -67,6 +67,15 @@ NCP's controls are made for holding a big tablet in your hands:
 - **Grip guard (tablets):** touches that start at the very left or right edge (about 7% of the width) are ignored: a resting thumb doesn't show or hide the controls, seek or change the brightness or volume. Another finger works as usual at the same time, and the buttons are never affected.
 - **Centre:** round back 10 s, play/pause and forward 10 s buttons. Double tap on the sides of the video still seeks, swipes still change brightness, volume and position.
 - **Title:** the release name is cleaned up: *Dune.Part.One.2021.2160p.UHD.BluRay.REMUX.mkv* shows as **Dune Part One (2021)**, an episode as **Show Name · S01E02**.
+- **Subtitles, Audio and Speed buttons:** each opens its own panel just above the dock, centred on the button (not at the screen edge). *Audio* lists the audio tracks with their language, codec and channels. *Subtitles* lists the subtitle tracks, an *Off* choice, *Open a subtitle file…* and the size, position and sync settings (below). The gear opens the playback speed; hold it for all the settings. Tap outside a panel to close it; the controls stay visible while a panel is open.
+
+## Subtitles
+In the *Subtitles* panel:
+- **Size:** 50% to 250% of the usual size, in 10% steps. Kept for the next videos.
+- **Position:** moves the subtitles up from their usual place, in 12 steps (useful when they cover something, or to keep them away from the dock). Kept for the next videos.
+- **Delay (sync):** shifts the subtitles against the audio, from −60 s to +60 s. Subtitles come too early: tap **+** to delay them; too late: tap **−**. A tap moves 0.1 s, holding a button moves 1 s, tapping the value resets it. The delay is for the current video and goes back to 0 for the next one.
+
+Automatic subtitle sync (matching the subtitles to the speech, as in Nuvio) is not included: it needs speech detection on the audio, which NCP doesn't have.
 
 ## Media info
 Tap the screen: next to the controls, a small panel in the top left corner shows what's playing. It hides with the controls, so nothing is drawn over the video while it plays.
@@ -102,6 +111,7 @@ Start a video, tap the screen and **long press** the ⚙️ gear icon at the bot
 - Progressive files/streams (MKV, MP4, TS); not HLS/DASH. Encrypted content is not converted.
 - A device with a Dolby Vision profile 8 decoder is required; otherwise the video plays as HDR10.
 - On the built-in speakers multichannel audio is played as a stereo mix made by the device's decoder.
+- Subtitle position and size apply to text subtitles (SRT, ASS, WebVTT, TTML…); image subtitles (PGS, VobSub) keep their own place. Right after the delay is changed or after a seek, the subtitle on screen can be missed until the next one.
 
 Tested on: Lenovo Tab P12 Pro (Snapdragon 870, Dolby Vision) and Google Pixel 8 Pro (HDR10+). To report how the original DV Player works on your device, use its [device report form](https://github.com/imperatore31/JustPlayerDV/issues/new?template=device_report.yml).
 

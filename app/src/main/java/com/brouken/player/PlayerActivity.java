@@ -184,6 +184,9 @@ public class PlayerActivity extends Activity {
     private CoordinatorLayout coordinatorLayout;
     private TextView titleView;
     private ImageButton buttonOpen;
+    private ImageButton buttonAudio;
+    @Nullable
+    private ImageButton exoSubtitleButton;
     private ImageButton buttonPiP;
     private ImageButton buttonAspectRatio;
     private ImageButton buttonRotation;
@@ -410,6 +413,11 @@ public class PlayerActivity extends Activity {
                 }
             }
         });
+
+        buttonAudio = new ImageButton(this, null, 0, R.style.ExoStyledControls_Button_Bottom);
+        buttonAudio.setImageResource(R.drawable.ncp_audio_tracks);
+        buttonAudio.setContentDescription(getString(R.string.button_audio));
+        buttonAudio.setOnClickListener(this::showAudioPopup);
 
         buttonOpen = new ImageButton(this, null, 0, R.style.ExoStyledControls_Button_Bottom);
         buttonOpen.setImageResource(R.drawable.ic_folder_open_24dp);
@@ -678,6 +686,9 @@ public class PlayerActivity extends Activity {
         exoBasicControls.removeView(exoRepeat);
         //exoBasicControls.setVisibility(View.GONE);
 
+        exoSubtitle.setOnClickListener(this::showSubtitlePopup);
+        exoSubtitleButton = exoSubtitle;
+        exoSettings.setOnClickListener(this::showSpeedPopup);
         exoSettings.setOnLongClickListener(view -> {
             //askForScope(false, false);
             Intent intent = new Intent(this, SettingsActivity.class);
@@ -700,10 +711,12 @@ public class PlayerActivity extends Activity {
         if (dockStart != null && getResources().getConfiguration().smallestScreenWidthDp >= 600) {
             // Tablets: subtitles and open on the left of the dock, the rest on the right
             dockStart.addView(exoSubtitle);
+            dockStart.addView(buttonAudio);
             dockStart.addView(buttonOpen);
         } else {
             controls.addView(buttonOpen);
             controls.addView(exoSubtitle);
+            controls.addView(buttonAudio);
         }
         controls.addView(buttonVirtualSurround);
         controls.addView(buttonAspectRatio);
@@ -1433,6 +1446,10 @@ public class PlayerActivity extends Activity {
             mediaSourceText = com.brouken.player.info.MediaTitle.source(fileName != null ? fileName : apiTitle);
             String title = mediaTitle.title.isEmpty() ? rawTitle : mediaTitle.display();
             displayTitle = title;
+            if (!mPrefs.mediaUri.equals(subtitleDelayUri)) {
+                SubtitleDelayRenderer.setDelayUs(0);
+                subtitleDelayUri = mPrefs.mediaUri;
+            }
             if (title != null) {
                 final MediaMetadata mediaMetadata = new MediaMetadata.Builder()
                         .setTitle(title)
@@ -1555,6 +1572,9 @@ public class PlayerActivity extends Activity {
             playerView.removeCallbacks(mediaInfoRefresh);
             mediaInfoView.setVisibility(View.GONE);
         }
+        if (controlsPopup != null) {
+            controlsPopup.dismiss();
+        }
         updateButtons(false);
     }
 
@@ -1566,6 +1586,207 @@ public class PlayerActivity extends Activity {
     private String displayTitle;
     @Nullable
     private String mediaSourceText;
+
+    // ---- Popups of the dock: audio, subtitles, speed
+
+    @Nullable
+    private ControlsPopup controlsPopup;
+    @Nullable
+    private Uri subtitleDelayUri;
+
+    /** Opens a popup above the dock; the controls stay visible while it is open. */
+    private void showControlsPopup(ControlsPopup popup, View anchor) {
+        if (controlsPopup != null) {
+            controlsPopup.dismiss();
+        }
+        controlsPopup = popup;
+        playerView.setControllerShowTimeoutMs(-1);
+        popup.show(anchor, findViewById(R.id.exo_bottom_bar), () -> {
+            if (controlsPopup == popup) {
+                controlsPopup = null;
+            }
+            if (player != null && player.isPlaying()) {
+                playerView.setControllerShowTimeoutMs(PlayerActivity.CONTROLLER_TIMEOUT);
+            }
+        });
+    }
+
+    /** "English", else the track's label, else "Track 2". */
+    private String trackTitle(Format format, int number) {
+        final String language = com.brouken.player.info.MediaInfoText.language(format.language);
+        if (language != null) {
+            return language;
+        }
+        if (format.label != null && !format.label.isEmpty()) {
+            return format.label;
+        }
+        return getString(R.string.popup_track, number);
+    }
+
+    /** The track's label when the title is its language. */
+    @Nullable
+    private static String trackLabel(Format format) {
+        return com.brouken.player.info.MediaInfoText.language(format.language) != null ? format.label : null;
+    }
+
+    private void showAudioPopup(View anchor) {
+        if (player == null) {
+            return;
+        }
+        final ControlsPopup popup = new ControlsPopup(this);
+        popup.addHeader(getString(R.string.popup_audio));
+        int number = 0;
+        for (Tracks.Group group : player.getCurrentTracks().getGroups()) {
+            if (group.getType() != C.TRACK_TYPE_AUDIO) {
+                continue;
+            }
+            for (int i = 0; i < group.length; i++) {
+                if (!group.isTrackSupported(i)) {
+                    continue;
+                }
+                number++;
+                final Format format = group.getTrackFormat(i);
+                final String detail = com.brouken.player.info.MediaInfoText.join(trackLabel(format),
+                        com.brouken.player.info.MediaInfoText.audioCodec(format.sampleMimeType),
+                        com.brouken.player.info.MediaInfoText.channels(format.channelCount));
+                final TrackSelectionOverride override = new TrackSelectionOverride(group.getMediaTrackGroup(), i);
+                popup.addOption(trackTitle(format, number), detail, group.isTrackSelected(i), () -> {
+                    if (player != null) {
+                        player.setTrackSelectionParameters(player.getTrackSelectionParameters().buildUpon()
+                                .setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, false)
+                                .setOverrideForType(override)
+                                .build());
+                    }
+                });
+            }
+        }
+        if (number == 0) {
+            popup.addHint(getString(R.string.popup_no_tracks));
+        }
+        showControlsPopup(popup, anchor);
+    }
+
+    private void showSubtitlePopup(View anchor) {
+        if (player == null) {
+            return;
+        }
+        final ControlsPopup popup = new ControlsPopup(this);
+        popup.addHeader(getString(R.string.popup_subtitles));
+        boolean anySelected = false;
+        int number = 0;
+        final java.util.List<Object[]> rows = new java.util.ArrayList<>();
+        for (Tracks.Group group : player.getCurrentTracks().getGroups()) {
+            if (group.getType() != C.TRACK_TYPE_TEXT) {
+                continue;
+            }
+            for (int i = 0; i < group.length; i++) {
+                if (!group.isTrackSupported(i)) {
+                    continue;
+                }
+                number++;
+                final Format format = group.getTrackFormat(i);
+                final boolean selected = group.isTrackSelected(i);
+                anySelected |= selected;
+                final String detail = com.brouken.player.info.MediaInfoText.join(trackLabel(format),
+                        com.brouken.player.info.MediaInfoText.subtitleFormat(format.sampleMimeType, format.codecs),
+                        (format.selectionFlags & C.SELECTION_FLAG_FORCED) != 0 ? getString(R.string.popup_forced) : null);
+                final TrackSelectionOverride override = new TrackSelectionOverride(group.getMediaTrackGroup(), i);
+                rows.add(new Object[]{trackTitle(format, number), detail, selected, (Runnable) () -> {
+                    if (player != null) {
+                        player.setTrackSelectionParameters(player.getTrackSelectionParameters().buildUpon()
+                                .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
+                                .setOverrideForType(override)
+                                .build());
+                    }
+                }});
+            }
+        }
+        // Off: like Media3's own menu, forced subtitles still show
+        popup.addOption(getString(R.string.popup_off), null, !anySelected, () -> {
+            if (player != null) {
+                player.setTrackSelectionParameters(player.getTrackSelectionParameters().buildUpon()
+                        .clearOverridesOfType(C.TRACK_TYPE_TEXT)
+                        .setIgnoredTextSelectionFlags(~C.SELECTION_FLAG_FORCED)
+                        .build());
+            }
+        });
+        for (Object[] row : rows) {
+            popup.addOption((String) row[0], (String) row[1], (Boolean) row[2], (Runnable) row[3]);
+        }
+        popup.addAction(getString(R.string.popup_open_subtitle), () -> buttonOpen.performLongClick());
+
+        popup.addDivider();
+        popup.addHeader(getString(R.string.popup_subtitle_style));
+        popup.addStepper(getString(R.string.popup_size), subtitleSizeText(), direction -> {
+            final float size = direction == 0 ? 1f
+                    : Math.max(0.5f, Math.min(2.5f, Math.round((mPrefs.subtitleSize + direction * 0.1f) * 10) / 10f));
+            mPrefs.updateSubtitleSize(size);
+            setSubtitleTextSize();
+            return subtitleSizeText();
+        });
+        popup.addStepper(getString(R.string.popup_position), subtitlePositionText(), direction -> {
+            final int position = direction == 0 ? 0 : Math.max(0, Math.min(12, mPrefs.subtitlePosition + direction));
+            mPrefs.updateSubtitlePosition(position);
+            applySubtitlePosition();
+            return subtitlePositionText();
+        });
+        popup.addStepper(getString(R.string.popup_delay), subtitleDelayText(), direction -> {
+            final long delay = direction == 0 ? 0
+                    : Math.max(-60_000_000L, Math.min(60_000_000L, SubtitleDelayRenderer.getDelayUs() + direction * 100_000L));
+            SubtitleDelayRenderer.setDelayUs(delay);
+            return subtitleDelayText();
+        });
+        popup.addHint(getString(R.string.popup_delay_hint));
+        showControlsPopup(popup, anchor);
+    }
+
+    private String subtitleSizeText() {
+        return Math.round(mPrefs.subtitleSize * 100) + "%";
+    }
+
+    private String subtitlePositionText() {
+        return mPrefs.subtitlePosition == 0 ? getString(R.string.popup_position_default) : "+" + mPrefs.subtitlePosition;
+    }
+
+    private static String subtitleDelayText() {
+        final long delay = SubtitleDelayRenderer.getDelayUs();
+        if (delay == 0) {
+            return "0.0 s";
+        }
+        return String.format(java.util.Locale.ROOT, "%+.1f s", delay / 1_000_000f).replace('-', '\u2212');
+    }
+
+    /** Subtitles raised by 3% of the height per step above their usual place. */
+    private void applySubtitlePosition() {
+        final SubtitleView subtitleView = playerView.getSubtitleView();
+        if (subtitleView != null) {
+            subtitleView.setBottomPaddingFraction(SubtitleView.DEFAULT_BOTTOM_PADDING_FRACTION * 2f / 3f
+                    + mPrefs.subtitlePosition * 0.03f);
+        }
+    }
+
+    private void showSpeedPopup(View anchor) {
+        if (player == null) {
+            return;
+        }
+        final ControlsPopup popup = new ControlsPopup(this);
+        popup.addHeader(getString(R.string.popup_speed));
+        final float current = player.getPlaybackParameters().speed;
+        final float[] speeds = {0.5f, 0.75f, 1f, 1.25f, 1.5f, 1.75f, 2f};
+        for (float speed : speeds) {
+            final String label = speed == 1f ? getString(R.string.popup_speed_normal)
+                    : (speed == Math.round(speed) ? String.valueOf(Math.round(speed)) : String.valueOf(speed)) + "\u00d7";
+            popup.addOption(label, null, Math.abs(current - speed) < 0.01f, () -> {
+                if (player != null) {
+                    player.setPlaybackSpeed(speed);
+                }
+            });
+        }
+        popup.addDivider();
+        popup.addAction(getString(R.string.popup_all_settings), () ->
+                startActivityForResult(new Intent(this, SettingsActivity.class), REQUEST_SETTINGS));
+        showControlsPopup(popup, anchor);
+    }
 
     // ---- Media info panel
 
@@ -1599,7 +1820,24 @@ public class PlayerActivity extends Activity {
         }
     }
 
+    /**
+     * Media3 greys out the subtitles button when there is no subtitle track; ours stays usable, its
+     * popup can open a subtitle file.
+     */
+    private void keepSubtitleButtonEnabled() {
+        final ImageButton button = exoSubtitleButton;
+        if (button != null) {
+            playerView.post(() -> {
+                button.setEnabled(true);
+                button.setAlpha(1f);
+            });
+        }
+    }
+
     private void updateMediaInfoVisibility() {
+        if (controllerVisible) {
+            keepSubtitleButtonEnabled();
+        }
         if (mediaInfoView == null) {
             return;
         }
@@ -2025,6 +2263,11 @@ public class PlayerActivity extends Activity {
         }
 
         @Override
+        public void onTracksChanged(@NonNull Tracks tracks) {
+            keepSubtitleButtonEnabled();
+        }
+
+        @Override
         public void onIsPlayingChanged(boolean isPlaying) {
             playerView.setKeepScreenOn(isPlaying);
 
@@ -2424,13 +2667,13 @@ public class PlayerActivity extends Activity {
         if (subtitleView != null) {
             final float size;
             if (orientation == Configuration.ORIENTATION_LANDSCAPE) {
-                size = SubtitleView.DEFAULT_TEXT_SIZE_FRACTION * subtitlesScale;
+                size = SubtitleView.DEFAULT_TEXT_SIZE_FRACTION * subtitlesScale * mPrefs.subtitleSize;
             } else {
                 DisplayMetrics metrics = getResources().getDisplayMetrics();
                 float ratio = ((float)metrics.heightPixels / (float)metrics.widthPixels);
                 if (ratio < 1)
                     ratio = 1 / ratio;
-                size = SubtitleView.DEFAULT_TEXT_SIZE_FRACTION * subtitlesScale / ratio;
+                size = SubtitleView.DEFAULT_TEXT_SIZE_FRACTION * subtitlesScale * mPrefs.subtitleSize / ratio;
             }
 
             subtitleView.setFractionalTextSize(size);
@@ -2600,8 +2843,8 @@ public class PlayerActivity extends Activity {
                             mPrefs.subtitleStyleBold ? Typeface.BOLD : Typeface.NORMAL));
             subtitleView.setStyle(captionStyle);
             subtitleView.setApplyEmbeddedStyles(mPrefs.subtitleStyleEmbedded);
-            subtitleView.setBottomPaddingFraction(SubtitleView.DEFAULT_BOTTOM_PADDING_FRACTION * 2f / 3f);
         }
+        applySubtitlePosition();
         setSubtitleTextSize();
     }
 

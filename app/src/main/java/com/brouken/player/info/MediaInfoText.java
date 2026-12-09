@@ -104,6 +104,57 @@ public final class MediaInfoText {
         }
     }
 
+    /** Subtitle format name, e.g. "SRT", "PGS"; codecs holds the original format of parsed tracks. */
+    public static String subtitleFormat(String mimeType, String codecs) {
+        String mime = mimeType;
+        if (("application/x-media3-cues".equals(mime) || mime == null) && codecs != null) {
+            mime = codecs;
+        }
+        if (mime == null) {
+            return null;
+        }
+        switch (mime) {
+            case "application/x-subrip":
+                return "SRT";
+            case "text/x-ssa":
+                return "ASS";
+            case "text/vtt":
+                return "WebVTT";
+            case "application/ttml+xml":
+                return "TTML";
+            case "application/pgs":
+                return "PGS";
+            case "application/vobsub":
+                return "VobSub";
+            case "application/dvbsubs":
+                return "DVB";
+            case "application/cea-608":
+            case "application/x-mp4-cea-608":
+                return "CEA-608";
+            case "application/cea-708":
+                return "CEA-708";
+            case "application/x-quicktime-tx3g":
+                return "TX3G";
+            case "text/x-unknown":
+            case "application/x-media3-cues":
+                return null;
+            default:
+                return subtype(mime);
+        }
+    }
+
+    /** Language name in the user's language, e.g. "English" for "en" or "eng"; null when unknown. */
+    public static String language(String code) {
+        if (code == null || code.isEmpty() || "und".equals(code)) {
+            return null;
+        }
+        final String name = Locale.forLanguageTag(code.replace('_', '-')).getDisplayName();
+        if (name == null || name.isEmpty() || name.equalsIgnoreCase(code)) {
+            return code;
+        }
+        return Character.toUpperCase(name.charAt(0)) + name.substring(1);
+    }
+
     /** Channel layout from the channel count, e.g. "5.1". */
     public static String channels(int channelCount) {
         switch (channelCount) {

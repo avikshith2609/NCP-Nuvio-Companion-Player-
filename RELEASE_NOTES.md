@@ -1,4 +1,6 @@
 ### What's new
+- **Audio and Subtitles buttons:** separate buttons in the dock, each opening a clean panel right above it (no more menus opening at the screen edge or audio hidden behind the gear). The gear now opens the playback speed; hold it for all the settings.
+- **Subtitle size, position and sync:** in the Subtitles panel, change the size (50–250%), move the subtitles up, and shift them by −60 to +60 s (0.1 s per tap, 1 s when held) to match the audio. Automatic sync isn't included.
 - **New controls for tablets:** everything you can tap is in a floating dock, lifted off the bottom edge and clear of the side edges where you hold the tablet. Touches that start at the very side edges are ignored, so a resting thumb no longer shows or hides the controls or nudges the brightness or volume. Round back 10 s, play/pause and forward 10 s buttons.
 - **Clean title:** the release name becomes a title and year: "Dune Part One (2021)", or "Show Name · S01E02" for an episode.
 - **Source in the media info:** e.g. "UHD Blu-ray Remux · MKV".
