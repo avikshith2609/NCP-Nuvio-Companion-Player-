@@ -134,6 +134,12 @@
             app:title="@string/pref_media_info" />
 
         <SwitchPreferenceCompat
+            app:key="titleCard"
+            app:defaultValue="true"
+            app:summary="@string/pref_title_card_summary"
+            app:title="@string/pref_title_card" />
+
+        <SwitchPreferenceCompat
             app:key="dvDiagnostics"
             app:defaultValue="false"
             app:summary="@string/pref_dv_diagnostics_summary"

@@ -12,6 +12,7 @@ import android.view.View;
 import androidx.core.view.GestureDetectorCompat;
 
 import com.brouken.player.CustomPlayerView;
+import com.brouken.player.GripGuard;
 import com.brouken.player.R;
 
 /**
@@ -126,8 +127,31 @@ public class DoubleTapPlayerView extends CustomPlayerView {
         gestureListener.cancelInDoubleTapMode();
     }
 
+    /** Ignores touches that start where the hands hold a tablet (see GripGuard). */
+    private final GripGuard gripGuard = new GripGuard();
+
+    @Override
+    protected void onSizeChanged(int w, int h, int oldw, int oldh) {
+        super.onSizeChanged(w, h, oldw, oldh);
+        gripGuard.setBand(GripGuard.bandFor(getResources(), w), w);
+    }
+
     @Override
     public boolean onTouchEvent(MotionEvent ev) {
+        final MotionEvent filtered = gripGuard.filter(ev);
+        if (filtered == null) {
+            return true;
+        }
+        try {
+            return handleTouchEvent(filtered);
+        } finally {
+            if (filtered != ev) {
+                filtered.recycle();
+            }
+        }
+    }
+
+    private boolean handleTouchEvent(MotionEvent ev) {
         if (isDoubleTapEnabled) {
             boolean consumed = gestureDetector.onTouchEvent(ev);
 

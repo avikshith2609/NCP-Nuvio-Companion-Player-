@@ -58,6 +58,7 @@ class Prefs {
     static final String PREF_KEY_CONVERT_DV_HDR10PLUS = "convertDVToHdr10Plus";
     private static final String PREF_KEY_DV_DIAGNOSTICS = "dvDiagnostics";
     private static final String PREF_KEY_MEDIA_INFO = "mediaInfo";
+    private static final String PREF_KEY_TITLE_CARD = "titleCard";
     private static final String PREF_KEY_LANGUAGE_AUDIO = "languageAudio";
     private static final String PREF_KEY_SUBTITLE_STYLE_EMBEDDED = "subtitleStyleEmbedded";
     private static final String PREF_KEY_SUBTITLE_STYLE_BOLD = "subtitleStyleBold";
@@ -101,6 +102,7 @@ class Prefs {
     public boolean convertDVToHdr10Plus = false;
     public boolean dvDiagnostics = false;
     public boolean mediaInfo = true;
+    public boolean titleCard = true;
     public String languageAudio = TRACK_DEVICE;
     public boolean subtitleStyleEmbedded = true;
     public boolean subtitleStyleBold = false;
@@ -194,6 +196,7 @@ class Prefs {
         convertDVToHdr10Plus = mSharedPreferences.getBoolean(PREF_KEY_CONVERT_DV_HDR10PLUS, convertDVToHdr10Plus);
         dvDiagnostics = mSharedPreferences.getBoolean(PREF_KEY_DV_DIAGNOSTICS, dvDiagnostics);
         mediaInfo = mSharedPreferences.getBoolean(PREF_KEY_MEDIA_INFO, mediaInfo);
+        titleCard = mSharedPreferences.getBoolean(PREF_KEY_TITLE_CARD, titleCard);
         languageAudio = mSharedPreferences.getString(PREF_KEY_LANGUAGE_AUDIO, languageAudio);
         subtitleStyleEmbedded = mSharedPreferences.getBoolean(PREF_KEY_SUBTITLE_STYLE_EMBEDDED, subtitleStyleEmbedded);
         subtitleStyleBold = mSharedPreferences.getBoolean(PREF_KEY_SUBTITLE_STYLE_BOLD, subtitleStyleBold);

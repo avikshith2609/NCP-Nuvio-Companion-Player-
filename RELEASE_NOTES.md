@@ -1,4 +1,7 @@
 ### What's new
+- **New controls for tablets:** everything you can tap is in a floating dock, lifted off the bottom edge and clear of the side edges where you hold the tablet. Touches that start at the very side edges are ignored, so a resting thumb no longer shows or hides the controls or nudges the brightness or volume. Round back 10 s, play/pause and forward 10 s buttons.
+- **Clean title and title card:** the release name becomes a title ("Dune Part One (2021)", "Show Name · S01E02"), shown big in the middle of the screen while the video loads.
+- **Source in the media info:** e.g. "UHD Blu-ray Remux · MKV".
 - **Media info:** tap the screen to see the resolution, frame rate, codec and bitrate of the video, its HDR format (including Dolby Vision converted to profile 8.1 or to HDR10+) and the codec, channels and bitrate of the audio. The panel shows and hides with the controls. It replaces the HDR format label that appeared when a video started.
 - **New name and icon:** the app now shows up as **NCP** (Nuvio Companion Player), with a new icon.
 - **Centred dialogue on the built-in speakers:** 5.1 and 7.1 audio no longer leans to the left speakers. Dolby Digital Plus (E-AC-3) is mixed to stereo by the device's Dolby decoder, as for other apps; TrueHD, DTS and other audio decoded by the app is mixed to stereo by NCP, with the centre channel equally on both sides. Headphones, HDMI, Bluetooth and USB outputs still get every channel.

@@ -361,8 +361,9 @@ public class PlayerActivity extends Activity {
 
         playerView.setShowNextButton(false);
         playerView.setShowPreviousButton(false);
-        playerView.setShowFastForwardButton(false);
-        playerView.setShowRewindButton(false);
+        // Round back / forward 10 s buttons next to play/pause (see styleCenterControls)
+        playerView.setShowFastForwardButton(true);
+        playerView.setShowRewindButton(true);
 
         playerView.setRepeatToggleModes(Player.REPEAT_MODE_ONE);
 
@@ -507,7 +508,8 @@ public class PlayerActivity extends Activity {
         final int titleViewPaddingVertical = getResources().getDimensionPixelOffset(R.dimen.exo_styled_bottom_bar_time_padding);
         FrameLayout centerView = playerView.findViewById(R.id.exo_controls_background);
         titleView = new TextView(this);
-        titleView.setBackgroundResource(R.color.ui_controls_background);
+        titleView.setShadowLayer(8f, 0f, 1f, 0x99000000);
+        titleView.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         titleView.setTextColor(Color.WHITE);
         titleView.setLayoutParams(new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         titleView.setPadding(titleViewPaddingHorizontal, titleViewPaddingVertical, titleViewPaddingHorizontal, titleViewPaddingVertical);
@@ -589,8 +591,7 @@ public class PlayerActivity extends Activity {
                     }
                 }
 
-                int bottomBarPaddingBottom = 0;
-                int progressBarMarginBottom = 0;
+                int navigationInsetBottom = 0;
 
                 if (Build.VERSION.SDK_INT >= 35) {
                     final int left = windowInsets.getInsets(WindowInsets.Type.navigationBars()).left;
@@ -600,16 +601,10 @@ public class PlayerActivity extends Activity {
                     exoTop.getLayoutParams().height = windowInsets.getSystemWindowInsetTop();
                     Utils.setViewMargins(exoTop, left, 0, right, 0);
 
-                    final FrameLayout exoBottomBar = findViewById(R.id.exo_bottom_bar);
-                    ViewGroup.LayoutParams params = exoBottomBar.getLayoutParams();
-                    params.height = getResources().getDimensionPixelSize(R.dimen.exo_styled_bottom_bar_height) + windowInsets.getSystemWindowInsetBottom();
-                    exoBottomBar.setLayoutParams(params);
-
                     findViewById(R.id.exo_left).getLayoutParams().width = left;
                     findViewById(R.id.exo_right).getLayoutParams().width = right;
 
-                    bottomBarPaddingBottom = windowInsets.getSystemWindowInsetBottom();
-                    progressBarMarginBottom = windowInsets.getSystemWindowInsetBottom();
+                    navigationInsetBottom = windowInsets.getSystemWindowInsetBottom();
                 } else {
                     view.setPadding(0, windowInsets.getSystemWindowInsetTop(),0, windowInsets.getSystemWindowInsetBottom());
                 }
@@ -617,11 +612,11 @@ public class PlayerActivity extends Activity {
                 Utils.setViewParams(titleView, paddingLeft + titleViewPaddingHorizontal, titleViewPaddingVertical, paddingRight + titleViewPaddingHorizontal, titleViewPaddingVertical,
                         marginLeft, windowInsets.getSystemWindowInsetTop(), marginRight, 0);
 
-                Utils.setViewParams(findViewById(R.id.exo_bottom_bar), paddingLeft, 0, paddingRight, bottomBarPaddingBottom,
-                        marginLeft, 0, marginRight, 0);
-
-                Utils.setViewParams(findViewById(R.id.exo_progress), windowInsets.getSystemWindowInsetLeft(), 0, windowInsets.getSystemWindowInsetRight(), 0,
-                        0, 0, 0, getResources().getDimensionPixelSize(R.dimen.exo_styled_progress_margin_bottom) + progressBarMarginBottom);
+                // Floating dock: clear of system bars and cutouts, on tablets also of the grip zones
+                dockInsetLeft = insetLeft;
+                dockInsetRight = insetRight;
+                dockInsetBottom = navigationInsetBottom;
+                layoutDock();
 
                 Utils.setViewMargins(findViewById(R.id.exo_error_message), 0, windowInsets.getSystemWindowInsetTop() / 2, 0, getResources().getDimensionPixelSize(R.dimen.exo_error_message_margin_bottom) + windowInsets.getSystemWindowInsetBottom() / 2);
 
@@ -652,6 +647,13 @@ public class PlayerActivity extends Activity {
         });
 
         exoPlayPause.setOnClickListener(view -> dispatchPlayPause());
+        styleCenterControls();
+        // The dock's side margins depend on the width (rotation, split screen)
+        controlView.addOnLayoutChangeListener((v, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) -> {
+            if (right - left != oldRight - oldLeft) {
+                v.post(this::layoutDock);
+            }
+        });
 
         // Prevent double tap actions in controller
         findViewById(R.id.exo_bottom_bar).setOnTouchListener((v, event) -> true);
@@ -694,8 +696,15 @@ public class PlayerActivity extends Activity {
         final HorizontalScrollView horizontalScrollView = (HorizontalScrollView) getLayoutInflater().inflate(R.layout.controls, null);
         final LinearLayout controls = horizontalScrollView.findViewById(R.id.controls);
 
-        controls.addView(buttonOpen);
-        controls.addView(exoSubtitle);
+        final LinearLayout dockStart = playerView.findViewById(R.id.ncp_dock_start);
+        if (dockStart != null && getResources().getConfiguration().smallestScreenWidthDp >= 600) {
+            // Tablets: subtitles and open on the left of the dock, the rest on the right
+            dockStart.addView(exoSubtitle);
+            dockStart.addView(buttonOpen);
+        } else {
+            controls.addView(buttonOpen);
+            controls.addView(exoSubtitle);
+        }
         controls.addView(buttonVirtualSurround);
         controls.addView(buttonAspectRatio);
         if (Utils.isPiPSupported(this) && buttonPiP != null) {
@@ -1338,6 +1347,8 @@ public class PlayerActivity extends Activity {
                 .setExtensionRendererMode(mPrefs.decoderPriority);
 
         ExoPlayer.Builder playerBuilder = new ExoPlayer.Builder(this, renderersFactory)
+                .setSeekBackIncrementMs(10_000)
+                .setSeekForwardIncrementMs(10_000)
                 .setTrackSelector(trackSelector);
 
         // HTTP(S): longer timeouts, redirects between http and https followed (e.g. links that
@@ -1414,12 +1425,14 @@ public class PlayerActivity extends Activity {
             MediaItem.Builder mediaItemBuilder = new MediaItem.Builder()
                     .setUri(mPrefs.mediaUri)
                     .setMimeType(mPrefs.mediaType);
-            String title;
-            if (apiTitle != null) {
-                title = apiTitle;
-            } else {
-                title = Utils.getFileName(PlayerActivity.this, mPrefs.mediaUri);
-            }
+            // Clean title from the release name ("Dune.Part.One.2021.2160p...mkv": "Dune Part One (2021)"),
+            // and the source ("UHD Blu-ray Remux · MKV") for the media info panel
+            final String fileName = Utils.getFileName(PlayerActivity.this, mPrefs.mediaUri);
+            final String rawTitle = apiTitle != null ? apiTitle : fileName;
+            mediaTitle = com.brouken.player.info.MediaTitle.parse(rawTitle);
+            mediaSourceText = com.brouken.player.info.MediaTitle.source(fileName != null ? fileName : apiTitle);
+            String title = mediaTitle.title.isEmpty() ? rawTitle : mediaTitle.display();
+            displayTitle = title;
             if (title != null) {
                 final MediaMetadata mediaMetadata = new MediaMetadata.Builder()
                         .setTitle(title)
@@ -1454,12 +1467,11 @@ public class PlayerActivity extends Activity {
                 play = true;
             }
 
-            if (apiTitle != null) {
-                titleView.setText(apiTitle);
-            } else {
-                titleView.setText(Utils.getFileName(this, mPrefs.mediaUri));
-            }
+            titleView.setText(displayTitle);
             titleView.setVisibility(View.VISIBLE);
+            if (play && mPrefs.titleCard && mediaTitle != null && !mPrefs.mediaUri.equals(titleCardShownFor)) {
+                showTitleCard(mediaTitle);
+            }
 
             updateButtons(true);
 
@@ -1546,7 +1558,115 @@ public class PlayerActivity extends Activity {
             playerView.removeCallbacks(mediaInfoRefresh);
             mediaInfoView.setVisibility(View.GONE);
         }
+        hideTitleCard(false);
         updateButtons(false);
+    }
+
+    // ---- Title card: the title, big, while the video loads
+
+    @Nullable
+    private com.brouken.player.info.MediaTitle mediaTitle;
+    @Nullable
+    private String displayTitle;
+    @Nullable
+    private String mediaSourceText;
+    @Nullable
+    private View titleCard;
+    @Nullable
+    private Uri titleCardShownFor;
+    private final Runnable titleCardTimeout = () -> hideTitleCard(true);
+
+    /**
+     * Shows the title and year (or episode) in the middle of the screen while the video loads, with
+     * the controls hidden. Goes away at the first video frame (nothing stays over the video while it
+     * plays), on an error, when the controls are shown, or after 15 s at most.
+     */
+    private void showTitleCard(com.brouken.player.info.MediaTitle parsed) {
+        final FrameLayout overlay = playerView.getOverlayFrameLayout();
+        if (overlay == null || parsed.title.isEmpty() || isFinishing()
+                || (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && isInPip())) {
+            return;
+        }
+        hideTitleCard(false);
+        titleCardShownFor = mPrefs.mediaUri;
+        final boolean large = getResources().getConfiguration().smallestScreenWidthDp >= 600;
+
+        final LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setGravity(android.view.Gravity.CENTER_HORIZONTAL);
+
+        final TextView name = new TextView(this);
+        name.setText(parsed.title.toUpperCase(java.util.Locale.getDefault()));
+        name.setTypeface(androidx.core.content.res.ResourcesCompat.getFont(this, R.font.ncp_title_light));
+        name.setTextColor(Color.WHITE);
+        name.setTextSize(TypedValue.COMPLEX_UNIT_SP, large ? 44 : 30);
+        name.setLetterSpacing(0.16f);
+        name.setGravity(android.view.Gravity.CENTER);
+        name.setMaxLines(2);
+        name.setEllipsize(TextUtils.TruncateAt.END);
+        name.setShadowLayer(16f, 0f, 2f, 0x99000000);
+        card.addView(name, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        final View rule = new View(this);
+        rule.setBackgroundColor(0xFF2EC4D6);
+        final LinearLayout.LayoutParams ruleParams = new LinearLayout.LayoutParams(Utils.dpToPx(40), Utils.dpToPx(2));
+        ruleParams.topMargin = Utils.dpToPx(large ? 20 : 14);
+        card.addView(rule, ruleParams);
+
+        final String detail = parsed.episode != null ? parsed.episode : parsed.year;
+        if (detail != null) {
+            final TextView sub = new TextView(this);
+            sub.setText(detail);
+            sub.setTypeface(androidx.core.content.res.ResourcesCompat.getFont(this, R.font.ncp_title_medium));
+            sub.setTextColor(0xB3FFFFFF);
+            sub.setTextSize(TypedValue.COMPLEX_UNIT_SP, large ? 16 : 14);
+            sub.setLetterSpacing(0.3f);
+            final LinearLayout.LayoutParams subParams = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            subParams.topMargin = Utils.dpToPx(large ? 14 : 10);
+            card.addView(sub, subParams);
+        }
+
+        final ProgressBar spinner = new ProgressBar(this, null, android.R.attr.progressBarStyleSmall);
+        spinner.setIndeterminateTintList(android.content.res.ColorStateList.valueOf(0x99FFFFFF));
+        final LinearLayout.LayoutParams spinnerParams = new LinearLayout.LayoutParams(Utils.dpToPx(22), Utils.dpToPx(22));
+        spinnerParams.topMargin = Utils.dpToPx(large ? 32 : 22);
+        card.addView(spinner, spinnerParams);
+
+        final int side = Math.round(getResources().getDisplayMetrics().widthPixels * 0.08f);
+        final FrameLayout.LayoutParams cardParams = new FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT,
+                FrameLayout.LayoutParams.WRAP_CONTENT, android.view.Gravity.CENTER);
+        cardParams.leftMargin = side;
+        cardParams.rightMargin = side;
+
+        // The card replaces the controls while loading
+        playerView.hideController();
+        card.setAlpha(0f);
+        overlay.addView(card, cardParams);
+        titleCard = card;
+        card.animate().alpha(1f).setDuration(450).start();
+        playerView.postDelayed(titleCardTimeout, 15_000);
+    }
+
+    private void hideTitleCard(boolean animate) {
+        playerView.removeCallbacks(titleCardTimeout);
+        final View card = titleCard;
+        if (card == null) {
+            return;
+        }
+        titleCard = null;
+        card.animate().cancel();
+        if (animate) {
+            card.animate().alpha(0f).setDuration(600).withEndAction(() -> removeFromParent(card)).start();
+        } else {
+            removeFromParent(card);
+        }
+    }
+
+    private static void removeFromParent(View view) {
+        if (view.getParent() instanceof ViewGroup) {
+            ((ViewGroup) view.getParent()).removeView(view);
+        }
     }
 
     // ---- Media info panel
@@ -1582,6 +1702,9 @@ public class PlayerActivity extends Activity {
     }
 
     private void updateMediaInfoVisibility() {
+        if (controllerVisible) {
+            hideTitleCard(true);
+        }
         if (mediaInfoView == null) {
             return;
         }
@@ -1649,9 +1772,9 @@ public class PlayerActivity extends Activity {
                     com.brouken.player.info.MediaInfoText.bitrate(trackBitrate(audio,
                             com.brouken.player.info.BitrateMeter.TYPE_AUDIO, positionUs)));
         }
-        final String[] labels = {getString(R.string.media_info_video), getString(R.string.media_info_hdr),
-                getString(R.string.media_info_audio)};
-        final String[] values = {videoRow, hdrRow, audioRow};
+        final String[] labels = {getString(R.string.media_info_source), getString(R.string.media_info_video),
+                getString(R.string.media_info_hdr), getString(R.string.media_info_audio)};
+        final String[] values = {mediaSourceText, videoRow, hdrRow, audioRow};
 
         // Labels in a column: tab stop after the widest label
         final android.text.TextPaint labelPaint = new android.text.TextPaint(mediaInfoView.getPaint());
@@ -2007,8 +2130,17 @@ public class PlayerActivity extends Activity {
         }
 
         @Override
+        public void onRenderedFirstFrame() {
+            hideTitleCard(true);
+        }
+
+        @Override
         public void onIsPlayingChanged(boolean isPlaying) {
             playerView.setKeepScreenOn(isPlaying);
+            if (isPlaying && titleCard != null) {
+                // Audio only: no first frame
+                playerView.postDelayed(() -> hideTitleCard(true), 1500);
+            }
 
             if (Utils.isPiPSupported(PlayerActivity.this)) {
                 if (isPlaying) {
@@ -2149,6 +2281,7 @@ public class PlayerActivity extends Activity {
 
         @Override
         public void onPlayerError(PlaybackException error) {
+            hideTitleCard(false);
             updateLoading(false);
             if (error instanceof ExoPlaybackException) {
                 final ExoPlaybackException exoPlaybackException = (ExoPlaybackException) error;
@@ -2704,6 +2837,82 @@ public class PlayerActivity extends Activity {
             // Keep controller UI visible - alternative to resetHideCallbacks()
             playerView.setControllerShowTimeoutMs(PlayerActivity.CONTROLLER_TIMEOUT);
         }
+    }
+
+    // ---- Controls layout: floating dock and round centre buttons
+
+    private int dockInsetLeft;
+    private int dockInsetRight;
+    private int dockInsetBottom;
+
+    /**
+     * Margins of the floating dock. On tablets it stays clear of the side edges where the hands hold
+     * the device: about a sixth of the width on each side, the dock between 560 and 880 dp wide.
+     */
+    private void layoutDock() {
+        final View dock = findViewById(R.id.exo_bottom_bar);
+        if (dock == null) {
+            return;
+        }
+        final float density = getResources().getDisplayMetrics().density;
+        final int width = controlView != null && controlView.getWidth() > 0 ? controlView.getWidth()
+                : Math.round(getResources().getConfiguration().screenWidthDp * density);
+        int side = getResources().getDimensionPixelSize(R.dimen.ncp_dock_margin_side);
+        if (getResources().getConfiguration().smallestScreenWidthDp >= 600) {
+            final int available = width - dockInsetLeft - dockInsetRight;
+            int grip = Math.max(Math.round(available * 0.16f), (available - Math.round(880 * density)) / 2);
+            grip = Math.min(grip, (available - Math.round(560 * density)) / 2);
+            side = Math.max(side, grip);
+        }
+        final int bottom = getResources().getDimensionPixelSize(R.dimen.ncp_dock_margin_bottom) + dockInsetBottom;
+        Utils.setViewMargins(dock, dockInsetLeft + side, 0, dockInsetRight + side, bottom);
+    }
+
+    /** Round centre buttons: a white play/pause disc between translucent back/forward 10 s discs. */
+    private void styleCenterControls() {
+        final int playSize = getResources().getDimensionPixelSize(R.dimen.ncp_play_size);
+        final int playPadding = getResources().getDimensionPixelSize(R.dimen.ncp_play_padding);
+        final int seekSize = getResources().getDimensionPixelSize(R.dimen.ncp_seek_size);
+        final int seekPadding = getResources().getDimensionPixelSize(R.dimen.ncp_seek_padding);
+        final int gap = getResources().getDimensionPixelSize(R.dimen.ncp_center_gap);
+
+        exoPlayPause.setBackgroundResource(R.drawable.ncp_play_background);
+        exoPlayPause.setImageTintList(android.content.res.ColorStateList.valueOf(0xFF0B1E4A));
+        exoPlayPause.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
+        exoPlayPause.setPadding(playPadding, playPadding, playPadding, playPadding);
+        setCenterButtonSize(exoPlayPause, playSize, gap);
+        if (loadingProgressBar != null) {
+            setCenterButtonSize(loadingProgressBar, playSize, gap);
+        }
+
+        final int[] ids = {R.id.exo_rew, R.id.exo_ffwd};
+        for (int id : ids) {
+            final View view = findViewById(id);
+            if (!(view instanceof ImageButton)) {
+                continue;
+            }
+            final ImageButton button = (ImageButton) view;
+            // Media3 puts its own icon on a plain rewind / forward button: use ours
+            button.setImageResource(id == R.id.exo_rew ? R.drawable.ncp_replay_10 : R.drawable.ncp_forward_10);
+            button.setBackgroundResource(R.drawable.ncp_seek_background);
+            button.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
+            button.setPadding(seekPadding, seekPadding, seekPadding, seekPadding);
+            setCenterButtonSize(button, seekSize, gap);
+        }
+    }
+
+    private static void setCenterButtonSize(View view, int size, int gap) {
+        final ViewGroup.LayoutParams params = view.getLayoutParams();
+        if (params == null) {
+            return;
+        }
+        params.width = size;
+        params.height = size;
+        if (params instanceof ViewGroup.MarginLayoutParams) {
+            ((ViewGroup.MarginLayoutParams) params).leftMargin = gap / 2;
+            ((ViewGroup.MarginLayoutParams) params).rightMargin = gap / 2;
+        }
+        view.setLayoutParams(params);
     }
 
     private void updateLoading(final boolean enableLoading) {

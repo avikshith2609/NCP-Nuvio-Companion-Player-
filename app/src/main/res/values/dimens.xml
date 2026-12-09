@@ -8,7 +8,26 @@
 
     <dimen name="exo_styled_progress_enabled_thumb_size" tools:keep="@dimen/exo_styled_progress_enabled_thumb_size">12dp</dimen>
     <dimen name="exo_styled_progress_dragged_thumb_size" tools:keep="@dimen/exo_styled_progress_dragged_thumb_size">18dp</dimen>
-    <dimen name="exo_styled_progress_margin_bottom" tools:keep="@dimen/exo_styled_progress_margin_bottom">51dp</dimen>
+    <!-- Floating dock (phones; tablets: values-sw600dp). The time bar sits in the dock, this far above its bottom -->
+    <dimen name="exo_styled_progress_margin_bottom" tools:keep="@dimen/exo_styled_progress_margin_bottom">52dp</dimen>
+    <!-- How far Media3 slides the bottom bar and time bar when the controls hide: the whole dock, off screen -->
+    <dimen name="exo_styled_bottom_bar_height" tools:keep="@dimen/exo_styled_bottom_bar_height">170dp</dimen>
+    <!-- 0: no "progress line only" stage when the controls hide, the dock leaves in one go -->
+    <dimen name="exo_styled_progress_bar_height" tools:keep="@dimen/exo_styled_progress_bar_height">0dp</dimen>
+
+    <dimen name="ncp_dock_height">94dp</dimen>
+    <dimen name="ncp_dock_margin_bottom">8dp</dimen>
+    <dimen name="ncp_dock_margin_side">8dp</dimen>
+    <dimen name="ncp_dock_padding_h">6dp</dimen>
+    <dimen name="ncp_dock_buttons_margin_bottom">4dp</dimen>
+    <dimen name="ncp_timebar_height">32dp</dimen>
+    <dimen name="ncp_time_margin_top">18dp</dimen>
+    <dimen name="ncp_time_width">62dp</dimen>
+    <dimen name="ncp_play_size">68dp</dimen>
+    <dimen name="ncp_play_padding">16dp</dimen>
+    <dimen name="ncp_seek_size">52dp</dimen>
+    <dimen name="ncp_seek_padding">12dp</dimen>
+    <dimen name="ncp_center_gap">20dp</dimen>
 
     <dimen name="marker_width">3dp</dimen>
 </resources>
