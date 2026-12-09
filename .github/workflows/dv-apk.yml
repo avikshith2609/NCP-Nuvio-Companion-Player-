@@ -1,4 +1,4 @@
-name: Build DV Player APK
+name: Build NCP APK
 
 on:
   push:
@@ -79,11 +79,11 @@ jobs:
       - name: Collect APK
         run: |
           mkdir -p dist
-          cp app/build/outputs/apk/latestUniversal/release/*.apk "dist/DVPlayer-1.0.${{ github.run_number }}.apk"
+          cp app/build/outputs/apk/latestUniversal/release/*.apk "dist/NCP-1.0.${{ github.run_number }}.apk"
 
       - uses: actions/upload-artifact@v4
         with:
-          name: DVPlayer-1.0.${{ github.run_number }}
+          name: NCP-1.0.${{ github.run_number }}
           path: dist/*.apk
           if-no-files-found: error
 
@@ -100,7 +100,7 @@ jobs:
         with:
           tag_name: v1.0.${{ github.run_number }}
           target_commitish: ${{ github.sha }}
-          name: DV Player 1.0.${{ github.run_number }}${{ steps.signing.outputs.official != 'true' && ' (test key)' || '' }}
+          name: NCP 1.0.${{ github.run_number }}${{ steps.signing.outputs.official != 'true' && ' (test key)' || '' }}
           make_latest: true
           body_path: ${{ runner.temp }}/release-body.md
           files: dist/*.apk

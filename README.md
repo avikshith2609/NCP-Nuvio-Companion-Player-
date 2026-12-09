@@ -60,7 +60,7 @@ With any headphones or earphones (wired, USB-C or Bluetooth) NCP can make the au
 - Without headphones the audio is the normal one; with HDMI output to a TV or receiver the effect stays off.
 
 ## Installation
-1. On your Android device open the **[Releases](../../releases/latest)** page and download `DVPlayer-….apk`.
+1. On your Android device open the **[Releases](../../releases/latest)** page and download `NCP-….apk`.
 2. **If the official DV Player is installed, uninstall it first.** Builds of this fork are signed with a different key, so Android won't install them over the official app (uninstalling erases its settings).
 3. Open the downloaded file. If Android asks, allow installing unknown apps.
 4. Updates of this fork are installed the same way, over the previous version.
