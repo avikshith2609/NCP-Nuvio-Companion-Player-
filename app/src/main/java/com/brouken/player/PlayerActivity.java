@@ -518,6 +518,22 @@ public class PlayerActivity extends Activity {
         titleView.setTextDirection(View.TEXT_DIRECTION_LOCALE);
         centerView.addView(titleView);
 
+        // Media info panel: below the title, part of the controls, so it shows and hides with them
+        mediaInfoView = new TextView(this);
+        final android.graphics.drawable.GradientDrawable mediaInfoBackground = new android.graphics.drawable.GradientDrawable();
+        mediaInfoBackground.setColor(0x8C000000);
+        mediaInfoBackground.setCornerRadius(Utils.dpToPx(8));
+        mediaInfoView.setBackground(mediaInfoBackground);
+        mediaInfoView.setTextColor(Color.WHITE);
+        mediaInfoView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+        mediaInfoView.setLineSpacing(Utils.dpToPx(3), 1f);
+        mediaInfoView.setPadding(Utils.dpToPx(10), Utils.dpToPx(7), Utils.dpToPx(12), Utils.dpToPx(7));
+        mediaInfoView.setVisibility(View.GONE);
+        centerView.addView(mediaInfoView, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT,
+                FrameLayout.LayoutParams.WRAP_CONTENT, android.view.Gravity.TOP | android.view.Gravity.START));
+        titleView.addOnLayoutChangeListener((v, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) ->
+                positionMediaInfo());
+
         titleView.setOnLongClickListener(view -> {
             // Prevent FileUriExposedException
             if (mPrefs.mediaUri != null && ContentResolver.SCHEME_FILE.equals(mPrefs.mediaUri.getScheme())) {
@@ -704,6 +720,7 @@ public class PlayerActivity extends Activity {
             public void onVisibilityChanged(int visibility) {
                 controllerVisible = visibility == View.VISIBLE;
                 controllerVisibleFully = playerView.isControllerFullyVisible();
+                updateMediaInfoVisibility();
 
                 if (PlayerActivity.restoreControllerTimeout) {
                     restoreControllerTimeout = false;
@@ -1292,7 +1309,9 @@ public class PlayerActivity extends Activity {
                 ? DoviSampleConverter.Mode.HDR10_PLUS
                 : mPrefs.convertDV7ToP81 ? DoviSampleConverter.Mode.PROFILE_8_1 : null;
         // (with no conversion the wrapper only looks for HDR10+ metadata, for the HDR format badge)
+        // (it also measures the bitrates shown in the media info panel)
         final ExtractorsFactory extractorsFactory = doviMode != null || mPrefs.hdrBadge || mPrefs.dvDiagnostics
+                || mPrefs.mediaInfo
                 ? new DoviConvertingExtractorsFactory(defaultExtractorsFactory, doviMode)
                 : defaultExtractorsFactory;
         MediaCodecUtil.setMapDV7ToHevc(mPrefs.mapDV7ToHevc);
@@ -1523,7 +1542,158 @@ public class PlayerActivity extends Activity {
         }
         unregisterAudioDeviceCallback();
         titleView.setVisibility(View.GONE);
+        if (mediaInfoView != null) {
+            playerView.removeCallbacks(mediaInfoRefresh);
+            mediaInfoView.setVisibility(View.GONE);
+        }
         updateButtons(false);
+    }
+
+    // ---- Media info panel
+
+    @Nullable
+    private TextView mediaInfoView;
+
+    /** Refreshes the panel every second while the controls are visible (bitrates change). */
+    private final Runnable mediaInfoRefresh = new Runnable() {
+        @Override
+        public void run() {
+            if (controllerVisible && mPrefs.mediaInfo && player != null && mediaInfoView != null) {
+                updateMediaInfo();
+                playerView.postDelayed(this, 1000);
+            }
+        }
+    };
+
+    /** Below the title, aligned with its text (the title already keeps clear of cutouts). */
+    private void positionMediaInfo() {
+        if (mediaInfoView == null) {
+            return;
+        }
+        final FrameLayout.LayoutParams params = (FrameLayout.LayoutParams) mediaInfoView.getLayoutParams();
+        final int left = titleView.getLeft() + titleView.getPaddingLeft() - Utils.dpToPx(10);
+        final int top = (titleView.getVisibility() == View.VISIBLE ? titleView.getBottom() : titleView.getTop())
+                + Utils.dpToPx(8);
+        if (params.leftMargin != Math.max(0, left) || params.topMargin != top) {
+            params.leftMargin = Math.max(0, left);
+            params.topMargin = top;
+            mediaInfoView.post(() -> mediaInfoView.setLayoutParams(params));
+        }
+    }
+
+    private void updateMediaInfoVisibility() {
+        if (mediaInfoView == null) {
+            return;
+        }
+        playerView.removeCallbacks(mediaInfoRefresh);
+        if (controllerVisible && mPrefs.mediaInfo && player != null) {
+            updateMediaInfo();
+            playerView.postDelayed(mediaInfoRefresh, 1000);
+        } else {
+            mediaInfoView.setVisibility(View.GONE);
+        }
+    }
+
+    private void updateMediaInfo() {
+        final CharSequence text = player != null ? buildMediaInfo(player) : null;
+        if (mediaInfoView == null) {
+            return;
+        }
+        if (text == null) {
+            mediaInfoView.setVisibility(View.GONE);
+            return;
+        }
+        mediaInfoView.setText(text);
+        mediaInfoView.setVisibility(View.VISIBLE);
+    }
+
+    /**
+     * Video: resolution, frame rate, codec, bitrate. HDR: format, and whether Dolby Vision is
+     * converted. Audio: codec, channels, sample rate, bitrate. Bitrates are measured from the file
+     * (see BitrateMeter) when it doesn't state them.
+     */
+    @Nullable
+    private CharSequence buildMediaInfo(ExoPlayer player) {
+        final long positionUs = player.getCurrentPosition() * 1000;
+        final Format video = player.getVideoFormat();
+        final Format audio = player.getAudioFormat();
+        String videoRow = null;
+        String hdrRow = null;
+        String audioRow = null;
+        if (video != null) {
+            int width = video.width;
+            int height = video.height;
+            if (width <= 0 || height <= 0) {
+                final androidx.media3.common.VideoSize size = player.getVideoSize();
+                width = size.width;
+                height = size.height;
+            }
+            final float fps = video.frameRate > 0 ? video.frameRate
+                    : com.brouken.player.info.BitrateMeter.getSampleRate(video.id,
+                            com.brouken.player.info.BitrateMeter.TYPE_VIDEO, positionUs);
+            videoRow = com.brouken.player.info.MediaInfoText.join(
+                    com.brouken.player.info.MediaInfoText.resolution(width, height),
+                    com.brouken.player.info.MediaInfoText.frameRate(fps),
+                    com.brouken.player.info.MediaInfoText.videoCodec(video.sampleMimeType, video.codecs),
+                    com.brouken.player.info.MediaInfoText.bitrate(trackBitrate(video,
+                            com.brouken.player.info.BitrateMeter.TYPE_VIDEO, positionUs)));
+            final boolean dolbyVisionSource = MimeTypes.VIDEO_DOLBY_VISION.equals(video.sampleMimeType)
+                    || DoviConvertingExtractorsFactory.isHdr10PlusFormat(video);
+            hdrRow = com.brouken.player.info.MediaInfoText.hdr(hdrFormatLabel(video), dolbyVisionSource);
+        }
+        if (audio != null) {
+            audioRow = com.brouken.player.info.MediaInfoText.join(
+                    com.brouken.player.info.MediaInfoText.audioCodec(audio.sampleMimeType),
+                    com.brouken.player.info.MediaInfoText.channels(audio.channelCount),
+                    com.brouken.player.info.MediaInfoText.sampleRate(audio.sampleRate),
+                    com.brouken.player.info.MediaInfoText.bitrate(trackBitrate(audio,
+                            com.brouken.player.info.BitrateMeter.TYPE_AUDIO, positionUs)));
+        }
+        final String[] labels = {getString(R.string.media_info_video), getString(R.string.media_info_hdr),
+                getString(R.string.media_info_audio)};
+        final String[] values = {videoRow, hdrRow, audioRow};
+
+        // Labels in a column: tab stop after the widest label
+        final android.text.TextPaint labelPaint = new android.text.TextPaint(mediaInfoView.getPaint());
+        labelPaint.setTypeface(Typeface.DEFAULT_BOLD);
+        float labelWidth = 0;
+        for (String label : labels) {
+            labelWidth = Math.max(labelWidth, labelPaint.measureText(label));
+        }
+        final android.text.SpannableStringBuilder text = new android.text.SpannableStringBuilder();
+        for (int i = 0; i < labels.length; i++) {
+            if (values[i] == null) {
+                continue;
+            }
+            if (text.length() > 0) {
+                text.append('\n');
+            }
+            final int start = text.length();
+            text.append(labels[i]);
+            text.setSpan(new android.text.style.StyleSpan(Typeface.BOLD), start, text.length(),
+                    android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            text.setSpan(new android.text.style.ForegroundColorSpan(0xB3FFFFFF), start, text.length(),
+                    android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            text.append('\t').append(values[i]);
+        }
+        if (text.length() == 0) {
+            return null;
+        }
+        text.setSpan(new android.text.style.TabStopSpan.Standard(Math.round(labelWidth) + Utils.dpToPx(12)),
+                0, text.length(), android.text.Spanned.SPAN_INCLUSIVE_INCLUSIVE);
+        return text;
+    }
+
+    /** Measured bitrate of the playing track, or the one stated in the file, in bits per second. */
+    private static long trackBitrate(Format format, int type, long positionUs) {
+        final long measured = com.brouken.player.info.BitrateMeter.getBitrate(format.id, type, positionUs);
+        if (measured > 0) {
+            return measured;
+        }
+        if (format.averageBitrate > 0) {
+            return format.averageBitrate;
+        }
+        return format.bitrate;
     }
 
     // ---- Headphone virtual surround

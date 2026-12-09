@@ -134,6 +134,12 @@
             app:title="@string/pref_hdr_badge" />
 
         <SwitchPreferenceCompat
+            app:key="mediaInfo"
+            app:defaultValue="true"
+            app:summary="@string/pref_media_info_summary"
+            app:title="@string/pref_media_info" />
+
+        <SwitchPreferenceCompat
             app:key="dvDiagnostics"
             app:defaultValue="false"
             app:summary="@string/pref_dv_diagnostics_summary"

@@ -19,6 +19,7 @@ import androidx.media3.extractor.SeekMap;
 import androidx.media3.extractor.SniffFailure;
 import androidx.media3.extractor.TrackOutput;
 import androidx.media3.extractor.text.SubtitleParser;
+import com.brouken.player.info.BitrateMeter;
 
 import java.io.EOFException;
 import java.io.IOException;
@@ -171,6 +172,8 @@ public final class DoviConvertingExtractorsFactory implements ExtractorsFactory 
 
         @Override
         public void init(ExtractorOutput output) {
+            // New media: forget the bitrates of the previous one
+            BitrateMeter.clear();
             delegate.init(new ConvertingExtractorOutput(output, trackOutputs, mode));
         }
 
@@ -184,6 +187,8 @@ public final class DoviConvertingExtractorsFactory implements ExtractorsFactory 
             for (ConvertingTrackOutput trackOutput : trackOutputs) {
                 trackOutput.reset();
             }
+            // The samples after the seek point are read again
+            BitrateMeter.reset();
             delegate.seek(position, timeUs);
         }
 
@@ -217,12 +222,16 @@ public final class DoviConvertingExtractorsFactory implements ExtractorsFactory 
         @Override
         public TrackOutput track(int id, int type) {
             final TrackOutput trackOutput = delegate.track(id, type);
+            if (type == C.TRACK_TYPE_AUDIO) {
+                return new MeteringTrackOutput(trackOutput, BitrateMeter.TYPE_AUDIO, id);
+            }
             if (type != C.TRACK_TYPE_VIDEO) {
                 return trackOutput;
             }
             final ConvertingTrackOutput converting = new ConvertingTrackOutput(trackOutput, mode);
             trackOutputs.add(converting);
-            return converting;
+            // Outside the converter: the bitrate of the file, before the enhancement layer is dropped
+            return new MeteringTrackOutput(converting, BitrateMeter.TYPE_VIDEO, id);
         }
 
         @Override
@@ -233,6 +242,53 @@ public final class DoviConvertingExtractorsFactory implements ExtractorsFactory 
         @Override
         public void seekMap(SeekMap seekMap) {
             delegate.seekMap(seekMap);
+        }
+    }
+
+    /**
+     * Passes everything through and counts the size of each sample, for the bitrate shown in the
+     * media info panel (see {@link BitrateMeter}).
+     */
+    static final class MeteringTrackOutput implements TrackOutput {
+
+        private final TrackOutput delegate;
+        private final int type;
+        private final int trackId;
+        private String key;
+
+        MeteringTrackOutput(TrackOutput delegate, int type, int trackId) {
+            this.delegate = delegate;
+            this.type = type;
+            this.trackId = trackId;
+            this.key = BitrateMeter.key(null, type, trackId);
+        }
+
+        @Override
+        public void durationUs(long durationUs) {
+            delegate.durationUs(durationUs);
+        }
+
+        @Override
+        public void format(Format format) {
+            key = BitrateMeter.key(format.id, type, trackId);
+            delegate.format(format);
+        }
+
+        @Override
+        public int sampleData(DataReader input, int length, boolean allowEndOfInput, int sampleDataPart)
+                throws IOException {
+            return delegate.sampleData(input, length, allowEndOfInput, sampleDataPart);
+        }
+
+        @Override
+        public void sampleData(ParsableByteArray data, int length, int sampleDataPart) {
+            delegate.sampleData(data, length, sampleDataPart);
+        }
+
+        @Override
+        public void sampleMetadata(long timeUs, int flags, int size, int offset, @Nullable CryptoData cryptoData) {
+            BitrateMeter.addSample(key, type, timeUs, size);
+            delegate.sampleMetadata(timeUs, flags, size, offset, cryptoData);
         }
     }
 
