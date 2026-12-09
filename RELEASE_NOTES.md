@@ -1,4 +1,5 @@
 ### What's new
+- **Dolby Atmos shown:** audio tracks carrying Atmos now read "Dolby Digital Plus Atmos" or "Dolby TrueHD Atmos" in the Audio panel and the media info (read from the audio itself, as MKV files don't say).
 - **Title logo while loading:** at the start and whenever the stream stalls, the show's or film's logo is shown (over its artwork at the start), as in Nuvio.
 - **Content warnings:** IMDb's parents guide at the top left for a few seconds when a video starts, as in Nuvio.
 - **Streaming-app look:** back button and centred two-line title at the top, plain white centre icons, controls floating over a deep gradient without a panel, a time bubble while dragging the time bar, a "You're watching" screen after 10 s paused, and subtitles in white with a soft shadow.

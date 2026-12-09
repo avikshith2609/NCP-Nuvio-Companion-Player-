@@ -19,6 +19,7 @@ import androidx.media3.extractor.SeekMap;
 import androidx.media3.extractor.SniffFailure;
 import androidx.media3.extractor.TrackOutput;
 import androidx.media3.extractor.text.SubtitleParser;
+import com.brouken.player.info.AudioFeatures;
 import com.brouken.player.info.BitrateMeter;
 
 import java.io.EOFException;
@@ -174,6 +175,7 @@ public final class DoviConvertingExtractorsFactory implements ExtractorsFactory 
         public void init(ExtractorOutput output) {
             // New media: forget the bitrates of the previous one
             BitrateMeter.clear();
+            AudioFeatures.clear();
             delegate.init(new ConvertingExtractorOutput(output, trackOutputs, mode));
         }
 
@@ -251,10 +253,24 @@ public final class DoviConvertingExtractorsFactory implements ExtractorsFactory 
      */
     static final class MeteringTrackOutput implements TrackOutput {
 
+        /** First samples of a Dolby Digital Plus or TrueHD track read for Dolby Atmos. */
+        private static final int ATMOS_SAMPLES = 4;
+        private static final int ATMOS_MAX_BYTES = 256 * 1024;
+
         private final TrackOutput delegate;
         private final int type;
         private final int trackId;
         private String key;
+
+        @Nullable
+        private String formatId;
+        @Nullable
+        private String mimeType;
+        private boolean inspecting;
+        private int inspectedSamples;
+        private byte[] inspected = new byte[0];
+        private int inspectedLength;
+        private boolean eac3NoAtmosSeen;
 
         MeteringTrackOutput(TrackOutput delegate, int type, int trackId) {
             this.delegate = delegate;
@@ -271,24 +287,128 @@ public final class DoviConvertingExtractorsFactory implements ExtractorsFactory 
         @Override
         public void format(Format format) {
             key = BitrateMeter.key(format.id, type, trackId);
+            formatId = format.id;
+            mimeType = format.sampleMimeType;
+            inspecting = type == BitrateMeter.TYPE_AUDIO && format.id != null
+                    && (MimeTypes.AUDIO_E_AC3.equals(mimeType) || MimeTypes.AUDIO_TRUEHD.equals(mimeType));
+            inspectedSamples = 0;
+            inspectedLength = 0;
+            eac3NoAtmosSeen = false;
             delegate.format(format);
         }
 
         @Override
         public int sampleData(DataReader input, int length, boolean allowEndOfInput, int sampleDataPart)
                 throws IOException {
-            return delegate.sampleData(input, length, allowEndOfInput, sampleDataPart);
+            if (!inspecting || sampleDataPart != SAMPLE_DATA_PART_MAIN) {
+                return delegate.sampleData(input, length, allowEndOfInput, sampleDataPart);
+            }
+            final byte[] bytes = new byte[length];
+            final int read = input.read(bytes, 0, length);
+            if (read == C.RESULT_END_OF_INPUT) {
+                if (allowEndOfInput) {
+                    return C.RESULT_END_OF_INPUT;
+                }
+                throw new EOFException();
+            }
+            inspect(bytes, 0, read);
+            delegate.sampleData(new ParsableByteArray(bytes, read), read, sampleDataPart);
+            return read;
         }
 
         @Override
         public void sampleData(ParsableByteArray data, int length, int sampleDataPart) {
+            if (inspecting && sampleDataPart == SAMPLE_DATA_PART_MAIN) {
+                inspect(data.getData(), data.getPosition(), length);
+            }
             delegate.sampleData(data, length, sampleDataPart);
         }
 
         @Override
         public void sampleMetadata(long timeUs, int flags, int size, int offset, @Nullable CryptoData cryptoData) {
             BitrateMeter.addSample(key, type, timeUs, size);
+            if (inspecting) {
+                checkAtmos(Math.max(0, inspectedLength - offset));
+            }
             delegate.sampleMetadata(timeUs, flags, size, offset, cryptoData);
+        }
+
+        private void inspect(byte[] data, int offset, int length) {
+            if (length <= 0 || inspectedLength + length > ATMOS_MAX_BYTES) {
+                return;
+            }
+            if (inspected.length < inspectedLength + length) {
+                inspected = java.util.Arrays.copyOf(inspected, Math.max(inspectedLength + length, inspected.length * 2));
+            }
+            System.arraycopy(data, offset, inspected, inspectedLength, length);
+            inspectedLength += length;
+        }
+
+        /** Reads the sample(s) collected so far ({@code length} bytes) for Atmos. */
+        private void checkAtmos(int length) {
+            Boolean atmos = null;
+            try {
+                atmos = MimeTypes.AUDIO_TRUEHD.equals(mimeType)
+                        ? AudioFeatures.trueHdAtmos(inspected, 0, length)
+                        : eac3Atmos(inspected, length);
+            } catch (RuntimeException e) {
+                // (not a frame after all: keep looking)
+            }
+            inspectedSamples++;
+            if (Boolean.TRUE.equals(atmos)) {
+                finishAtmos(true);
+            } else if (MimeTypes.AUDIO_TRUEHD.equals(mimeType) && atmos != null) {
+                // (every major sync says the same: one is enough)
+                finishAtmos(false);
+            } else {
+                eac3NoAtmosSeen |= atmos != null;
+                if (inspectedSamples >= ATMOS_SAMPLES) {
+                    if (eac3NoAtmosSeen) {
+                        finishAtmos(false);
+                    } else {
+                        inspecting = false;
+                        inspected = new byte[0];
+                    }
+                }
+            }
+            inspectedLength = 0;
+        }
+
+        private void finishAtmos(boolean atmos) {
+            AudioFeatures.setAtmos(formatId, atmos);
+            inspecting = false;
+            inspected = new byte[0];
+            inspectedLength = 0;
+        }
+
+        /**
+         * Dolby Digital Plus frames in these bytes: TRUE if one signals joint object coding (Atmos), FALSE
+         * if there are frames but none does, null if there are none.
+         */
+        @Nullable
+        private static Boolean eac3Atmos(byte[] data, int length) {
+            Boolean result = null;
+            int position = 0;
+            while (position + 8 <= length) {
+                if ((data[position] & 0xFF) != 0x0B || (data[position + 1] & 0xFF) != 0x77) {
+                    position++;
+                    continue;
+                }
+                final androidx.media3.common.util.ParsableBitArray bits =
+                        new androidx.media3.common.util.ParsableBitArray(data, length);
+                bits.setPosition(position * 8);
+                final androidx.media3.extractor.Ac3Util.SyncFrameInfo info =
+                        androidx.media3.extractor.Ac3Util.parseAc3SyncframeInfo(bits);
+                if (MimeTypes.AUDIO_E_AC3_JOC.equals(info.mimeType)) {
+                    return true;
+                }
+                result = false;
+                if (info.frameSize <= 0) {
+                    break;
+                }
+                position += info.frameSize;
+            }
+            return result;
         }
     }
 

@@ -50,6 +50,15 @@ public final class MediaInfoText {
     }
 
     /** Audio codec name from the MIME type, e.g. "Dolby Digital Plus". */
+    /** "Dolby Digital Plus Atmos", "Dolby TrueHD Atmos", or the codec alone. */
+    public static String audioCodec(String mimeType, boolean atmos) {
+        final String codec = audioCodec(mimeType);
+        if (!atmos || codec == null || codec.endsWith("Atmos")) {
+            return codec;
+        }
+        return codec + " Atmos";
+    }
+
     public static String audioCodec(String mimeType) {
         if (mimeType == null) {
             return null;
@@ -60,7 +69,7 @@ public final class MediaInfoText {
             case "audio/eac3":
                 return "Dolby Digital Plus";
             case "audio/eac3-joc":
-                return "Dolby Digital Plus (Atmos)";
+                return "Dolby Digital Plus Atmos";
             case "audio/ac4":
                 return "Dolby AC-4";
             case "audio/true-hd":

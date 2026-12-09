@@ -1395,10 +1395,8 @@ public class PlayerActivity extends Activity {
                 : mPrefs.convertDV7ToP81 ? DoviSampleConverter.Mode.PROFILE_8_1 : null;
         // (with no conversion the wrapper only looks for HDR10+ metadata, for the media info panel)
         // (it also measures the bitrates shown in the media info panel)
-        final ExtractorsFactory baseExtractorsFactory = doviMode != null || mPrefs.dvDiagnostics
-                || mPrefs.mediaInfo
-                ? new DoviConvertingExtractorsFactory(defaultExtractorsFactory, doviMode)
-                : defaultExtractorsFactory;
+        // (always: it also reads which audio tracks carry Dolby Atmos, for the Audio panel)
+        final ExtractorsFactory baseExtractorsFactory = new DoviConvertingExtractorsFactory(defaultExtractorsFactory, doviMode);
         // Subtitle AutoSync (from Nuvio) also uses the video's built-in subtitles seen while playing
         final ExtractorsFactory extractorsFactory = autoSyncPossible()
                 ? com.brouken.player.autosync.SubtitleAutoSync.observeEmbeddedSubtitles(baseExtractorsFactory,
@@ -1758,7 +1756,8 @@ public class PlayerActivity extends Activity {
                 number++;
                 final Format format = group.getTrackFormat(i);
                 final String detail = com.brouken.player.info.MediaInfoText.join(trackLabel(format),
-                        com.brouken.player.info.MediaInfoText.audioCodec(format.sampleMimeType),
+                        com.brouken.player.info.MediaInfoText.audioCodec(format.sampleMimeType,
+                                com.brouken.player.info.AudioFeatures.isAtmos(format.id, format.sampleMimeType, format.label)),
                         com.brouken.player.info.MediaInfoText.channels(format.channelCount));
                 final TrackSelectionOverride override = new TrackSelectionOverride(group.getMediaTrackGroup(), i);
                 popup.addOption(trackTitle(format, number), detail, group.isTrackSelected(i), () -> {
@@ -2416,7 +2415,8 @@ public class PlayerActivity extends Activity {
         }
         if (audio != null) {
             audioRow = com.brouken.player.info.MediaInfoText.join(
-                    com.brouken.player.info.MediaInfoText.audioCodec(audio.sampleMimeType),
+                    com.brouken.player.info.MediaInfoText.audioCodec(audio.sampleMimeType,
+                            com.brouken.player.info.AudioFeatures.isAtmos(audio.id, audio.sampleMimeType, audio.label)),
                     com.brouken.player.info.MediaInfoText.channels(audio.channelCount),
                     com.brouken.player.info.MediaInfoText.sampleRate(audio.sampleRate),
                     com.brouken.player.info.MediaInfoText.bitrate(trackBitrate(audio,
