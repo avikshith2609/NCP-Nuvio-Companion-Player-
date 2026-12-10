@@ -46,6 +46,10 @@ object TitleLookup {
 
     private const val CINEMETA = "https://v3-cinemeta.strem.io"
     private const val METAHUB = "https://images.metahub.space"
+    private const val IMDB_SUGGEST = "https://v3.sg.media-imdb.com/suggestion"
+    private const val APP_AGENT = "NCP/1.0 (https://github.com/avikshith2609/NCP-Nuvio-Companion-Player-) okhttp"
+    // (IMDb's search answers browsers)
+    private const val BROWSER_AGENT = "Mozilla/5.0 (Linux; Android 16) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Mobile Safari/537.36"
 
     internal val client: OkHttpClient by lazy {
         OkHttpClient.Builder()
@@ -119,10 +123,10 @@ object TitleLookup {
         return meta
     }
 
-    internal fun get(url: String): String? {
+    internal fun get(url: String, userAgent: String = APP_AGENT): String? {
         val request = Request.Builder().url(url).header("Accept", "application/json")
             // Wikimedia asks for a user agent that names the app
-            .header("User-Agent", "NCP/1.0 (https://github.com/avikshith2609/NCP-Nuvio-Companion-Player-) okhttp")
+            .header("User-Agent", userAgent)
             .get().build()
         client.newCall(request).execute().use { response ->
             if (!response.isSuccessful) return null
@@ -132,30 +136,39 @@ object TitleLookup {
 
     private fun search(title: String, year: String?, series: Boolean): Meta? {
         val type = if (series) "series" else "movie"
-        val query = URLEncoder.encode(title, "UTF-8").replace("+", "%20")
-        val body = get("$CINEMETA/catalog/$type/top/search=$query.json") ?: return null
-        val metas = JSONObject(body).optJSONArray("metas") ?: return null
-        val wanted = normalize(title)
         val wantedYear = year?.toIntOrNull()
+        val catalogue = searchCatalogue(title, wantedYear, series, type)
+        if (catalogue.meta != null || catalogue.ambiguous) {
+            return catalogue.meta
+        }
+        // Not in the catalogue under that name: IMDb's own search, which knows every name a title has
+        // been released under ("Laapataa Ladies" is "Lost Ladies")
+        return searchImdb(title, wantedYear, series, type)
+    }
+
+    private class Found(val meta: Meta?, val ambiguous: Boolean = false)
+
+    private class Candidate(val id: String, val name: String, val year: Int?)
+
+    private fun searchCatalogue(title: String, wantedYear: Int?, series: Boolean, type: String): Found {
+        val query = URLEncoder.encode(title, "UTF-8").replace("+", "%20")
+        val body = get("$CINEMETA/catalog/$type/top/search=$query.json") ?: return Found(null)
+        val metas = JSONObject(body).optJSONArray("metas") ?: return Found(null)
+        val wanted = normalize(title)
         var nameOnly: JSONObject? = null
         var nameOnlyCount = 0
         var sameYearPrefix: JSONObject? = null
-        // Results whose catalogue name is another one (anime and foreign shows are often listed under
-        // their original name, "Fûru Naito" for "Fool Night"): their own pages give the English name
-        val otherNames = ArrayList<String>()
+        val results = ArrayList<JSONObject>()
         for (i in 0 until metas.length()) {
             val meta = metas.optJSONObject(i) ?: continue
             if (!imdbId(meta).startsWith("tt")) continue
+            results.add(meta)
             val name = normalize(meta.optString("name"))
-            if (name != wanted && otherNames.size < 3) {
-                otherNames.add(imdbId(meta))
-            }
-            val released = meta.optString("releaseInfo").ifEmpty { meta.optString("year") }
-            val releasedYear = Regex("^(\\d{4})").find(released)?.groupValues?.get(1)?.toIntOrNull()
+            val releasedYear = yearOf(meta)
             val sameYear = wantedYear != null && releasedYear != null && kotlin.math.abs(releasedYear - wantedYear) <= 1
             if (name == wanted) {
                 if (wantedYear == null || sameYear) {
-                    return toMeta(meta)
+                    return Found(toMeta(meta))
                 }
                 // The year doesn't match: only when the catalogue has no year for it (films), or for a
                 // show whose release name carries an episode's year rather than the show's
@@ -171,23 +184,113 @@ object TitleLookup {
                 sameYearPrefix = meta
             }
         }
-        sameYearPrefix?.let { return toMeta(it) }
+        sameYearPrefix?.let { return Found(toMeta(it)) }
         // Only if there's no doubt about which one
-        if (nameOnlyCount == 1) return toMeta(nameOnly!!)
-        if (nameOnlyCount == 0) {
-            for (id in otherNames) {
-                val meta = fullMeta(type, id) ?: continue
-                if (normalize(meta.optString("name")) != wanted) continue
-                val released = meta.optString("releaseInfo").ifEmpty { meta.optString("year") }
-                val releasedYear = Regex("^(\\d{4})").find(released)?.groupValues?.get(1)?.toIntOrNull()
-                if (wantedYear == null || releasedYear == null || series
-                    || kotlin.math.abs(releasedYear - wantedYear) <= 1
-                ) {
-                    return toMeta(meta)
-                }
+        if (nameOnlyCount == 1) return Found(toMeta(nameOnly!!))
+        if (nameOnlyCount > 1) return Found(null, ambiguous = true)
+
+        // Anime and foreign titles are often listed under their original name ("Fûru Naito" for "Fool
+        // Night"): the first results' own pages give their English name
+        var checked = 0
+        for (meta in results) {
+            if (checked >= 3) break
+            if (normalize(meta.optString("name")) == wanted) continue
+            checked++
+            val full = fullMeta(type, imdbId(meta)) ?: continue
+            if (normalize(full.optString("name")) == wanted && yearFits(yearOf(full), wantedYear, series)) {
+                return Found(toMeta(full))
             }
         }
-        return null
+
+        // A name written another way: "Pushpa 2: The Rule" for "Pushpa: The Rule - Part 2"
+        val close = closeMatch(title, wantedYear, series,
+            results.map { Candidate(imdbId(it), it.optString("name"), yearOf(it)) })
+        if (close != null) {
+            return Found(toMeta(results.first { imdbId(it) == close.id }))
+        }
+        return Found(null)
+    }
+
+    private fun searchImdb(title: String, wantedYear: Int?, series: Boolean, type: String): Meta? {
+        val query = URLEncoder.encode(title.lowercase(Locale.ROOT), "UTF-8").replace("+", "%20")
+        val body = get("$IMDB_SUGGEST/x/$query.json", BROWSER_AGENT) ?: return null
+        val results = JSONObject(body).optJSONArray("d") ?: return null
+        val kinds = if (series) setOf("TV series", "TV mini-series") else setOf("feature", "TV movie")
+        val candidates = ArrayList<Candidate>()
+        var firstIsWanted = false
+        for (i in 0 until results.length()) {
+            val result = results.optJSONObject(i) ?: continue
+            val id = result.optString("id")
+            if (!id.startsWith("tt") || result.optString("q") !in kinds) continue
+            if (i == 0) firstIsWanted = true
+            candidates.add(Candidate(id, result.optString("l"), result.optInt("y").takeIf { it > 0 }))
+        }
+        val wanted = normalize(title)
+        var pick = candidates.firstOrNull { normalize(it.name) == wanted && yearFits(it.year, wantedYear, series) }
+            ?: closeMatch(title, wantedYear, series, candidates)
+        if (pick == null && !series && wantedYear != null) {
+            // A film known by another name: IMDb's first film for it, if it's from the same year
+            val first = candidates.firstOrNull()
+            val firstYear = first?.year
+            if (firstYear != null && kotlin.math.abs(firstYear - wantedYear) <= 1) {
+                pick = first
+            }
+        } else if (pick == null && series && firstIsWanted) {
+            // A show known by another name ("La Casa de Papel" is "Money Heist"): IMDb's first result,
+            // if it's a show
+            pick = candidates.first().takeIf { yearFits(it.year, wantedYear, true) }
+        }
+        if (pick == null) return null
+        val full = fullMeta(type, pick.id)
+        return if (full != null && imdbId(full) == pick.id) toMeta(full) else Meta(
+            imdbId = pick.id,
+            name = pick.name,
+            logoUrl = "$METAHUB/logo/medium/${pick.id}/img",
+            backgroundUrl = "$METAHUB/background/medium/${pick.id}/img",
+        )
+    }
+
+    /**
+     * Names written differently: the same words in another order or without "the", "part"…, or run
+     * together ("Dan Da Dan", "Dandadan"); for a film of the same year, also every word of one name
+     * in the other ("Kantara: Chapter 1", "Kantara: A Legend - Chapter 1").
+     */
+    private fun closeMatch(title: String, wantedYear: Int?, series: Boolean, candidates: List<Candidate>): Candidate? {
+        val wantedWords = words(title)
+        val wantedJoined = normalize(title).replace(" ", "")
+        if (wantedWords.isEmpty()) return null
+        candidates.firstOrNull { candidate ->
+            yearFits(candidate.year, wantedYear, series)
+                && (normalize(candidate.name).replace(" ", "") == wantedJoined || words(candidate.name) == wantedWords)
+        }?.let { return it }
+        if (series || wantedYear == null) return null
+        return candidates.firstOrNull { candidate ->
+            val year = candidate.year
+            if (year == null || kotlin.math.abs(year - wantedYear) > 1) return@firstOrNull false
+            val other = words(candidate.name)
+            val (small, big) = if (wantedWords.size <= other.size) wantedWords to other else other to wantedWords
+            // (a word that isn't a number in common: "2" alone says nothing)
+            small.isNotEmpty() && big.containsAll(small) && small.any { word -> word.any { !it.isDigit() } }
+        }
+    }
+
+    private val STOP_WORDS = setOf("the", "a", "an", "and", "of", "part", "chapter")
+
+    private fun words(name: String): Set<String> =
+        normalize(name).split(' ').filter { it.isNotEmpty() && it !in STOP_WORDS }.toSet()
+
+    /**
+     * The year fits: give or take one for a film (release dates differ between countries); a show can't
+     * have started after the year in the release name (an episode's year, or the show's).
+     */
+    private fun yearFits(year: Int?, wantedYear: Int?, series: Boolean): Boolean {
+        if (year == null || wantedYear == null) return true
+        return if (series) year <= wantedYear + 1 else kotlin.math.abs(year - wantedYear) <= 1
+    }
+
+    private fun yearOf(meta: JSONObject): Int? {
+        val released = meta.optString("releaseInfo").ifEmpty { meta.optString("year") }
+        return Regex("^(\\d{4})").find(released)?.groupValues?.get(1)?.toIntOrNull()
     }
 
     /** The catalogue's page for one title (with its English name). */
@@ -234,8 +337,12 @@ object TitleLookup {
 
     /** "Dune: Part One" and "Dune Part One" alike. */
     internal fun normalize(name: String): String =
-        name.lowercase(Locale.ROOT)
+        java.text.Normalizer.normalize(name.lowercase(Locale.ROOT), java.text.Normalizer.Form.NFKD)
+            // "Amélie" and "Amelie", "Shōgun" and "Shogun"
+            .replace(Regex("\\p{M}+"), "")
             .replace("&", " and ")
+            // "Spy×Family"
+            .replace("×", " x ")
             .replace(Regex("[^\\p{L}\\p{N}]+"), " ")
             .trim()
 }

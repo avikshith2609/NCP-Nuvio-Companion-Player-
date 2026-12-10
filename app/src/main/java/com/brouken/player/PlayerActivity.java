@@ -814,6 +814,11 @@ public class PlayerActivity extends Activity {
         playerView.setControllerVisibilityListener(new PlayerView.ControllerVisibilityListener() {
             @Override
             public void onVisibilityChanged(int visibility) {
+                if (visibility == View.VISIBLE && pauseScreenShown) {
+                    // (shown by the player, not by a touch or a key: those take the pause screen away first)
+                    playerView.hideController();
+                    return;
+                }
                 controllerVisible = visibility == View.VISIBLE;
                 controllerVisibleFully = playerView.isControllerFullyVisible();
                 updateMediaInfoVisibility();
@@ -1275,6 +1280,11 @@ public class PlayerActivity extends Activity {
 
     @Override
     public boolean dispatchKeyEvent(KeyEvent event) {
+        if (pauseScreenShown && event.getAction() == KeyEvent.ACTION_DOWN
+                && event.getKeyCode() != KeyEvent.KEYCODE_VOLUME_UP && event.getKeyCode() != KeyEvent.KEYCODE_VOLUME_DOWN) {
+            // a key on the pause screen may bring the controls back (see onKeyDown)
+            pauseScreenShown = false;
+        }
         if (isScaling) {
             final int keyCode = event.getKeyCode();
             if (event.getAction() == KeyEvent.ACTION_DOWN) {
@@ -4767,10 +4777,64 @@ public class PlayerActivity extends Activity {
         final View screen = pauseScreen;
         fillPauseScreen(screen);
 
+        final boolean wasShown = pauseScreenShown;
+        pauseScreenShown = true;
         playerView.hideController();
-        screen.setAlpha(0f);
-        screen.setVisibility(View.VISIBLE);
-        screen.animate().alpha(1f).setDuration(600).start();
+        if (wasShown) {
+            // already up: no second fade from black
+            return;
+        }
+        screen.animate().cancel();
+        if (screen.getVisibility() != View.VISIBLE) {
+            screen.setAlpha(0f);
+            screen.setVisibility(View.VISIBLE);
+        }
+        screen.animate().alpha(1f).setDuration(600).withEndAction(null).start();
+        startPauseScreenDrift(screen);
+    }
+
+    /** The pause screen is up (not on its way out). */
+    private boolean pauseScreenShown;
+    @Nullable
+    private android.animation.ValueAnimator pauseScreenDrift;
+
+    /**
+     * The artwork drifts very slowly while the pause screen shows, as on Apple TV. This also keeps the
+     * screen from going completely still: a second after the glass controls stopped redrawing, the
+     * display would otherwise switch to its idle mode (a lower refresh rate), which on the dark pause
+     * screen shows as a flicker.
+     */
+    private void startPauseScreenDrift(View screen) {
+        if (pauseScreenDrift != null && pauseScreenDrift.isRunning()) {
+            return;
+        }
+        final View backdrop = screen.findViewById(R.id.ncp_pause_backdrop);
+        final View scrim = screen.findViewById(R.id.ncp_pause_scrim);
+        final android.animation.ValueAnimator drift = android.animation.ValueAnimator.ofFloat(0f, 1f);
+        drift.setDuration(24_000);
+        drift.setRepeatMode(android.animation.ValueAnimator.REVERSE);
+        drift.setRepeatCount(android.animation.ValueAnimator.INFINITE);
+        drift.setInterpolator(new android.view.animation.AccelerateDecelerateInterpolator());
+        drift.addUpdateListener(animation -> {
+            final float value = (float) animation.getAnimatedValue();
+            // (around the artwork's middle, on the left)
+            backdrop.setPivotX(backdrop.getWidth() * 0.25f);
+            backdrop.setPivotY(backdrop.getHeight() * 0.5f);
+            final float scale = 1f + 0.05f * value;
+            backdrop.setScaleX(scale);
+            backdrop.setScaleY(scale);
+            // (without artwork: a change too small to see, so that the screen still isn't still)
+            scrim.setAlpha(1f - 0.025f * value);
+        });
+        pauseScreenDrift = drift;
+        drift.start();
+    }
+
+    private void stopPauseScreenDrift() {
+        if (pauseScreenDrift != null) {
+            pauseScreenDrift.cancel();
+            pauseScreenDrift = null;
+        }
     }
 
     /**
@@ -5087,9 +5151,15 @@ public class PlayerActivity extends Activity {
 
     private void hidePauseScreen() {
         playerView.removeCallbacks(pauseScreenShow);
+        pauseScreenShown = false;
         if (pauseScreen != null && pauseScreen.getVisibility() == View.VISIBLE) {
             pauseScreen.animate().cancel();
-            pauseScreen.animate().alpha(0f).setDuration(200).withEndAction(() -> pauseScreen.setVisibility(View.GONE)).start();
+            pauseScreen.animate().alpha(0f).setDuration(200).withEndAction(() -> {
+                pauseScreen.setVisibility(View.GONE);
+                stopPauseScreenDrift();
+            }).start();
+        } else {
+            stopPauseScreenDrift();
         }
     }
 
