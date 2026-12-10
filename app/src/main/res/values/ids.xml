@@ -5,6 +5,12 @@
     <item name="ncp_pause_meta" type="id"/>
     <item name="ncp_pause_logo" type="id"/>
     <item name="ncp_pause_ratings" type="id"/>
+    <item name="ncp_pause_facts" type="id"/>
+    <item name="ncp_pause_facts_text" type="id"/>
+    <item name="ncp_pause_age" type="id"/>
+    <item name="ncp_pause_genres" type="id"/>
+    <item name="ncp_pause_people" type="id"/>
+    <item name="ncp_pause_summary" type="id"/>
     <item name="ncp_loading_backdrop" type="id"/>
     <item name="ncp_loading_shade" type="id"/>
     <item name="ncp_loading_logo" type="id"/>

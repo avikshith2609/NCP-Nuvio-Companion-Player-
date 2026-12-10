@@ -1,0 +1,186 @@
+package com.brouken.player.info
+
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
+import java.net.URLEncoder
+import java.util.Locale
+import kotlin.coroutines.cancellation.CancellationException
+import kotlin.math.roundToInt
+
+/**
+ * What the pause screen shows about the show or film, as on Nuvio's details page:
+ * - from Stremio's Cinemeta catalogue (no key needed): IMDb rating, genres, director (films) or
+ *   creators (shows), main cast, number of seasons, year and running time, and the summary of the
+ *   episode or film;
+ * - the US age rating (TV-MA, PG-13), from the same service as the content warnings;
+ * - the Rotten Tomatoes critics and audience scores from MDBList, with the user's own free API key
+ *   (as in Nuvio, which reads them from MDBList too).
+ */
+object TitleDetails {
+
+    class Details(
+        /** "8.0", or null. */
+        @JvmField val imdb: String?,
+        /** Rotten Tomatoes critics score in %, or null. */
+        @JvmField val critics: Int?,
+        /** Rotten Tomatoes audience score in %, or null. */
+        @JvmField val audience: Int?,
+        /** "TV-MA", "PG-13", or null. */
+        @JvmField val ageRating: String?,
+        @JvmField val genres: List<String>,
+        /** Directors of a film. */
+        @JvmField val directors: List<String>,
+        /** Creators of a show. */
+        @JvmField val creators: List<String>,
+        /** The first three of the cast. */
+        @JvmField val cast: List<String>,
+        /** Number of seasons of a show (specials not counted), or 0. */
+        @JvmField val seasons: Int,
+        /** Year of a film, or null. */
+        @JvmField val year: String?,
+        /** Running time of a film in minutes, or 0. */
+        @JvmField val runtimeMinutes: Int,
+        /** Title of the episode playing, or null. */
+        @JvmField val episodeTitle: String?,
+        /** Summary of the episode playing, else of the show or film; or null. */
+        @JvmField val summary: String?,
+    )
+
+    fun interface Callback {
+        fun onResult(details: Details?)
+    }
+
+    private const val CINEMETA = "https://v3-cinemeta.strem.io"
+    private const val MDBLIST = "https://api.mdblist.com"
+
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private val cache = HashMap<String, Details>()
+
+    /** For an episode, [season] and [episode] (else 0). [callback] is called on the main thread. */
+    @JvmStatic
+    fun fetch(imdbId: String, series: Boolean, season: Int, episode: Int, mdbListKey: String?, callback: Callback): TitleLookup.Handle {
+        val key = mdbListKey?.trim().orEmpty()
+        val cacheKey = "$imdbId|$season|$episode|${key.hashCode()}"
+        cache[cacheKey]?.let { cached ->
+            callback.onResult(cached)
+            return TitleLookup.Handle { }
+        }
+        val job = scope.launch {
+            val details = try {
+                withContext(Dispatchers.IO) { load(imdbId, series, season, episode, key) }
+            } catch (cancel: CancellationException) {
+                throw cancel
+            } catch (_: Exception) {
+                null
+            }
+            if (details != null) {
+                cache[cacheKey] = details
+            }
+            callback.onResult(details)
+        }
+        return TitleLookup.Handle { job.cancel() }
+    }
+
+    private fun load(imdbId: String, series: Boolean, season: Int, episode: Int, key: String): Details? {
+        var imdb: String? = null
+        var critics: Int? = null
+        var audience: Int? = null
+        var genres: List<String> = emptyList()
+        var directors: List<String> = emptyList()
+        var creators: List<String> = emptyList()
+        var cast: List<String> = emptyList()
+        var seasons = 0
+        var year: String? = null
+        var runtime = 0
+        var episodeTitle: String? = null
+        var summary: String? = null
+        try {
+            val body = TitleLookup.get("$CINEMETA/meta/${if (series) "series" else "movie"}/$imdbId.json")
+            val meta = if (body != null) JSONObject(body).optJSONObject("meta") else null
+            if (meta != null) {
+                imdb = imdbText(meta.optString("imdbRating").toDoubleOrNull())
+                genres = strings(meta.optJSONArray("genres") ?: meta.optJSONArray("genre")).take(4)
+                cast = strings(meta.optJSONArray("cast")).take(3)
+                if (series) {
+                    creators = strings(meta.optJSONArray("writer")).take(3)
+                    val videos = meta.optJSONArray("videos")
+                    val seasonNumbers = HashSet<Int>()
+                    if (videos != null) {
+                        for (i in 0 until videos.length()) {
+                            val video = videos.optJSONObject(i) ?: continue
+                            val videoSeason = video.optInt("season", 0)
+                            if (videoSeason > 0) seasonNumbers += videoSeason
+                            val videoEpisode = video.optInt("episode", video.optInt("number", 0))
+                            if (season > 0 && videoSeason == season && videoEpisode == episode) {
+                                episodeTitle = text(video.optString("name")) ?: text(video.optString("title"))
+                                summary = text(video.optString("overview")) ?: text(video.optString("description"))
+                            }
+                        }
+                    }
+                    seasons = seasonNumbers.size
+                } else {
+                    directors = strings(meta.optJSONArray("director")).take(2)
+                    year = text(meta.optString("year")) ?: text(meta.optString("releaseInfo"))?.take(4)
+                    runtime = Regex("(\\d+)").find(meta.optString("runtime"))?.groupValues?.get(1)?.toIntOrNull() ?: 0
+                }
+                if (summary == null) {
+                    summary = text(meta.optString("description"))
+                }
+            }
+        } catch (cancel: CancellationException) {
+            throw cancel
+        } catch (_: Exception) {
+        }
+        if (key.isNotEmpty()) {
+            try {
+                val url = "$MDBLIST/imdb/${if (series) "show" else "movie"}/$imdbId/?apikey=" +
+                    URLEncoder.encode(key, "UTF-8")
+                val body = TitleLookup.get(url)
+                val ratings = if (body != null) JSONObject(body).optJSONArray("ratings") else null
+                if (ratings != null) {
+                    for (i in 0 until ratings.length()) {
+                        val rating = ratings.optJSONObject(i) ?: continue
+                        if (rating.isNull("value")) continue
+                        val value = rating.optDouble("value", Double.NaN)
+                        if (value.isNaN() || value < 0) continue
+                        // (a 0 with no votes means there is no score yet)
+                        if (value == 0.0 && rating.optInt("votes", 0) == 0) continue
+                        when (rating.optString("source")) {
+                            "tomatoes" -> if (value <= 100) critics = value.roundToInt()
+                            "popcorn", "audience", "tomatoesaudience" -> if (value <= 100) audience = value.roundToInt()
+                            "imdb" -> if (imdb == null) imdb = imdbText(value)
+                        }
+                    }
+                }
+            } catch (cancel: CancellationException) {
+                throw cancel
+            } catch (_: Exception) {
+            }
+        }
+        val ageRating = ParentalGuide.ageRating(imdbId, series)
+        if (imdb == null && critics == null && audience == null && genres.isEmpty() && summary == null && ageRating == null) {
+            return null
+        }
+        return Details(imdb, critics, audience, ageRating, genres, directors, creators, cast, seasons, year, runtime,
+            episodeTitle, summary)
+    }
+
+    private fun strings(array: JSONArray?): List<String> {
+        if (array == null) return emptyList()
+        val list = ArrayList<String>()
+        for (i in 0 until array.length()) {
+            text(array.optString(i))?.let { if (it !in list) list += it }
+        }
+        return list
+    }
+
+    private fun text(value: String?): String? = value?.trim()?.takeIf { it.isNotEmpty() && it != "null" }
+
+    private fun imdbText(value: Double?): String? =
+        if (value == null || value <= 0 || value > 10) null else String.format(Locale.US, "%.1f", value)
+}

@@ -131,8 +131,8 @@
     <string name="parental_severity_mild">Mild</string>
     <string name="pref_loading_logo">Title logo</string>
     <string name="pref_loading_logo_summary">The show\'s or film\'s logo in place of its name: over its artwork while the stream loads, as in Nuvio, and on the pause screen (looked up in Stremio\'s Cinemeta catalogue).</string>
-    <string name="pref_pause_ratings">Ratings on the pause screen</string>
-    <string name="pref_pause_ratings_summary">The IMDb rating, and with an MDBList key the Rotten Tomatoes critics and audience scores. For an episode, the show\'s.</string>
+    <string name="pref_pause_ratings">Details on the pause screen</string>
+    <string name="pref_pause_ratings_summary">As on a details page: number of seasons or year and running time, age rating, IMDb rating (and with an MDBList key the Rotten Tomatoes critics and audience scores), genres, director or creators, main cast, and the summary of the episode or film.</string>
     <string name="pref_mdblist_key">MDBList API key</string>
     <string name="pref_mdblist_key_summary_empty">Not set: IMDb only. The Rotten Tomatoes scores come from MDBList, which needs a free key (mdblist.com, Preferences, API key; the same key works in Nuvio).</string>
     <string name="pref_mdblist_key_summary_set">Set: Rotten Tomatoes critics and audience scores are shown.</string>
@@ -142,9 +142,19 @@
     <string name="pause_watching">You\'re watching</string>
     <string name="pause_left">%1$d min left</string>
     <string name="pause_rating_imdb">IMDb</string>
-    <string name="pause_rating_critics">RT Critics</string>
-    <string name="pause_rating_audience">RT Audience</string>
+    <string name="pause_rating_imdb_description">IMDb rating %1$s</string>
+    <string name="pause_rating_critics">Rotten Tomatoes critics score %1$d%%</string>
+    <string name="pause_rating_audience">Rotten Tomatoes audience score %1$d%%</string>
     <string name="pause_rating_percent">%1$d%%</string>
+    <string name="pause_director">Director:</string>
+    <string name="pause_created_by">Created by:</string>
+    <string name="pause_starring">Starring:</string>
+    <string name="pause_runtime_hours">%1$dh %2$dm</string>
+    <string name="pause_runtime_minutes">%1$dm</string>
+    <plurals name="pause_seasons">
+        <item quantity="one">%d Season</item>
+        <item quantity="other">%d Seasons</item>
+    </plurals>
     <string name="skip_intro">Skip intro</string>
     <string name="skip_recap">Skip recap</string>
     <string name="skip_credits">Skip credits</string>

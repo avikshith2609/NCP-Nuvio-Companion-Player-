@@ -3793,9 +3793,9 @@ public class PlayerActivity extends Activity {
     private android.graphics.Bitmap titleLogo;
     @Nullable
     private android.graphics.Bitmap titleBackdrop;
-    /** IMDb and Rotten Tomatoes ratings, for the pause screen. */
+    /** Ratings, age rating, genres, people and summary, for the pause screen. */
     @Nullable
-    private com.brouken.player.info.TitleRatings.Ratings titleRatings;
+    private com.brouken.player.info.TitleDetails.Details titleDetails;
     @Nullable
     private FrameLayout loadingScreen;
     private final Runnable loadingScreenShow = this::showLoadingScreen;
@@ -3811,7 +3811,7 @@ public class PlayerActivity extends Activity {
         titleLookupUri = mPrefs.mediaUri;
         titleLogo = null;
         titleBackdrop = null;
-        titleRatings = null;
+        titleDetails = null;
         if (titleLookupHandle != null) {
             titleLookupHandle.cancel();
         }
@@ -3826,9 +3826,19 @@ public class PlayerActivity extends Activity {
                         return;
                     }
                     if (mPrefs.pauseRatings) {
-                        com.brouken.player.info.TitleRatings.fetch(meta.imdbId, series, mPrefs.mdblistKey, ratings -> {
-                            if (ratings != null && !ratings.isEmpty() && video.equals(mPrefs.mediaUri)) {
-                                titleRatings = ratings;
+                        int season = 0;
+                        int episode = 0;
+                        if (mediaTitle != null && mediaTitle.episode != null) {
+                            final java.util.regex.Matcher matcher = java.util.regex.Pattern.compile("(?i)S(\\d+)\\s*E(\\d+)")
+                                    .matcher(mediaTitle.episode);
+                            if (matcher.find()) {
+                                season = Integer.parseInt(matcher.group(1));
+                                episode = Integer.parseInt(matcher.group(2));
+                            }
+                        }
+                        com.brouken.player.info.TitleDetails.fetch(meta.imdbId, series, season, episode, mPrefs.mdblistKey, details -> {
+                            if (details != null && video.equals(mPrefs.mediaUri)) {
+                                titleDetails = details;
                                 refreshPauseScreen();
                             }
                         });
@@ -4228,55 +4238,7 @@ public class PlayerActivity extends Activity {
             return;
         }
         if (pauseScreen == null) {
-            final FrameLayout screen = new FrameLayout(this);
-            screen.setBackgroundResource(R.drawable.ncp_pause_scrim);
-            screen.setClickable(true);
-            screen.setOnClickListener(view -> {
-                hidePauseScreen();
-                playerView.showController();
-            });
-            final LinearLayout column = new LinearLayout(this);
-            column.setOrientation(LinearLayout.VERTICAL);
-            final TextView label = pauseText(15, 0xB3FFFFFF, "sans-serif");
-            label.setText(R.string.pause_watching);
-            final TextView title = pauseText(36, Color.WHITE, "sans-serif-medium");
-            title.setId(R.id.ncp_pause_title);
-            title.setMaxLines(2);
-            title.setEllipsize(TextUtils.TruncateAt.END);
-            // The show's or film's own logo in place of the name, when the catalogue has one
-            final ImageView logo = new ImageView(this);
-            logo.setId(R.id.ncp_pause_logo);
-            logo.setAdjustViewBounds(true);
-            logo.setScaleType(ImageView.ScaleType.FIT_START);
-            logo.setMaxHeight(Utils.dpToPx(getResources().getConfiguration().smallestScreenWidthDp >= 600 ? 120 : 84));
-            logo.setVisibility(View.GONE);
-            final TextView detail = pauseText(17, 0xE6FFFFFF, "sans-serif-medium");
-            detail.setId(R.id.ncp_pause_detail);
-            final LinearLayout ratings = new LinearLayout(this);
-            ratings.setId(R.id.ncp_pause_ratings);
-            ratings.setOrientation(LinearLayout.HORIZONTAL);
-            ratings.setVisibility(View.GONE);
-            final TextView meta = pauseText(14, 0x99FFFFFF, "sans-serif");
-            meta.setId(R.id.ncp_pause_meta);
-            column.addView(label);
-            column.addView(title, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-            column.addView(logo, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-            column.addView(detail);
-            column.addView(ratings);
-            column.addView(meta);
-            ((LinearLayout.LayoutParams) title.getLayoutParams()).topMargin = Utils.dpToPx(6);
-            ((LinearLayout.LayoutParams) logo.getLayoutParams()).topMargin = Utils.dpToPx(12);
-            ((LinearLayout.LayoutParams) detail.getLayoutParams()).topMargin = Utils.dpToPx(8);
-            ((LinearLayout.LayoutParams) ratings.getLayoutParams()).topMargin = Utils.dpToPx(18);
-            ((LinearLayout.LayoutParams) meta.getLayoutParams()).topMargin = Utils.dpToPx(14);
-            final FrameLayout.LayoutParams columnParams = new FrameLayout.LayoutParams(
-                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
-                    android.view.Gravity.CENTER_VERTICAL | android.view.Gravity.START);
-            screen.addView(column, columnParams);
-            screen.setVisibility(View.GONE);
-            ((ViewGroup) findViewById(android.R.id.content)).addView(screen, new FrameLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-            pauseScreen = screen;
+            pauseScreen = createPauseScreen();
         }
         final View screen = pauseScreen;
         fillPauseScreen(screen);
@@ -4287,31 +4249,133 @@ public class PlayerActivity extends Activity {
         screen.animate().alpha(1f).setDuration(600).start();
     }
 
-    /** The logo or ratings arrived while the pause screen shows. */
+    /**
+     * Laid out like a streaming app's details page: the logo, "9 Seasons [TV-MA]", the ratings, genres,
+     * director and cast, the episode and its summary, then time left and the source.
+     */
+    private View createPauseScreen() {
+        final boolean tablet = getResources().getConfiguration().smallestScreenWidthDp >= 600;
+        final FrameLayout screen = new FrameLayout(this);
+        screen.setBackgroundResource(R.drawable.ncp_pause_scrim);
+        screen.setClickable(true);
+        screen.setOnClickListener(view -> {
+            hidePauseScreen();
+            playerView.showController();
+        });
+        final LinearLayout column = new LinearLayout(this);
+        column.setOrientation(LinearLayout.VERTICAL);
+
+        final TextView label = pauseText(15, 0xB3FFFFFF, "sans-serif");
+        label.setText(R.string.pause_watching);
+        final TextView title = pauseText(36, Color.WHITE, "sans-serif-medium");
+        title.setId(R.id.ncp_pause_title);
+        title.setMaxLines(2);
+        title.setEllipsize(TextUtils.TruncateAt.END);
+        // The show's or film's own logo in place of the name, when the catalogue has one
+        final ImageView logo = new ImageView(this);
+        logo.setId(R.id.ncp_pause_logo);
+        logo.setAdjustViewBounds(true);
+        logo.setScaleType(ImageView.ScaleType.FIT_START);
+        logo.setMaxHeight(Utils.dpToPx(tablet ? 140 : 84));
+        logo.setVisibility(View.GONE);
+
+        // "9 Seasons" or "2021 · 2h 35m", then the age rating in an outlined box
+        final LinearLayout facts = new LinearLayout(this);
+        facts.setId(R.id.ncp_pause_facts);
+        facts.setOrientation(LinearLayout.HORIZONTAL);
+        facts.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        final TextView factsText = pauseText(18, Color.WHITE, "sans-serif-medium");
+        factsText.setId(R.id.ncp_pause_facts_text);
+        factsText.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
+        final TextView age = pauseText(13, 0xD9FFFFFF, "sans-serif-medium");
+        age.setId(R.id.ncp_pause_age);
+        age.setShadowLayer(0f, 0f, 0f, 0);
+        age.setLetterSpacing(0.06f);
+        final android.graphics.drawable.GradientDrawable outline = new android.graphics.drawable.GradientDrawable();
+        outline.setColor(0x26000000);
+        outline.setStroke(Utils.dpToPx(1), 0x99FFFFFF);
+        outline.setCornerRadius(Utils.dpToPx(5));
+        age.setBackground(outline);
+        age.setPadding(Utils.dpToPx(8), Utils.dpToPx(2), Utils.dpToPx(8), Utils.dpToPx(3));
+        facts.addView(factsText);
+        facts.addView(age);
+
+        final LinearLayout ratings = new LinearLayout(this);
+        ratings.setId(R.id.ncp_pause_ratings);
+        ratings.setOrientation(LinearLayout.HORIZONTAL);
+        ratings.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        final TextView genres = pauseText(15, 0x99FFFFFF, "sans-serif-medium");
+        genres.setId(R.id.ncp_pause_genres);
+        final TextView people = pauseText(15, 0xE6FFFFFF, "sans-serif");
+        people.setId(R.id.ncp_pause_people);
+        people.setLineSpacing(Utils.dpToPx(4), 1f);
+        final TextView detail = pauseText(17, Color.WHITE, "sans-serif-medium");
+        detail.setId(R.id.ncp_pause_detail);
+        detail.setMaxLines(1);
+        detail.setEllipsize(TextUtils.TruncateAt.END);
+        final TextView summary = pauseText(16, 0xE6FFFFFF, "sans-serif");
+        summary.setId(R.id.ncp_pause_summary);
+        summary.setMaxLines(tablet ? 4 : 2);
+        summary.setEllipsize(TextUtils.TruncateAt.END);
+        summary.setLineSpacing(Utils.dpToPx(3), 1f);
+        final TextView meta = pauseText(14, 0x99FFFFFF, "sans-serif");
+        meta.setId(R.id.ncp_pause_meta);
+
+        addPauseRow(column, label, 0, false);
+        addPauseRow(column, title, 6, true);
+        addPauseRow(column, logo, 12, false);
+        addPauseRow(column, facts, 18, false);
+        addPauseRow(column, ratings, 14, false);
+        addPauseRow(column, genres, 14, true);
+        addPauseRow(column, people, 8, true);
+        addPauseRow(column, detail, 20, true);
+        addPauseRow(column, summary, 6, true);
+        addPauseRow(column, meta, 16, true);
+        ((LinearLayout.LayoutParams) age.getLayoutParams()).leftMargin = Utils.dpToPx(14);
+
+        final FrameLayout.LayoutParams columnParams = new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+                android.view.Gravity.CENTER_VERTICAL | android.view.Gravity.START);
+        screen.addView(column, columnParams);
+        screen.setVisibility(View.GONE);
+        ((ViewGroup) findViewById(android.R.id.content)).addView(screen, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        return screen;
+    }
+
+    private static void addPauseRow(LinearLayout column, View view, int topMarginDp, boolean fullWidth) {
+        final LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+                fullWidth ? ViewGroup.LayoutParams.MATCH_PARENT : ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT);
+        params.topMargin = Utils.dpToPx(topMarginDp);
+        column.addView(view, params);
+    }
+
+    /** The logo or the details arrived while the pause screen shows. */
     private void refreshPauseScreen() {
         if (pauseScreen != null && pauseScreen.getVisibility() == View.VISIBLE && player != null) {
             fillPauseScreen(pauseScreen);
         }
     }
 
-    /**
-     * Title (or its logo), "Season 3 · Episode 16" or the year, the ratings, then time left and the
-     * source.
-     */
     private void fillPauseScreen(View screen) {
         final View column = ((ViewGroup) screen).getChildAt(0);
         final int width = ((View) screen.getParent()).getWidth();
         final FrameLayout.LayoutParams columnParams = (FrameLayout.LayoutParams) column.getLayoutParams();
         columnParams.leftMargin = Math.max(Utils.dpToPx(32), Math.round(width * 0.08f)) + dockInsetLeft;
-        columnParams.width = Math.round(width * 0.5f);
+        columnParams.width = Math.round(width * 0.52f);
         column.setLayoutParams(columnParams);
+        final com.brouken.player.info.TitleDetails.Details details = mPrefs.pauseRatings ? titleDetails : null;
+        final boolean series = mediaTitle != null && mediaTitle.episode != null;
+
+        // Logo, else the name
         final String titleTextValue = mediaTitle != null && !mediaTitle.title.isEmpty() ? mediaTitle.title : displayTitle;
         final TextView titleView = screen.findViewById(R.id.ncp_pause_title);
         titleView.setText(titleTextValue);
         final ImageView logoView = screen.findViewById(R.id.ncp_pause_logo);
         if (titleLogo != null) {
             logoView.setImageBitmap(titleLogo);
-            logoView.setMaxWidth(Math.min(columnParams.width, Utils.dpToPx(440)));
+            logoView.setMaxWidth(Math.min(columnParams.width, Utils.dpToPx(480)));
             logoView.setContentDescription(titleTextValue);
             logoView.setVisibility(View.VISIBLE);
             titleView.setVisibility(View.GONE);
@@ -4320,12 +4384,68 @@ public class PlayerActivity extends Activity {
             logoView.setVisibility(View.GONE);
             titleView.setVisibility(View.VISIBLE);
         }
-        fillPauseRatings(screen.findViewById(R.id.ncp_pause_ratings));
-        final String second = mediaTitle == null ? null
-                : mediaTitle.episode != null ? episodeText(mediaTitle.episode) : mediaTitle.year;
+
+        // "9 Seasons [TV-MA]" / "2021 · 2h 35m [PG-13]"
+        String factsValue;
+        if (series) {
+            factsValue = details != null && details.seasons > 0
+                    ? getResources().getQuantityString(R.plurals.pause_seasons, details.seasons, details.seasons) : null;
+        } else {
+            final String year = details != null && details.year != null ? details.year : mediaTitle != null ? mediaTitle.year : null;
+            factsValue = com.brouken.player.info.MediaInfoText.join(year,
+                    details != null ? runtimeText(details.runtimeMinutes) : null);
+        }
+        final TextView factsText = screen.findViewById(R.id.ncp_pause_facts_text);
+        factsText.setText(factsValue);
+        factsText.setVisibility(factsValue != null ? View.VISIBLE : View.GONE);
+        final String ageRating = details != null ? details.ageRating : null;
+        final TextView ageView = screen.findViewById(R.id.ncp_pause_age);
+        ageView.setText(ageRating);
+        ageView.setVisibility(ageRating != null ? View.VISIBLE : View.GONE);
+        ((LinearLayout.LayoutParams) ageView.getLayoutParams()).leftMargin = factsValue != null ? Utils.dpToPx(14) : 0;
+        screen.findViewById(R.id.ncp_pause_facts).setVisibility(factsValue != null || ageRating != null ? View.VISIBLE : View.GONE);
+
+        fillPauseRatings(screen.findViewById(R.id.ncp_pause_ratings), details);
+
+        // "Animation • Adventure • Comedy"
+        final TextView genresView = screen.findViewById(R.id.ncp_pause_genres);
+        final String genres = details != null && !details.genres.isEmpty() ? TextUtils.join("  •  ", details.genres) : null;
+        genresView.setText(genres);
+        genresView.setVisibility(genres != null ? View.VISIBLE : View.GONE);
+
+        // "Director: …" (films) or "Created by: …" (shows), "Starring: …"
+        final android.text.SpannableStringBuilder people = new android.text.SpannableStringBuilder();
+        if (details != null) {
+            if (!details.directors.isEmpty()) {
+                appendPauseCredit(people, getString(R.string.pause_director), details.directors);
+            } else if (!details.creators.isEmpty()) {
+                appendPauseCredit(people, getString(R.string.pause_created_by), details.creators);
+            }
+            if (!details.cast.isEmpty()) {
+                appendPauseCredit(people, getString(R.string.pause_starring), details.cast);
+            }
+        }
+        final TextView peopleView = screen.findViewById(R.id.ncp_pause_people);
+        peopleView.setText(people);
+        peopleView.setVisibility(people.length() > 0 ? View.VISIBLE : View.GONE);
+
+        // The episode playing ("Season 8 · Episode 2 · Valkyrick"), then its summary (or the film's)
+        String episodeLine = null;
+        if (series) {
+            episodeLine = episodeText(mediaTitle.episode);
+            if (details != null && details.episodeTitle != null) {
+                episodeLine = episodeLine + "  ·  " + details.episodeTitle;
+            }
+        }
         final TextView detail = screen.findViewById(R.id.ncp_pause_detail);
-        detail.setText(second);
-        detail.setVisibility(second != null ? View.VISIBLE : View.GONE);
+        detail.setText(episodeLine);
+        detail.setVisibility(episodeLine != null ? View.VISIBLE : View.GONE);
+        final String summary = details != null ? details.summary : null;
+        final TextView summaryView = screen.findViewById(R.id.ncp_pause_summary);
+        summaryView.setText(summary);
+        summaryView.setVisibility(summary != null ? View.VISIBLE : View.GONE);
+        ((LinearLayout.LayoutParams) summaryView.getLayoutParams()).topMargin = Utils.dpToPx(episodeLine != null ? 6 : 20);
+
         final long duration = player.getDuration();
         final String left = duration != C.TIME_UNSET && duration > 0
                 ? getString(R.string.pause_left, Math.max(1, Math.round((duration - player.getCurrentPosition()) / 60000f)))
@@ -4336,45 +4456,86 @@ public class PlayerActivity extends Activity {
         metaView.setVisibility(meta != null && !meta.isEmpty() ? View.VISIBLE : View.GONE);
     }
 
-    /** "8.0 IMDb   81% RT Critics   92% RT Audience": the score large, its source small below. */
-    private void fillPauseRatings(LinearLayout row) {
+    @Nullable
+    private String runtimeText(int minutes) {
+        if (minutes <= 0) {
+            return null;
+        }
+        return minutes >= 60 ? getString(R.string.pause_runtime_hours, minutes / 60, minutes % 60)
+                : getString(R.string.pause_runtime_minutes, minutes);
+    }
+
+    /** "Starring: " dimmed, then the names. */
+    private static void appendPauseCredit(android.text.SpannableStringBuilder text, String label, List<String> names) {
+        if (text.length() > 0) {
+            text.append('\n');
+        }
+        final int start = text.length();
+        text.append(label).append("  ");
+        text.setSpan(new android.text.style.ForegroundColorSpan(0x99FFFFFF), start, text.length(), 0);
+        text.append(TextUtils.join(", ", names));
+    }
+
+    /** "IMDb 9.0", then the tomato and the critics score, the popcorn and the audience score. */
+    private void fillPauseRatings(LinearLayout row, @Nullable com.brouken.player.info.TitleDetails.Details details) {
         row.removeAllViews();
-        final com.brouken.player.info.TitleRatings.Ratings ratings = mPrefs.pauseRatings ? titleRatings : null;
-        if (ratings == null || ratings.isEmpty()) {
+        if (details == null || (details.imdb == null && details.critics == null && details.audience == null)) {
             row.setVisibility(View.GONE);
             return;
         }
-        if (ratings.imdb != null) {
-            addPauseRating(row, ratings.imdb, getString(R.string.pause_rating_imdb));
+        if (details.imdb != null) {
+            final android.text.SpannableStringBuilder text = new android.text.SpannableStringBuilder();
+            text.append(getString(R.string.pause_rating_imdb));
+            text.setSpan(new android.text.style.ForegroundColorSpan(0xB3FFFFFF), 0, text.length(), 0);
+            text.append(' ');
+            final int start = text.length();
+            text.append(details.imdb);
+            text.setSpan(new android.text.style.ForegroundColorSpan(0xFFF5C518), start, text.length(), 0);
+            addPauseRating(row, 0, text, getString(R.string.pause_rating_imdb_description, details.imdb));
         }
-        if (ratings.critics != null) {
-            addPauseRating(row, getString(R.string.pause_rating_percent, ratings.critics), getString(R.string.pause_rating_critics));
+        if (details.critics != null) {
+            addPauseRating(row, R.drawable.ncp_rating_critics, pauseScore(details.critics),
+                    getString(R.string.pause_rating_critics, details.critics));
         }
-        if (ratings.audience != null) {
-            addPauseRating(row, getString(R.string.pause_rating_percent, ratings.audience), getString(R.string.pause_rating_audience));
+        if (details.audience != null) {
+            addPauseRating(row, R.drawable.ncp_rating_audience, pauseScore(details.audience),
+                    getString(R.string.pause_rating_audience, details.audience));
         }
         row.setVisibility(View.VISIBLE);
     }
 
-    private void addPauseRating(LinearLayout row, String value, String source) {
-        final LinearLayout pair = new LinearLayout(this);
-        pair.setOrientation(LinearLayout.VERTICAL);
-        final TextView valueView = pauseText(24, Color.WHITE, "sans-serif-medium");
+    /** "91%": warm when 60 % or more, green below. */
+    private CharSequence pauseScore(int percent) {
+        final android.text.SpannableString text = new android.text.SpannableString(getString(R.string.pause_rating_percent, percent));
+        text.setSpan(new android.text.style.ForegroundColorSpan(percent >= 60 ? 0xFFF2553A : 0xFF8BC34A), 0, text.length(), 0);
+        return text;
+    }
+
+    private void addPauseRating(LinearLayout row, int iconId, CharSequence value, String description) {
+        final LinearLayout item = new LinearLayout(this);
+        item.setOrientation(LinearLayout.HORIZONTAL);
+        item.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        item.setContentDescription(description);
+        if (iconId != 0) {
+            final ImageView icon = new ImageView(this);
+            icon.setImageResource(iconId);
+            icon.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+            item.addView(icon, new LinearLayout.LayoutParams(Utils.dpToPx(22), Utils.dpToPx(22)));
+        }
+        final TextView valueView = pauseText(18, Color.WHITE, "sans-serif-medium");
+        valueView.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
         valueView.setText(value);
-        valueView.setIncludeFontPadding(false);
-        final TextView sourceView = pauseText(12, 0x99FFFFFF, "sans-serif-medium");
-        sourceView.setText(source);
-        sourceView.setAllCaps(true);
-        sourceView.setLetterSpacing(0.08f);
-        pair.addView(valueView);
-        pair.addView(sourceView);
-        ((LinearLayout.LayoutParams) sourceView.getLayoutParams()).topMargin = Utils.dpToPx(4);
+        valueView.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        final LinearLayout.LayoutParams valueParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        valueParams.leftMargin = iconId != 0 ? Utils.dpToPx(6) : 0;
+        item.addView(valueView, valueParams);
         final LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         if (row.getChildCount() > 0) {
-            params.leftMargin = Utils.dpToPx(32);
+            params.leftMargin = Utils.dpToPx(22);
         }
-        row.addView(pair, params);
+        row.addView(item, params);
     }
 
     private TextView pauseText(int sizeSp, int color, String family) {

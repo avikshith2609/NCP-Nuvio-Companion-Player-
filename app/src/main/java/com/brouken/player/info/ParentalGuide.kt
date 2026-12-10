@@ -80,6 +80,14 @@ object ParentalGuide {
      * The US age rating from the same service: for a film the MPA one (G … NC-17), for a show its TV
      * rating (TV-Y … TV-MA), preferring the plain one, then "most episodes", then a certificate number.
      */
+    /** The age rating alone (for the pause screen), from the warnings' cache when they were loaded. Blocking. */
+    internal fun ageRating(imdbId: String, series: Boolean): String? =
+        cache[imdbId]?.rating ?: try {
+            fetchRating(imdbId, series)
+        } catch (_: Exception) {
+            null
+        }
+
     private fun fetchRating(imdbId: String, series: Boolean): String? {
         val body = TitleLookup.get("$GUIDE/titles/$imdbId/certificates") ?: return null
         val certificates = JSONObject(body).optJSONArray("certificates") ?: return null
