@@ -3911,7 +3911,7 @@ public class PlayerActivity extends Activity {
 
     /**
      * Top left: an accent line growing down beside the age rating ("TV-MA" in an outlined box) and
-     * "Violence · Moderate" rows, for 5 s.
+     * "Violence · Moderate" rows, for 10 s.
      */
     private void showParentalGuide(@Nullable String rating, List<com.brouken.player.info.ParentalGuide.Warning> warnings) {
         hideParentalGuide();
@@ -3965,7 +3965,10 @@ public class PlayerActivity extends Activity {
             row.setShadowLayer(10f, 0f, 1f, 0xB3000000);
             row.setPadding(0, Utils.dpToPx(1), 0, Utils.dpToPx(1));
             row.setAlpha(0f);
-            column.addView(row);
+            // Own width, not the column's default MATCH_PARENT: next to the WRAP_CONTENT age badge, the
+            // column would take the badge's width and cut "Violence · Moderate" down to "Violence"
+            column.addView(row, new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
             rows.add(row);
         }
         container.addView(column);

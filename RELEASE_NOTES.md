@@ -1,4 +1,5 @@
 ### What's new
+- **Content warnings show their level again:** with the age rating badge, the rows were cut to the badge's width ("Violence" instead of "Violence · Moderate", "Frighten" instead of "Frightening · Mild"). Each row now shows in full.
 - **Content warnings for 10 s:** the age rating and IMDb's parents guide now show at the top left for 10 seconds as soon as a video starts. While the controls are showing they slide down below the media info panel instead of covering it, and back up when the controls hide.
 - **Age rating badge:** the content warnings at the start now include the US age rating (TV-MA, PG-13…). Films whose release name is longer than their catalogue name (Dune Part One → Dune, 2021) are now found.
 - **Hold for 2× fixed:** it now starts reliably even if the finger moves a little while holding, and "2×" shows near the top of the picture without being cut off on wide films.
