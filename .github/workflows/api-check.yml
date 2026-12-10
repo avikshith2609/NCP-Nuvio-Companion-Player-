@@ -1,0 +1,79 @@
+name: API check (diagnostics)
+
+# One-off: checks the web services NCP uses for content warnings and the loading screen logo
+on:
+  push:
+    branches: [diagnostics]
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Cinemeta title lookup (as NCP does it)
+        run: |
+          python3 - <<'PY'
+          import json, re, urllib.parse, urllib.request
+          def norm(s): return re.sub(r'[^\w]+', ' ', s.lower().replace('&', ' and '), flags=re.UNICODE).replace('_',' ').strip()
+          tests = [("series","Slow Horses",None),("series","Community",None),("series","Rick and Morty",None),
+                   ("movie","Dune Part One","2021"),("movie","Blade Runner 2049","2017")]
+          for typ, title, year in tests:
+              url = f"https://v3-cinemeta.strem.io/catalog/{typ}/top/search={urllib.parse.quote(title)}.json"
+              print(f"== {typ} '{title}' {year or ''}")
+              try:
+                  with urllib.request.urlopen(urllib.request.Request(url, headers={"Accept":"application/json"}), timeout=20) as r:
+                      data = json.load(r)
+              except Exception as e:
+                  print("   ERROR", e); continue
+              metas = data.get("metas", [])
+              print(f"   {len(metas)} results")
+              chosen = None
+              for m in metas[:6]:
+                  mid = m.get("imdb_id") or m.get("id")
+                  match = norm(m.get("name","")) == norm(title)
+                  rel = m.get("releaseInfo") or m.get("year") or ""
+                  print(f"   - {mid} | {m.get('name')} | {rel} | logo={'yes' if m.get('logo') else 'no'} | name match={match}")
+                  if chosen is None and match and str(mid).startswith("tt") and (year is None or typ=="series" or str(rel).startswith(year)):
+                      chosen = mid
+              print(f"   NCP would pick: {chosen}")
+          PY
+
+      - name: Parents guide (same service as Nuvio)
+        run: |
+          python3 - <<'PY'
+          import json, urllib.request
+          for imdb, name in [("tt5875444","Slow Horses"),("tt1439629","Community"),("tt2861424","Rick and Morty"),("tt1160419","Dune")]:
+              url = f"https://api.tiffara.com/titles/{imdb}/parentsGuide"
+              print(f"== {name} {imdb}")
+              try:
+                  with urllib.request.urlopen(urllib.request.Request(url, headers={"Accept":"application/json"}), timeout=20) as r:
+                      print("   HTTP", r.status)
+                      data = json.load(r)
+              except Exception as e:
+                  print("   ERROR", e); continue
+              print("   keys:", list(data.keys()))
+              for c in data.get("parentsGuide", []):
+                  b = {x.get("severityLevel"): x.get("voteCount") for x in (c.get("severityBreakdowns") or [])}
+                  none = b.get("none", 0)
+                  dom = max(((k,v) for k,v in b.items() if k != "none"), key=lambda kv: kv[1], default=(None,-1))
+                  shown = dom[0] if dom[0] and dom[1] > none else "(not shown)"
+                  print(f"   {c.get('category')}: {b} -> {shown}")
+          PY
+
+      - name: Logo and backdrop images
+        run: |
+          for id in tt5875444 tt1439629 tt1160419; do
+            for kind in logo background; do
+              printf '%s %s: ' "$id" "$kind"
+              curl -s -o /dev/null -L -m 20 -w '%{http_code} %{content_type} %{size_download} bytes\n' "https://images.metahub.space/$kind/medium/$id/img"
+            done
+          done
+
+      - name: Age ratings (for a TV-MA badge)
+        run: |
+          for url in \
+            "https://api.tiffara.com/titles/tt5875444/certificates" \
+            "https://api.imdbapi.dev/titles/tt5875444/certificates" \
+            "https://v3-cinemeta.strem.io/meta/series/tt5875444.json"; do
+            echo "== $url"
+            curl -s -m 20 -w '\nHTTP %{http_code}\n' "$url" | head -c 1500; echo
+          done
