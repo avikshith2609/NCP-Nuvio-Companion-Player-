@@ -5,6 +5,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
 import android.view.PixelCopy;
+import android.view.SurfaceHolder;
 import android.view.SurfaceView;
 import android.view.View;
 
@@ -53,6 +54,10 @@ public final class GlassBackdrop {
     private boolean pending;
     private long lastCopy;
     private long version;
+    /** Bumped when the copies go out of date, so that a copy made before can't come back. */
+    private int generation;
+    /** A picture standing in for the video (the frame it was left on, while it starts again). */
+    private boolean held;
     /** Where the copied surface was on screen, and its size, when the frame was copied. */
     private final int[] surfaceOnScreen = new int[2];
     private int surfaceWidth;
@@ -61,8 +66,75 @@ public final class GlassBackdrop {
     public static GlassBackdrop attach(@Nullable View surfaceView) {
         final GlassBackdrop backdrop = current != null ? current : new GlassBackdrop();
         backdrop.surface = surfaceView instanceof SurfaceView ? (SurfaceView) surfaceView : null;
+        if (backdrop.surface != null) {
+            // When the video's surface goes (the app leaves the screen), its last copy is out of date:
+            // the glass is drawn without it until the video shows again
+            backdrop.surface.getHolder().addCallback(new SurfaceHolder.Callback() {
+                @Override
+                public void surfaceCreated(SurfaceHolder holder) {
+                }
+
+                @Override
+                public void surfaceChanged(SurfaceHolder holder, int format, int width, int height) {
+                }
+
+                @Override
+                public void surfaceDestroyed(SurfaceHolder holder) {
+                    backdrop.clear();
+                }
+            });
+        }
         current = backdrop;
         return backdrop;
+    }
+
+    /** Forgets the last copy (the video is gone or about to change); the glass is drawn without it. */
+    public void clear() {
+        generation++;
+        held = false;
+        frame = null;
+        version++;
+        notifyListeners();
+    }
+
+    /**
+     * Shows {@code still} (a copy of the whole video surface) to the glass instead of the video, which
+     * isn't drawing yet: the glass then matches the picture on screen. {@link #release()} goes back.
+     */
+    public void hold(Bitmap still) {
+        final SurfaceView view = surface;
+        if (view == null) {
+            return;
+        }
+        generation++;
+        held = true;
+        view.getLocationOnScreen(surfaceOnScreen);
+        surfaceWidth = view.getWidth();
+        surfaceHeight = view.getHeight();
+        frame = still;
+        version++;
+        notifyListeners();
+    }
+
+    /** The video is drawing again: copy it. */
+    public void release() {
+        if (!held) {
+            return;
+        }
+        held = false;
+        request();
+    }
+
+    private void notifyListeners() {
+        final Iterator<WeakReference<Runnable>> it = listeners.iterator();
+        while (it.hasNext()) {
+            final Runnable listener = it.next().get();
+            if (listener == null) {
+                it.remove();
+            } else {
+                listener.run();
+            }
+        }
     }
 
     public static void detach() {
@@ -114,7 +186,7 @@ public final class GlassBackdrop {
 
     /** Asks for a fresh copy soon: glass is being drawn. */
     public void request() {
-        if (pending) {
+        if (pending || held) {
             return;
         }
         final long wait = intervalMs - (SystemClock.uptimeMillis() - lastCopy);
@@ -128,7 +200,7 @@ public final class GlassBackdrop {
 
     private void copy() {
         final SurfaceView view = surface;
-        if (view == null || !view.isAttachedToWindow() || view.getWidth() <= 0 || view.getHeight() <= 0
+        if (held || view == null || !view.isAttachedToWindow() || view.getWidth() <= 0 || view.getHeight() <= 0
                 || view.getHolder().getSurface() == null || !view.getHolder().getSurface().isValid()) {
             pending = false;
             return;
@@ -150,11 +222,12 @@ public final class GlassBackdrop {
         view.getLocationOnScreen(location);
         final int viewWidth = view.getWidth();
         final int viewHeight = view.getHeight();
+        final int copyGeneration = generation;
         try {
             PixelCopy.request(view, destination, result -> {
                 pending = false;
                 lastCopy = SystemClock.uptimeMillis();
-                if (result != PixelCopy.SUCCESS || surface == null) {
+                if (result != PixelCopy.SUCCESS || surface == null || held || copyGeneration != generation) {
                     return;
                 }
                 frame = destination;
@@ -164,15 +237,7 @@ public final class GlassBackdrop {
                 surfaceWidth = viewWidth;
                 surfaceHeight = viewHeight;
                 version++;
-                final Iterator<WeakReference<Runnable>> it = listeners.iterator();
-                while (it.hasNext()) {
-                    final Runnable listener = it.next().get();
-                    if (listener == null) {
-                        it.remove();
-                    } else {
-                        listener.run();
-                    }
-                }
+                notifyListeners();
             }, handler);
         } catch (IllegalArgumentException e) {
             pending = false;

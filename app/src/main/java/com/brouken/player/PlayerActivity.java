@@ -915,6 +915,7 @@ public class PlayerActivity extends Activity {
             Utils.toggleSystemUi(this, playerView, true);
         }
         initializePlayer();
+        showResumeStill();
         updateButtonRotation();
     }
 
@@ -930,7 +931,117 @@ public class PlayerActivity extends Activity {
     @Override
     protected void onPause() {
         super.onPause();
+        captureResumeStill();
         savePlayer();
+    }
+
+    // ---- Coming back to the app: the frame it left on, until the video shows again (instead of black)
+
+    @Nullable
+    private android.graphics.Bitmap resumeBitmap;
+    @Nullable
+    private Uri resumeBitmapUri;
+    @Nullable
+    private ImageView resumeStill;
+    @Nullable
+    private android.graphics.Bitmap resumeStillBitmap;
+    private final Runnable resumeStillTimeout = this::hideResumeStill;
+
+    /** A copy of the frame on screen (half size), taken as the app leaves the screen. */
+    private void captureResumeStill() {
+        resumeBitmap = null;
+        if (resumeStill != null && resumeStillBitmap != null) {
+            // left again before the video came back: the same frame
+            resumeBitmap = resumeStillBitmap;
+            return;
+        }
+        if (player == null || player.getVideoFormat() == null || !frameRendered || mPrefs.mediaUri == null
+                || (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && isInPictureInPictureMode())) {
+            return;
+        }
+        final View view = playerView.getVideoSurfaceView();
+        if (!(view instanceof android.view.SurfaceView) || view.getWidth() <= 0 || view.getHeight() <= 0) {
+            return;
+        }
+        final android.view.SurfaceView surface = (android.view.SurfaceView) view;
+        if (surface.getHolder().getSurface() == null || !surface.getHolder().getSurface().isValid()) {
+            return;
+        }
+        final android.graphics.Bitmap bitmap;
+        try {
+            bitmap = android.graphics.Bitmap.createBitmap(Math.max(16, view.getWidth() / 2),
+                    Math.max(16, view.getHeight() / 2), android.graphics.Bitmap.Config.ARGB_8888);
+        } catch (OutOfMemoryError e) {
+            return;
+        }
+        final Uri video = mPrefs.mediaUri;
+        try {
+            android.view.PixelCopy.request(surface, bitmap, result -> {
+                if (result == android.view.PixelCopy.SUCCESS) {
+                    resumeBitmap = bitmap;
+                    resumeBitmapUri = video;
+                }
+            }, new android.os.Handler(android.os.Looper.getMainLooper()));
+        } catch (IllegalArgumentException ignored) {
+        }
+    }
+
+    /** Over the (still black) video as it starts again: the frame it was left on. */
+    private void showResumeStill() {
+        final android.graphics.Bitmap bitmap = resumeBitmap;
+        resumeBitmap = null;
+        if (bitmap == null || mPrefs.mediaUri == null || !mPrefs.mediaUri.equals(resumeBitmapUri)) {
+            return;
+        }
+        final ViewGroup frame = playerView.findViewById(androidx.media3.ui.R.id.exo_content_frame);
+        if (frame == null) {
+            return;
+        }
+        hideResumeStill();
+        final ImageView still = new ImageView(this);
+        still.setScaleType(ImageView.ScaleType.FIT_XY);
+        still.setImageBitmap(bitmap);
+        final View surface = playerView.getVideoSurfaceView();
+        if (surface != null) {
+            // same zoom as the video
+            still.setScaleX(surface.getScaleX());
+            still.setScaleY(surface.getScaleY());
+        }
+        // just above the video and its black shutter, under the subtitles and the loading indicator
+        final View shutter = frame.findViewById(androidx.media3.ui.R.id.exo_shutter);
+        final int index = shutter != null && shutter.getParent() == frame ? frame.indexOfChild(shutter) + 1
+                : (surface != null && surface.getParent() == frame ? frame.indexOfChild(surface) + 1 : 0);
+        frame.addView(still, index, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT));
+        resumeStill = still;
+        resumeStillBitmap = bitmap;
+        // the glass sees the same picture meanwhile
+        final GlassBackdrop backdrop = GlassBackdrop.current();
+        if (backdrop != null) {
+            backdrop.hold(bitmap);
+        }
+        // in case the video doesn't come back (an error), not for ever
+        playerView.postDelayed(resumeStillTimeout, 8000);
+    }
+
+    private void hideResumeStill() {
+        playerView.removeCallbacks(resumeStillTimeout);
+        final ImageView still = resumeStill;
+        resumeStill = null;
+        resumeStillBitmap = null;
+        if (still == null) {
+            return;
+        }
+        final GlassBackdrop backdrop = GlassBackdrop.current();
+        if (backdrop != null) {
+            backdrop.release();
+        }
+        still.animate().alpha(0f).setDuration(180).withEndAction(() -> {
+            if (still.getParent() instanceof ViewGroup) {
+                ((ViewGroup) still.getParent()).removeView(still);
+            }
+            still.setImageDrawable(null);
+        }).start();
     }
 
     @Override
@@ -942,6 +1053,11 @@ public class PlayerActivity extends Activity {
         }
         playerView.setCustomErrorMessage(null);
         releasePlayer(false);
+        // the glass's copy of the video is out of date from here
+        final GlassBackdrop backdrop = GlassBackdrop.current();
+        if (backdrop != null) {
+            backdrop.clear();
+        }
     }
 
     @SuppressLint("GestureBackNavigation")
@@ -3300,6 +3416,11 @@ public class PlayerActivity extends Activity {
             maybeAutoSyncSubtitle(tracks);
             // (picture-based subtitles are laid out over the picture only)
             updateSubtitleViewMargin();
+        }
+
+        @Override
+        public void onRenderedFirstFrame() {
+            hideResumeStill();
         }
 
         @Override
