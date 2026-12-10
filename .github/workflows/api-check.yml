@@ -1,6 +1,6 @@
 name: API check (diagnostics)
 
-# One-off: checks the web services NCP uses for content warnings and the loading screen logo
+# One-off: checks Wikidata's API for Rotten Tomatoes scores (no key)
 on:
   push:
     branches: [diagnostics]
@@ -9,47 +9,31 @@ jobs:
   check:
     runs-on: ubuntu-latest
     steps:
-      - name: Parents guide with different client names
+      - name: Wikidata API
         run: |
-          for ua in "okhttp/5.5.0" "curl/8" "Python-urllib/3.12" "Mozilla/5.0 (Linux; Android 16) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Mobile Safari/537.36"; do
-            printf '%-30.30s parentsGuide: ' "$ua"
-            curl -s -m 20 -A "$ua" -H 'Accept: application/json' -o /tmp/pg.json -w '%{http_code} %{content_type}\n' https://api.tiffara.com/titles/tt5875444/parentsGuide
-          done
-          echo "--- body (okhttp):"
-          curl -s -m 20 -A "okhttp/5.5.0" -H 'Accept: application/json' https://api.tiffara.com/titles/tt5875444/parentsGuide | python3 -c '
-          import json,sys
-          raw=sys.stdin.read()
-          try:
-              d=json.loads(raw)
-          except Exception:
-              print(raw[:600]); sys.exit()
-          print("keys:", list(d.keys()))
-          for c in d.get("parentsGuide", []):
-              b={x.get("severityLevel"): x.get("voteCount") for x in (c.get("severityBreakdowns") or [])}
-              print(" ", c.get("category"), b)
-          '
-
-      - name: Age ratings (TV-MA badge)
-        run: |
-          for id in tt5875444 tt1160419 tt1439629; do
-            echo "== $id certificates"
-            curl -s -m 20 -A "okhttp/5.5.0" -H 'Accept: application/json' -w '\n%{http_code}' https://api.tiffara.com/titles/$id/certificates > /tmp/c.txt
-            tail -n1 /tmp/c.txt; sed '$d' /tmp/c.txt | python3 -c '
-          import json,sys
-          raw=sys.stdin.read()
-          try:
-              d=json.loads(raw)
-          except Exception:
-              print(raw[:500]); sys.exit()
-          print("keys:", list(d.keys()))
-          certs=d.get("certificates") or []
-          print("count:", len(certs))
-          for c in certs:
-              country=(c.get("country") or {})
-              code=country.get("code") if isinstance(country, dict) else country
-              if code in ("US","GB","CA"):
-                  print(" ", json.dumps(c)[:300])
-          '
-          done
-          echo "== Cinemeta meta keys"
-          curl -s -m 20 https://v3-cinemeta.strem.io/meta/series/tt5875444.json | python3 -c 'import json,sys; m=json.load(sys.stdin).get("meta",{}); print(sorted(m.keys()))'
+          cat > q.py <<'PY'
+          import json, urllib.parse, urllib.request
+          UA = {"User-Agent": "NCP/1.0 (https://github.com/avikshith2609/NCP-Nuvio-Companion-Player-)"}
+          def get(url):
+              return json.load(urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=30))
+          for imdb in ["tt15398776", "tt1856101", "tt2861424", "tt1160419", "tt0903747"]:
+              try:
+                  s = get("https://www.wikidata.org/w/api.php?action=query&list=search&format=json&srsearch=" + urllib.parse.quote("haswbstatement:P345=" + imdb))
+                  hits = s["query"]["search"]
+                  if not hits:
+                      print("==", imdb, "no item"); continue
+                  qid = hits[0]["title"]
+                  e = get("https://www.wikidata.org/w/api.php?action=wbgetentities&format=json&props=claims&ids=" + qid)
+                  claims = e["entities"][qid]["claims"].get("P444", [])
+                  print("==", imdb, qid, "P444 claims:", len(claims))
+                  for c in claims:
+                      q = c.get("qualifiers", {})
+                      by = [x["datavalue"]["value"]["id"] for x in q.get("P447", []) if "datavalue" in x]
+                      if "Q105584" not in by: continue
+                      method = [x["datavalue"]["value"]["id"] for x in q.get("P459", []) if "datavalue" in x]
+                      date = [x["datavalue"]["value"]["time"] for x in q.get("P585", []) if "datavalue" in x]
+                      print("   ", c["mainsnak"].get("datavalue", {}).get("value"), method, date, c.get("rank"))
+              except Exception as ex:
+                  print("==", imdb, "error", ex)
+          PY
+          python3 q.py
