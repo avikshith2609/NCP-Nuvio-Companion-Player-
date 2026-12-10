@@ -92,8 +92,14 @@ public class GlassDrawable extends Drawable {
                 : new GlassDrawable(context, shape, radiusDp, 0xF02C2C30, 0xF51A1A1C, 0x1A, 0x73, 0x14, 0x38);
     }
 
+    /** The ring behind a focused button with no glass of its own (TV remote, keyboard). */
+    public static GlassDrawable focusRing(Context context, int shape, float radiusDp) {
+        return new GlassDrawable(context, shape, radiusDp, 0x52FFFFFF, 0x2EFFFFFF, 0x40, 0xE6, 0x40, 0x99);
+    }
+
     /**
      * Glass buttons flex when pressed, as Liquid Glass does: they shrink a little, then spring back.
+     * Focused (TV remote), they lift towards you, as on Apple TV.
      */
     public static void makePressable(View view) {
         final StateListAnimator animator = new StateListAnimator();
@@ -105,7 +111,12 @@ public class GlassDrawable extends Drawable {
         up.playTogether(ObjectAnimator.ofFloat(view, View.SCALE_X, 1f), ObjectAnimator.ofFloat(view, View.SCALE_Y, 1f));
         up.setDuration(320);
         up.setInterpolator(new OvershootInterpolator(2.6f));
+        final AnimatorSet lift = new AnimatorSet();
+        lift.playTogether(ObjectAnimator.ofFloat(view, View.SCALE_X, 1.12f), ObjectAnimator.ofFloat(view, View.SCALE_Y, 1.12f));
+        lift.setDuration(260);
+        lift.setInterpolator(new OvershootInterpolator(1.6f));
         animator.addState(new int[]{android.R.attr.state_pressed}, down);
+        animator.addState(new int[]{android.R.attr.state_focused}, lift);
         animator.addState(new int[0], up);
         view.setStateListAnimator(animator);
     }
@@ -168,9 +179,10 @@ public class GlassDrawable extends Drawable {
 
     @Override
     protected boolean onStateChange(@NonNull int[] state) {
+        // Pressed, or focused (TV remote): lit from within
         boolean nowPressed = false;
         for (int s : state) {
-            if (s == android.R.attr.state_pressed) {
+            if (s == android.R.attr.state_pressed || s == android.R.attr.state_focused) {
                 nowPressed = true;
                 break;
             }

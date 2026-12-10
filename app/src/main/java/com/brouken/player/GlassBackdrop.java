@@ -24,8 +24,14 @@ import java.util.Iterator;
  */
 public final class GlassBackdrop {
 
-    private static final long INTERVAL_MS = 33;
-    private static final int SCALE = 3;
+    private static long intervalMs = 33;
+    private static int scale = 3;
+
+    /** TV boxes: smaller copies, 20 a second (their GPUs are slower, and the screen is far away). */
+    public static void setLowPower(boolean lowPower) {
+        intervalMs = lowPower ? 50 : 33;
+        scale = lowPower ? 4 : 3;
+    }
 
     @Nullable
     private static GlassBackdrop current;
@@ -111,7 +117,7 @@ public final class GlassBackdrop {
         if (pending) {
             return;
         }
-        final long wait = INTERVAL_MS - (SystemClock.uptimeMillis() - lastCopy);
+        final long wait = intervalMs - (SystemClock.uptimeMillis() - lastCopy);
         pending = true;
         if (wait > 0) {
             handler.postDelayed(this::copy, wait);
@@ -127,8 +133,8 @@ public final class GlassBackdrop {
             pending = false;
             return;
         }
-        final int width = Math.max(16, view.getWidth() / SCALE);
-        final int height = Math.max(16, view.getHeight() / SCALE);
+        final int width = Math.max(16, view.getWidth() / scale);
+        final int height = Math.max(16, view.getHeight() / scale);
         Bitmap target = buffers[next];
         if (target == null || target.getWidth() != width || target.getHeight() != height) {
             try {

@@ -115,6 +115,12 @@ public class LiquidGlassDrawable extends Drawable {
             + "}\n";
 
     private static boolean shaderBroken;
+    /** The "Liquid Glass" setting: off draws {@link GlassDrawable} (lighter on slow TV boxes). */
+    private static boolean enabled = true;
+
+    public static void setEnabled(boolean on) {
+        enabled = on;
+    }
 
     private final GlassDrawable fallback;
     private final int shape;
@@ -138,6 +144,7 @@ public class LiquidGlassDrawable extends Drawable {
     private int effectHeight = -1;
     private float effectPress = -1f;
     private boolean pressed;
+    private boolean focused;
     private int alpha = 255;
 
     private LiquidGlassDrawable(Context context, GlassDrawable fallback, int shape, float radiusDp, float blurDp,
@@ -182,7 +189,7 @@ public class LiquidGlassDrawable extends Drawable {
 
     /** Whether the real glass can be drawn here (Android 13+). */
     public static boolean supported() {
-        return Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !shaderBroken;
+        return enabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !shaderBroken;
     }
 
     @Override
@@ -242,7 +249,8 @@ public class LiquidGlassDrawable extends Drawable {
         recording.drawBitmap(frame, matrix, bitmapPaint);
         renderNode.endRecording();
 
-        final float press = pressed ? 1f : 0f;
+        // Pressed: the full liquid press; focused (TV remote): lit, less bent
+        final float press = pressed ? 1f : focused ? 0.6f : 0f;
         if (width != effectWidth || height != effectHeight || press != effectPress) {
             effectWidth = width;
             effectHeight = height;
@@ -293,14 +301,17 @@ public class LiquidGlassDrawable extends Drawable {
     protected boolean onStateChange(@NonNull int[] state) {
         fallback.setState(state);
         boolean nowPressed = false;
+        boolean nowFocused = false;
         for (int s : state) {
             if (s == android.R.attr.state_pressed) {
                 nowPressed = true;
-                break;
+            } else if (s == android.R.attr.state_focused) {
+                nowFocused = true;
             }
         }
-        if (nowPressed != pressed) {
+        if (nowPressed != pressed || nowFocused != focused) {
             pressed = nowPressed;
+            focused = nowFocused;
             invalidateSelf();
             return true;
         }

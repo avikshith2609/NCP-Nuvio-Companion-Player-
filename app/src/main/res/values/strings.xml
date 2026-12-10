@@ -179,6 +179,9 @@
     <string name="pref_subtitle_auto_english">Turn on English subtitles</string>
     <string name="pref_subtitle_online">Find English subtitles online</string>
     <string name="pref_subtitle_online_summary">When a video from Nuvio has no English subtitles in text (only picture-based ones, like the PGS subtitles of Blu-rays, which can\'t be restyled, or none at all), English subtitles are fetched from OpenSubtitles, the source Nuvio uses too, turned on, and timed to the video by Auto sync.</string>
+    <string name="media_info_passthrough">passthrough</string>
+    <string name="pref_glass_effects">Liquid Glass</string>
+    <string name="pref_glass_effects_summary">The controls bend and blur the picture behind them, like Apple\'s Liquid Glass (Android 13 and later). Off: drawn glass, lighter on slower TV boxes.</string>
     <string name="subtitle_online_added">English subtitles found online</string>
     <string name="subtitle_online_synced">English subtitles found online and synced</string>
     <string name="subtitle_online_name">English (OpenSubtitles)</string>

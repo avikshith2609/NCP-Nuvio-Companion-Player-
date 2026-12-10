@@ -45,6 +45,12 @@
             app:title="@string/pref_repeat_toggle" />
 
         <SwitchPreferenceCompat
+            app:key="glassEffects"
+            app:defaultValue="true"
+            app:summary="@string/pref_glass_effects_summary"
+            app:title="@string/pref_glass_effects" />
+
+        <SwitchPreferenceCompat
             app:key="loadingLogo"
             app:defaultValue="true"
             app:summary="@string/pref_loading_logo_summary"

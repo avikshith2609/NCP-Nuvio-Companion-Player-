@@ -455,6 +455,11 @@ class Utils {
         return scheme.startsWith("http") || scheme.equals("rtsp");
     }
 
+    /** Tablets and TVs: the floating dock with the time between the buttons, bigger centre buttons. */
+    public static boolean isLargeUi(Context context) {
+        return context.getResources().getConfiguration().smallestScreenWidthDp >= 600 || isTvBox(context);
+    }
+
     public static boolean isTvBox(Context context) {
         final PackageManager pm = context.getPackageManager();
 

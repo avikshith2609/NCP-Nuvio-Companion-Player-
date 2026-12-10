@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android TV: the dock and centre buttons sized for a TV seen from the sofa, inside the safe area
+     at the edges of the picture (about 5 %: 48 dp at the sides, 27 dp at the bottom). The side margin
+     is set at run time (PlayerActivity.layoutDock). -->
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <dimen name="exo_styled_progress_margin_bottom" tools:keep="@dimen/exo_styled_progress_margin_bottom">62dp</dimen>
+    <dimen name="exo_styled_bottom_bar_height" tools:keep="@dimen/exo_styled_bottom_bar_height">200dp</dimen>
+    <dimen name="exo_styled_progress_enabled_thumb_size" tools:keep="@dimen/exo_styled_progress_enabled_thumb_size">12dp</dimen>
+    <dimen name="exo_styled_progress_dragged_thumb_size" tools:keep="@dimen/exo_styled_progress_dragged_thumb_size">20dp</dimen>
+
+    <dimen name="ncp_dock_height">112dp</dimen>
+    <dimen name="ncp_dock_margin_bottom">30dp</dimen>
+    <dimen name="ncp_dock_margin_side">48dp</dimen>
+    <dimen name="ncp_dock_padding_h">18dp</dimen>
+    <dimen name="ncp_dock_buttons_margin_bottom">10dp</dimen>
+    <dimen name="ncp_timebar_height">36dp</dimen>
+    <dimen name="ncp_time_margin_top">30dp</dimen>
+    <dimen name="ncp_time_width">74dp</dimen>
+    <dimen name="ncp_play_size">84dp</dimen>
+    <dimen name="ncp_play_padding">24dp</dimen>
+    <dimen name="ncp_seek_size">64dp</dimen>
+    <dimen name="ncp_seek_padding">17dp</dimen>
+    <dimen name="ncp_center_gap">30dp</dimen>
+</resources>

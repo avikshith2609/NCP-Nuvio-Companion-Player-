@@ -374,6 +374,8 @@ public class PlayerActivity extends Activity {
         playerView = findViewById(R.id.video_view);
         // The glass controls see the video through a copy of its surface (see GlassBackdrop)
         GlassBackdrop.attach(playerView.getVideoSurfaceView());
+        GlassBackdrop.setLowPower(isTvBox);
+        LiquidGlassDrawable.setEnabled(mPrefs.glassEffects);
         // While the video reloads (subtitles added or re-timed), keep its picture instead of a black flash
         playerView.setKeepContentOnPlayerReset(true);
         exoPlayPause = findViewById(R.id.exo_play_pause);
@@ -393,6 +395,8 @@ public class PlayerActivity extends Activity {
         ((DoubleTapPlayerView)playerView).setDoubleTapEnabled(false);
 
         timeBar = playerView.findViewById(R.id.exo_progress);
+        // Remote: left / right on the focused time bar moves 10 s
+        timeBar.setKeyTimeIncrement(10_000);
         timeBar.addListener(new TimeBar.OnScrubListener() {
             @Override
             public void onScrubStart(TimeBar timeBar, long position) {
@@ -769,8 +773,8 @@ public class PlayerActivity extends Activity {
         final LinearLayout controls = horizontalScrollView.findViewById(R.id.controls);
 
         final LinearLayout dockStart = playerView.findViewById(R.id.ncp_dock_start);
-        if (dockStart != null && getResources().getConfiguration().smallestScreenWidthDp >= 600) {
-            // Tablets: subtitles and open on the left of the dock, the rest on the right
+        if (dockStart != null && Utils.isLargeUi(this)) {
+            // Tablets and TVs: subtitles and open on the left of the dock, the rest on the right
             dockStart.addView(exoSubtitle);
             dockStart.addView(buttonAudio);
             dockStart.addView(buttonOpen);
@@ -781,7 +785,7 @@ public class PlayerActivity extends Activity {
         }
         controls.addView(buttonVirtualSurround);
         controls.addView(buttonAspectRatio);
-        if (Utils.isPiPSupported(this) && buttonPiP != null) {
+        if (Utils.isPiPSupported(this) && buttonPiP != null && !isTvBox) {
             controls.addView(buttonPiP);
         }
         if (mPrefs.repeatToggle) {
@@ -793,6 +797,15 @@ public class PlayerActivity extends Activity {
         controls.addView(exoSettings);
 
         exoBasicControls.addView(horizontalScrollView);
+        // Remote and keyboard: a glass ring behind the focused button, which lifts
+        for (ViewGroup group : new ViewGroup[]{dockStart, controls}) {
+            if (group == null) {
+                continue;
+            }
+            for (int i = 0; i < group.getChildCount(); i++) {
+                addFocusRing(group.getChildAt(i));
+            }
+        }
 
         if (Build.VERSION.SDK_INT > 23) {
             horizontalScrollView.setOnScrollChangeListener((view, i, i1, i2, i3) -> resetHideCallbacks());
@@ -996,9 +1009,29 @@ public class PlayerActivity extends Activity {
         }
     }
 
+    private static boolean isOkKey(int keyCode) {
+        return keyCode == KeyEvent.KEYCODE_DPAD_CENTER || keyCode == KeyEvent.KEYCODE_ENTER
+                || keyCode == KeyEvent.KEYCODE_NUMPAD_ENTER || keyCode == KeyEvent.KEYCODE_BUTTON_A;
+    }
+
     @SuppressLint("GestureBackNavigation")
     @Override
     public boolean onKeyDown(int keyCode, KeyEvent event) {
+        // Remote: OK while "Skip intro" shows (controls hidden) skips
+        if (isOkKey(keyCode) && skipButton != null && skipButton.getVisibility() == View.VISIBLE
+                && skipButtonSegment != null && !controllerVisibleFully) {
+            skipSegment(skipButtonSegment);
+            return true;
+        }
+        // Remote on the pause screen: OK plays (below), Back or the arrows bring the controls back
+        if (pauseScreen != null && pauseScreen.getVisibility() == View.VISIBLE && !isOkKey(keyCode)
+                && keyCode != KeyEvent.KEYCODE_MEDIA_PLAY && keyCode != KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE
+                && keyCode != KeyEvent.KEYCODE_MEDIA_PAUSE && keyCode != KeyEvent.KEYCODE_VOLUME_UP
+                && keyCode != KeyEvent.KEYCODE_VOLUME_DOWN) {
+            hidePauseScreen();
+            playerView.showController();
+            return true;
+        }
         switch (keyCode) {
             case KeyEvent.KEYCODE_MEDIA_PLAY:
             case KeyEvent.KEYCODE_MEDIA_PAUSE:
@@ -1082,7 +1115,8 @@ public class PlayerActivity extends Activity {
                 break;
             case KeyEvent.KEYCODE_BACK:
                 if (isTvBox) {
-                    if (controllerVisible && player != null && player.isPlaying()) {
+                    // Back closes the controls first (playing or paused), then leaves
+                    if (controllerVisible && player != null) {
                         playerView.hideController();
                         return true;
                     } else {
@@ -1331,10 +1365,15 @@ public class PlayerActivity extends Activity {
             }
         } else if (requestCode == REQUEST_SETTINGS) {
             final String oldMdbListKey = mPrefs.mdblistKey;
+            final boolean oldGlass = mPrefs.glassEffects;
             final boolean oldRatings = mPrefs.pauseRatings;
             final boolean oldLogo = mPrefs.loadingLogo;
             mPrefs.loadUserPreferences();
             updateSubtitleStyle(this);
+            if (mPrefs.glassEffects != oldGlass) {
+                LiquidGlassDrawable.setEnabled(mPrefs.glassEffects);
+                playerView.invalidate();
+            }
             if (!mPrefs.mdblistKey.equals(oldMdbListKey) || mPrefs.pauseRatings != oldRatings
                     || mPrefs.loadingLogo != oldLogo) {
                 // Logo and ratings again with the new settings
@@ -2427,6 +2466,20 @@ public class PlayerActivity extends Activity {
         super.onDestroy();
     }
 
+    /** A glass ring behind [view] when it has the remote's focus, and the lift of glass buttons. */
+    private void addFocusRing(View view) {
+        if (!(view instanceof ImageButton)) {
+            return;
+        }
+        final android.graphics.drawable.StateListDrawable states = new android.graphics.drawable.StateListDrawable();
+        states.addState(new int[]{android.R.attr.state_focused},
+                GlassDrawable.focusRing(this, GlassDrawable.SHAPE_OVAL, 0));
+        final android.graphics.drawable.Drawable original = view.getBackground();
+        states.addState(new int[0], original != null ? original : new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT));
+        view.setBackground(states);
+        GlassDrawable.makePressable(view);
+    }
+
     // ---- Notices: a small pill at the top right, for news about subtitles
 
     @Nullable
@@ -2611,7 +2664,9 @@ public class PlayerActivity extends Activity {
         }
         popup.addDivider();
         // Lock: long press anywhere to unlock (a long press otherwise plays at 2x while held)
-        popup.addAction(getString(R.string.popup_lock), () -> playerView.setLocked(true));
+        if (!isTvBox) {
+            popup.addAction(getString(R.string.popup_lock), () -> playerView.setLocked(true));
+        }
         popup.addAction(getString(R.string.popup_all_settings), () ->
                 startActivityForResult(new Intent(this, SettingsActivity.class), REQUEST_SETTINGS));
         popup.addHint(getString(R.string.popup_hold_hint));
@@ -2737,6 +2792,10 @@ public class PlayerActivity extends Activity {
                     com.brouken.player.info.MediaInfoText.sampleRate(audio.sampleRate),
                     com.brouken.player.info.MediaInfoText.bitrate(trackBitrate(audio,
                             com.brouken.player.info.BitrateMeter.TYPE_AUDIO, positionUs)));
+            if (audioPassthrough) {
+                // Sent as it is to the TV, soundbar or receiver (HDMI), which decodes it
+                audioRow = com.brouken.player.info.MediaInfoText.join(audioRow, getString(R.string.media_info_passthrough));
+            }
         }
         // Labels in a column: tab stop after the widest label
         final android.text.TextPaint labelPaint = new android.text.TextPaint(mediaInfoView.getPaint());
@@ -3004,7 +3063,22 @@ public class PlayerActivity extends Activity {
      * whenever playback is paused. Nothing is drawn over the video while it plays, since an overlay
      * can make the display leave Dolby Vision mode.
      */
+    /** The audio goes out undecoded (HDMI passthrough to a TV, soundbar or receiver). */
+    private boolean audioPassthrough;
+
     private class DoviDiagnostics implements AnalyticsListener {
+        @Override
+        public void onAudioTrackInitialized(@NonNull EventTime eventTime,
+                                            @NonNull androidx.media3.exoplayer.audio.AudioSink.AudioTrackConfig config) {
+            audioPassthrough = !androidx.media3.common.util.Util.isEncodingLinearPcm(config.encoding);
+        }
+
+        @Override
+        public void onAudioTrackReleased(@NonNull EventTime eventTime,
+                                         @NonNull androidx.media3.exoplayer.audio.AudioSink.AudioTrackConfig config) {
+            audioPassthrough = false;
+        }
+
         @Nullable
         private Format videoFormat;
         @Nullable
@@ -4003,7 +4077,11 @@ public class PlayerActivity extends Activity {
         final int width = controlView != null && controlView.getWidth() > 0 ? controlView.getWidth()
                 : Math.round(getResources().getConfiguration().screenWidthDp * density);
         int side = getResources().getDimensionPixelSize(R.dimen.ncp_dock_margin_side);
-        if (getResources().getConfiguration().smallestScreenWidthDp >= 600) {
+        if (isTvBox) {
+            // TVs: inside the safe area at the sides (5 %), at most 1280 dp wide
+            final int available = width - dockInsetLeft - dockInsetRight;
+            side = Math.max(side, Math.max(Math.round(available * 0.05f), (available - Math.round(1280 * density)) / 2));
+        } else if (getResources().getConfiguration().smallestScreenWidthDp >= 600) {
             // No panel: the controls float over the bottom gradient, wide like in streaming apps
             // (up to 1280 dp), but clear of the grip band at each side where the hands hold the tablet
             final int available = width - dockInsetLeft - dockInsetRight;
@@ -4017,7 +4095,7 @@ public class PlayerActivity extends Activity {
         if (!(dock.getBackground() instanceof LiquidGlassDrawable)) {
             // A floating glass platter for the time bar and the buttons
             dock.setBackground(LiquidGlassDrawable.dock(this,
-                    getResources().getConfiguration().smallestScreenWidthDp >= 600 ? 30 : 24));
+                    Utils.isLargeUi(this) ? 30 : 24));
         }
         dockSide = side;
         layoutSkipButton();
@@ -4220,7 +4298,7 @@ public class PlayerActivity extends Activity {
             final TextView title = new TextView(this);
             title.setId(R.id.ncp_loading_title);
             title.setTextColor(Color.WHITE);
-            title.setTextSize(TypedValue.COMPLEX_UNIT_SP, getResources().getConfiguration().smallestScreenWidthDp >= 600 ? 42 : 30);
+            title.setTextSize(TypedValue.COMPLEX_UNIT_SP, Utils.isLargeUi(this) ? 42 : 30);
             title.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
             title.setLetterSpacing(0.02f);
             title.setGravity(android.view.Gravity.CENTER);
@@ -4579,7 +4657,7 @@ public class PlayerActivity extends Activity {
      * director and cast, the episode and its summary, then time left and the source.
      */
     private View createPauseScreen() {
-        final boolean tablet = getResources().getConfiguration().smallestScreenWidthDp >= 600;
+        final boolean tablet = Utils.isLargeUi(this);
         final FrameLayout screen = new FrameLayout(this);
         screen.setClickable(true);
         screen.setOnClickListener(view -> {
@@ -5018,6 +5096,11 @@ public class PlayerActivity extends Activity {
             skipButton.setVisibility(View.VISIBLE);
             skipButton.animate().alpha(1f).setDuration(200).start();
             skipButton.post(this::applySubtitlePosition);
+            if (isTvBox) {
+                // Focused (lit), so OK on the remote skips, as on streaming apps' TV players
+                skipButton.setFocusable(true);
+                skipButton.requestFocus();
+            }
         }
     }
 

@@ -70,6 +70,7 @@ class Prefs {
     private static final String PREF_KEY_PARENTAL_GUIDE = "parentalGuide";
     private static final String PREF_KEY_LOADING_LOGO = "loadingLogo";
     private static final String PREF_KEY_PAUSE_RATINGS = "pauseRatings";
+    private static final String PREF_KEY_GLASS_EFFECTS = "glassEffects";
     public static final String PREF_KEY_MDBLIST_KEY = "mdblistKey";
     private static final String PREF_KEY_LANGUAGE_AUDIO = "languageAudio";
     private static final String PREF_KEY_SUBTITLE_STYLE_EMBEDDED = "subtitleStyleEmbedded";
@@ -136,6 +137,8 @@ class Prefs {
     public boolean loadingLogo = true;
     /** IMDb and Rotten Tomatoes ratings on the pause screen. */
     public boolean pauseRatings = true;
+    /** Liquid Glass that bends the picture (Android 13+); off: drawn glass. */
+    public boolean glassEffects = true;
     /** The user's MDBList API key, for the Rotten Tomatoes scores (empty: IMDb only). */
     public String mdblistKey = "";
     public String languageAudio = TRACK_DEVICE;
@@ -196,6 +199,10 @@ class Prefs {
                     .putBoolean(PREF_KEY_CONVERT_DV7, DoviDeviceSupport.get().isConversionUseful())
                     .apply();
         }
+        // TVs: switch the TV to the video's frame rate (24 Hz for films), as TV players do
+        if (!sharedPreferences.contains(PREF_KEY_FRAMERATE_MATCHING) && Utils.isTvBox(context)) {
+            sharedPreferences.edit().putBoolean(PREF_KEY_FRAMERATE_MATCHING, true).apply();
+        }
         // Dolby Vision -> HDR10+ on devices without Dolby Vision but with HDR10+ (e.g. Samsung, Pixel)
         if (!sharedPreferences.contains(PREF_KEY_CONVERT_DV_HDR10PLUS)) {
             sharedPreferences.edit()
@@ -244,6 +251,7 @@ class Prefs {
         parentalGuide = mSharedPreferences.getBoolean(PREF_KEY_PARENTAL_GUIDE, parentalGuide);
         loadingLogo = mSharedPreferences.getBoolean(PREF_KEY_LOADING_LOGO, loadingLogo);
         pauseRatings = mSharedPreferences.getBoolean(PREF_KEY_PAUSE_RATINGS, pauseRatings);
+        glassEffects = mSharedPreferences.getBoolean(PREF_KEY_GLASS_EFFECTS, glassEffects);
         mdblistKey = mSharedPreferences.getString(PREF_KEY_MDBLIST_KEY, "");
         if (mdblistKey == null) {
             mdblistKey = "";

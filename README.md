@@ -109,6 +109,22 @@ Tap the screen: next to the controls, a small panel in the top left corner shows
 
 Most files (e.g. MKV remuxes) don't state the bitrate of each track, so NCP measures it from the file as it plays: the values shown are the average of the last few seconds around the playback position. Turn the panel off with **Show media info with the controls** in the settings.
 
+## Android TV
+
+The same app installs on Android TV, Google TV and Fire TV. It sees that it's on a TV each time it starts and changes to suit, and on phones and tablets it stays as it is.
+
+- **TV layout:** the floating glass dock with the time between the buttons, inside the TV's safe area (5 % from the edges), and centre buttons sized for the sofa.
+- **Remote:** the focused button lifts and glows, as on Apple TV; the dock buttons get a glass ring. OK plays and pauses when the controls are hidden, left and right go back and forward 10 s (also on the focused time bar), any other key brings the controls up, and Back closes them before leaving. The panels (Subtitles, Audio, Speed) work with the arrows and OK.
+- **Skip intro:** OK skips while the Skip button shows.
+- **Pause screen:** OK plays, Back or the arrows bring the controls back.
+- **Sound:** Dolby Digital Plus, TrueHD (Atmos) and DTS go out undecoded over HDMI to a TV, soundbar or receiver that takes them (passthrough, shown in the media info). The fixes for a tablet's built-in speakers aren't used.
+- **Dolby Vision:** played as Dolby Vision when the TV box and the TV support it; converted to HDR10+ only when they don't.
+- **Frame rate:** the TV is switched to the video's frame rate (24 Hz for films), on by default on TVs (*Frame rate matching* in the settings).
+- **Liquid Glass:** needs Android 13 or later; on slower TV boxes it can be turned off in the settings (drawn glass instead).
+- **Touch-only items** (rotation, lock, picture in picture, the grip guard) aren't shown.
+
+To install: download the APK from the latest release on the TV box (e.g. with the Downloader app), or send it with "Send files to TV", and open it. In NuvioTV, set the player to External and pick NCP.
+
 ## Installation
 1. On your Android device open the **[Releases](../../releases/latest)** page and download `NCP-….apk`.
 2. **If the official DV Player is installed, uninstall it first.** Builds of this fork are signed with a different key, so Android won't install them over the official app (uninstalling erases its settings).

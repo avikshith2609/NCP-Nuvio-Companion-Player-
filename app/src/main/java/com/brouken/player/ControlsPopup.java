@@ -168,7 +168,7 @@ final class ControlsPopup {
      */
     void show(View anchor, View bounds, PopupWindow.OnDismissListener onDismiss) {
         final View root = anchor.getRootView();
-        final boolean large = context.getResources().getConfiguration().smallestScreenWidthDp >= 600;
+        final boolean large = Utils.isLargeUi(context);
         final int width = Math.min(dp(large ? 380 : 330), Math.max(bounds.getWidth(), dp(260)));
         final int maxHeight = Math.round(root.getHeight() * 0.62f);
 
@@ -290,22 +290,36 @@ final class ControlsPopup {
     private TextView roundButton(String symbol) {
         final TextView button = text(symbol, 20, TEXT, false);
         button.setGravity(Gravity.CENTER);
-        // A plain fill, not glass: no glass on glass (the panel is glass)
+        // A plain fill, not glass: no glass on glass (the panel is glass); brighter when focused (TV)
         final GradientDrawable circle = new GradientDrawable();
         circle.setShape(GradientDrawable.OVAL);
         circle.setColor(0x26FFFFFF);
-        button.setBackground(new RippleDrawable(ColorStateList.valueOf(0x33FFFFFF), circle, null));
+        final GradientDrawable focusedCircle = new GradientDrawable();
+        focusedCircle.setShape(GradientDrawable.OVAL);
+        focusedCircle.setColor(0x66FFFFFF);
+        final android.graphics.drawable.StateListDrawable states = new android.graphics.drawable.StateListDrawable();
+        states.addState(new int[]{android.R.attr.state_focused}, focusedCircle);
+        states.addState(new int[0], new RippleDrawable(ColorStateList.valueOf(0x33FFFFFF), circle, null));
+        button.setBackground(states);
         GlassDrawable.makePressable(button);
         button.setClickable(true);
         button.setFocusable(true);
         return button;
     }
 
-    private RippleDrawable ripple(int radius) {
+    /** Touch ripple; with the TV remote, a clear highlight on the focused row. */
+    private android.graphics.drawable.Drawable ripple(int radius) {
         final GradientDrawable mask = new GradientDrawable();
         mask.setColor(Color.WHITE);
         mask.setCornerRadius(radius);
-        return new RippleDrawable(ColorStateList.valueOf(0x24FFFFFF), null, mask);
+        final GradientDrawable focus = new GradientDrawable();
+        focus.setColor(0x38FFFFFF);
+        focus.setCornerRadius(radius);
+        focus.setStroke(Math.max(1, dp(1)), 0x59FFFFFF);
+        final android.graphics.drawable.StateListDrawable states = new android.graphics.drawable.StateListDrawable();
+        states.addState(new int[]{android.R.attr.state_focused}, focus);
+        states.addState(new int[0], new RippleDrawable(ColorStateList.valueOf(0x24FFFFFF), null, mask));
+        return states;
     }
 
     private TextView text(String text, int sp, int color, boolean bold) {
