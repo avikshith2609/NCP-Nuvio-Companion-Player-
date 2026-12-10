@@ -19,7 +19,9 @@ import kotlin.coroutines.cancellation.CancellationException
 /**
  * The show or film behind a release name, from Stremio's Cinemeta catalogue: its IMDb id (for the
  * content warnings) and its logo and backdrop (for the loading screen, as in Nuvio). Nuvio doesn't send
- * these to external players. Only a title whose name matches exactly (and the year, for films) is used.
+ * these to external players. Only a title whose name matches exactly is used, and when the year is
+ * known (from the release name), only one released that year (give or take one, as release dates differ
+ * between countries): "Blade Runner 2049" is never taken for "Blade Runner" (1982).
  */
 object TitleLookup {
 
@@ -96,7 +98,12 @@ object TitleLookup {
         val deferred = CompletableDeferred<Meta?>()
         lookups[key] = deferred
         val meta = try {
-            withContext(Dispatchers.IO) { search(title, year, series) }
+            withContext(Dispatchers.IO) {
+                search(title, year, series)
+                    // "Wonder Woman 1984" sent without a release year reads as "Wonder Woman" (1984):
+                    // try the year as part of the name too
+                    ?: if (year != null && !series) search("$title $year", null, false) else null
+            }
         } catch (cancel: CancellationException) {
             lookups.remove(key)
             deferred.complete(null)
@@ -126,6 +133,7 @@ object TitleLookup {
         val body = get("$CINEMETA/catalog/$type/top/search=$query.json") ?: return null
         val metas = JSONObject(body).optJSONArray("metas") ?: return null
         val wanted = normalize(title)
+        val wantedYear = year?.toIntOrNull()
         var nameOnly: JSONObject? = null
         var nameOnlyCount = 0
         var sameYearPrefix: JSONObject? = null
@@ -134,13 +142,19 @@ object TitleLookup {
             if (!imdbId(meta).startsWith("tt")) continue
             val name = normalize(meta.optString("name"))
             val released = meta.optString("releaseInfo").ifEmpty { meta.optString("year") }
+            val releasedYear = Regex("^(\\d{4})").find(released)?.groupValues?.get(1)?.toIntOrNull()
+            val sameYear = wantedYear != null && releasedYear != null && kotlin.math.abs(releasedYear - wantedYear) <= 1
             if (name == wanted) {
-                if (year == null || series || released.startsWith(year)) {
+                if (wantedYear == null || sameYear) {
                     return toMeta(meta)
                 }
-                nameOnly = meta
-                nameOnlyCount++
-            } else if (!series && year != null && sameYearPrefix == null && released.startsWith(year) && name.isNotEmpty()
+                // The year doesn't match: only when the catalogue has no year for it (films), or for a
+                // show whose release name carries an episode's year rather than the show's
+                if (releasedYear == null || series) {
+                    nameOnly = meta
+                    nameOnlyCount++
+                }
+            } else if (!series && sameYear && sameYearPrefix == null && name.isNotEmpty()
                 && (wanted.startsWith("$name ") || name.startsWith("$wanted "))
             ) {
                 // A film of the same year whose name is the start of the other: the release says
@@ -149,7 +163,7 @@ object TitleLookup {
             }
         }
         sameYearPrefix?.let { return toMeta(it) }
-        // A film whose year isn't in the catalogue: only if there's no doubt about which one
+        // Only if there's no doubt about which one
         return if (nameOnlyCount == 1) toMeta(nameOnly!!) else null
     }
 

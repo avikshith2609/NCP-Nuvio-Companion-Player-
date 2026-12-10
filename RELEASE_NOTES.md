@@ -1,4 +1,5 @@
 ### What's new
+- **Right film every time:** the logo, artwork, details and content warnings are only taken from a catalogue entry released the same year (give or take one). "Blade Runner 2049" is no longer read as "Blade Runner" from the year 2049 (a year still to come is part of the name), and Nuvio's title is completed with the year from the stream's file name, so remakes and films sharing a name are told apart.
 - **Smoother artwork fade:** the soft part of the pause screen artwork is now properly blurred instead of blocky.
 - **Artwork behind the pause screen:** the left half of the pause screen shows the show's or film's artwork, which softens and fades into the paused picture on the right.
 - **Pause screen like a details page:** the "You're watching" screen now shows the show's or film's own logo instead of its name in plain text, "9 Seasons" (or the year and running time) with the age rating badge, the IMDb rating, genres, director or creators, the main cast, and the title and summary of the episode playing (or the film's). Add an MDBList API key in the settings (free at mdblist.com) to also see the Rotten Tomatoes critics and audience scores.

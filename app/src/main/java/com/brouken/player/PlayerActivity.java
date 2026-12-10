@@ -1495,6 +1495,7 @@ public class PlayerActivity extends Activity {
                     streamFileName = name;
                     mediaReleaseName = (mediaReleaseName != null ? mediaReleaseName : "") + " " + name;
                     updateMediaSource();
+                    refineTitleFromStream(name);
                 });
             }
 
@@ -2594,6 +2595,45 @@ public class PlayerActivity extends Activity {
             container = mediaNameContainer;
         }
         return com.brouken.player.info.MediaInfoText.join(mediaSourceTag, container);
+    }
+
+    /**
+     * Nuvio sends "Blade Runner 2049" without the year, but the file it plays usually has it
+     * ("Blade.Runner.2049.2017.2160p…"): with the year, the catalogue lookup (logo, artwork, details,
+     * content warnings) can tell a film from another of the same name. Also fixes "Wonder Woman 1984",
+     * which alone reads as "Wonder Woman" from 1984.
+     */
+    private void refineTitleFromStream(String streamName) {
+        if (mediaTitle == null || mediaTitle.title.isEmpty()) {
+            return;
+        }
+        final com.brouken.player.info.MediaTitle fromStream = com.brouken.player.info.MediaTitle.parse(streamName);
+        if (fromStream.year == null || fromStream.year.equals(mediaTitle.year)
+                || (fromStream.episode != null) != (mediaTitle.episode != null)) {
+            return;
+        }
+        final String streamTitle = com.brouken.player.info.MediaTitle.normalize(fromStream.title);
+        final String title;
+        if (streamTitle.equals(com.brouken.player.info.MediaTitle.normalize(mediaTitle.title))) {
+            title = mediaTitle.title;
+        } else if (mediaTitle.year != null && streamTitle.equals(com.brouken.player.info.MediaTitle.normalize(
+                mediaTitle.title + " " + mediaTitle.year))) {
+            title = mediaTitle.title + " " + mediaTitle.year;
+        } else {
+            return;
+        }
+        if (mediaTitle.year != null && title.equals(mediaTitle.title)) {
+            // Both name a year for the same title: keep the one that was sent
+            return;
+        }
+        mediaTitle = new com.brouken.player.info.MediaTitle(title, fromStream.year, mediaTitle.episode);
+        titleLookupUri = null;
+        startTitleLookup();
+        if (parentalGuideUri != null && !videoLoading) {
+            // Already looked up with the name alone
+            parentalGuideUri = null;
+            startParentalGuide();
+        }
     }
 
     /** A line of the media info panel: label, tab, value (nothing when there's no value). */

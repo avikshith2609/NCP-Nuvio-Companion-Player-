@@ -31,7 +31,7 @@ public final class MediaTitle {
             "atmos", "ddp", "ddp5", "dd5", "flac", "opus", "10bit", "8bit", "proper", "repack", "internal", "limited",
             "multi", "dual", "hybrid", "imax", "amzn", "nf", "atvp", "dsnp", "hmax", "max", "hulu", "pcok", "pmtp"};
 
-    private MediaTitle(String title, String year, String episode) {
+    public MediaTitle(String title, String year, String episode) {
         this.title = title;
         this.year = year;
         this.episode = episode;
@@ -67,8 +67,10 @@ public final class MediaTitle {
         String episode = null;
         for (int i = 0; i < tokens.length; i++) {
             final String token = tokens[i];
-            if (i > 0 && YEAR.matcher(token).matches()) {
-                // The last year before the technical words is the release year: "Blade Runner 2049 (2017)"
+            final Matcher yearMatcher = YEAR.matcher(token);
+            if (i > 0 && yearMatcher.matches() && isPlausibleYear(yearMatcher.group(1))) {
+                // The last year before the technical words is the release year: "Blade Runner 2049 (2017)".
+                // A year still to come is part of the title: "Blade Runner 2049".
                 yearIndex = i;
                 continue;
             }
@@ -190,6 +192,23 @@ public final class MediaTitle {
             source = remux ? "DVD Remux" : "DVD";
         }
         return source;
+    }
+
+    /** For comparing names: "Dune: Part One" and "dune part one" alike. */
+    public static String normalize(String name) {
+        if (name == null) {
+            return "";
+        }
+        return name.toLowerCase(Locale.ROOT).replace("&", " and ").replaceAll("[^\\p{L}\\p{N}]+", " ").trim();
+    }
+
+    /** Not a year still to come ("2049"): at most next year. */
+    static boolean isPlausibleYear(String year) {
+        try {
+            return Integer.parseInt(year) <= java.util.Calendar.getInstance().get(java.util.Calendar.YEAR) + 1;
+        } catch (NumberFormatException e) {
+            return false;
+        }
     }
 
     private static boolean isTechnical(String token) {
