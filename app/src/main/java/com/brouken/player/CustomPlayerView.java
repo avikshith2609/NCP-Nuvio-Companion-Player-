@@ -84,6 +84,8 @@ public class CustomPlayerView extends PlayerView implements GestureDetector.OnGe
         mAudioManager = (AudioManager) context.getSystemService(Context.AUDIO_SERVICE);
 
         exoErrorMessage = findViewById(R.id.exo_error_message);
+        // Messages over the picture (2x, seeking by swiping, zoom): real glass, showing the video behind
+        exoErrorMessage.setBackground(LiquidGlassDrawable.regular(context, GlassDrawable.SHAPE_ROUND_RECT, 24));
         exoProgress = findViewById(R.id.exo_progress);
 
         mScaleDetector = new ScaleGestureDetector(context, this);

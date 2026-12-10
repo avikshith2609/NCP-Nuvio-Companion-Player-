@@ -879,6 +879,15 @@ public class PlayerActivity extends Activity {
         });
 
         youTubeOverlay = findViewById(R.id.youtube_overlay);
+        // Double tap to seek: a clear glass disc (like the play button) and the amount in a glass pill
+        final View seekDisc = youTubeOverlay.findViewById(R.id.ncp_seek_disc);
+        if (seekDisc != null) {
+            seekDisc.setBackground(LiquidGlassDrawable.clear(this, GlassDrawable.SHAPE_OVAL, 0));
+        }
+        final View seekSeconds = youTubeOverlay.findViewById(R.id.tv_seconds);
+        if (seekSeconds != null) {
+            seekSeconds.setBackground(LiquidGlassDrawable.regular(this, GlassDrawable.SHAPE_CAPSULE, 0));
+        }
         youTubeOverlay.performListener(new YouTubeOverlay.PerformListener() {
             @Override
             public void onAnimationStart() {
@@ -1744,6 +1753,7 @@ public class PlayerActivity extends Activity {
             listenedMediaUri = mPrefs.mediaUri;
             final String rawTitle = apiTitle != null ? apiTitle : fileName;
             mediaTitle = com.brouken.player.info.MediaTitle.parse(rawTitle);
+            applyAudioLanguagePreference();
             updateMediaSource();
             startTitleLookup();
             String title = mediaTitle.title.isEmpty() ? rawTitle : mediaTitle.display();
@@ -2016,6 +2026,7 @@ public class PlayerActivity extends Activity {
                 final TrackSelectionOverride override = new TrackSelectionOverride(group.getMediaTrackGroup(), i);
                 popup.addOption(trackTitle(format, number), detail, group.isTrackSelected(i), () -> {
                     if (player != null) {
+                        chooseAudio(format);
                         player.setTrackSelectionParameters(player.getTrackSelectionParameters().buildUpon()
                                 .setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, false)
                                 .setOverrideForType(override)
@@ -2028,6 +2039,154 @@ public class PlayerActivity extends Activity {
             popup.addHint(getString(R.string.popup_no_tracks));
         }
         showControlsPopup(popup, anchor);
+    }
+
+    // ---- The audio track picked in the Audio panel: kept when the video is reloaded (a subtitle found
+    // online, Auto sync) or comes back after leaving the app, and its language used for the next
+    // episodes of the same show (or the same film)
+
+    private static final String AUDIO_LANGUAGES = "audio_languages";
+    @Nullable
+    private Format chosenAudio;
+    @Nullable
+    private Uri chosenAudioUri;
+    /** The video for which the remembered language was looked at (once per video). */
+    @Nullable
+    private Uri audioLanguageUri;
+
+    private void chooseAudio(Format format) {
+        chosenAudio = format;
+        chosenAudioUri = mPrefs.mediaUri;
+        final String key = audioLanguageKey();
+        if (key != null && format.language != null && !format.language.isEmpty()
+                && !C.LANGUAGE_UNDETERMINED.equals(format.language)) {
+            getSharedPreferences(AUDIO_LANGUAGES, MODE_PRIVATE).edit().putString(key, format.language).apply();
+        }
+    }
+
+    /** The show or film playing, for its remembered audio language. */
+    @Nullable
+    private String audioLanguageKey() {
+        if (mediaTitle == null || mediaTitle.title.isEmpty()) {
+            return null;
+        }
+        return mediaTitle.title.toLowerCase(Locale.ROOT).replaceAll("[^\\p{L}\\p{N}]+", " ").trim();
+    }
+
+    /** The same track, whose id gains or loses a "0:" prefix when subtitles are added to the video. */
+    private static boolean sameAudio(Format a, Format b) {
+        if (a.id != null && b.id != null) {
+            return a.id.replaceFirst("^(\\d+:)+", "").equals(b.id.replaceFirst("^(\\d+:)+", ""));
+        }
+        return Objects.equals(a.language, b.language) && Objects.equals(a.label, b.label)
+                && a.channelCount == b.channelCount && Objects.equals(a.sampleMimeType, b.sampleMimeType);
+    }
+
+    /**
+     * The language of the audio picked for this video, or last time for this show or film, first in
+     * the player's preferred languages: the video starts in it (no switch once it has started).
+     */
+    private void applyAudioLanguagePreference() {
+        if (trackSelector == null) {
+            return;
+        }
+        String kept = null;
+        if (chosenAudio != null && mPrefs.mediaUri != null && mPrefs.mediaUri.equals(chosenAudioUri)) {
+            kept = chosenAudio.language;
+        } else {
+            final String key = audioLanguageKey();
+            if (key != null) {
+                kept = getSharedPreferences(AUDIO_LANGUAGES, MODE_PRIVATE).getString(key, null);
+            }
+        }
+        final ArrayList<String> languages = new ArrayList<>();
+        if (kept != null && !kept.isEmpty()) {
+            languages.add(kept);
+        }
+        switch (mPrefs.languageAudio) {
+            case Prefs.TRACK_DEFAULT:
+                break;
+            case Prefs.TRACK_DEVICE:
+                Collections.addAll(languages, Utils.getDeviceLanguages());
+                break;
+            default:
+                languages.add(mPrefs.languageAudio);
+        }
+        trackSelector.setParameters(trackSelector.buildUponParameters()
+                .setPreferredAudioLanguages(languages.toArray(new String[0])));
+    }
+
+    private void restoreAudio(Tracks tracks) {
+        if (player == null || mPrefs.mediaUri == null || !tracks.containsType(C.TRACK_TYPE_AUDIO)) {
+            return;
+        }
+        Tracks.Group wantedGroup = null;
+        int wantedIndex = -1;
+        if (chosenAudio != null && mPrefs.mediaUri.equals(chosenAudioUri)) {
+            // The track picked for this video
+            for (Tracks.Group group : tracks.getGroups()) {
+                if (group.getType() != C.TRACK_TYPE_AUDIO) {
+                    continue;
+                }
+                for (int i = 0; i < group.length && wantedGroup == null; i++) {
+                    if (group.isTrackSupported(i) && sameAudio(group.getTrackFormat(i), chosenAudio)) {
+                        wantedGroup = group;
+                        wantedIndex = i;
+                    }
+                }
+            }
+        } else if (!mPrefs.mediaUri.equals(audioLanguageUri)) {
+            // A new video: the language picked last time for this show or film
+            audioLanguageUri = mPrefs.mediaUri;
+            final String key = audioLanguageKey();
+            final String language = key != null ? getSharedPreferences(AUDIO_LANGUAGES, MODE_PRIVATE).getString(key, null) : null;
+            if (language == null) {
+                return;
+            }
+            for (Tracks.Group group : tracks.getGroups()) {
+                if (group.getType() != C.TRACK_TYPE_AUDIO) {
+                    continue;
+                }
+                for (int i = 0; i < group.length; i++) {
+                    final Format format = group.getTrackFormat(i);
+                    if (!group.isTrackSupported(i) || !sameLanguage(format.language, language)) {
+                        continue;
+                    }
+                    if (group.isTrackSelected(i)) {
+                        // already in that language
+                        return;
+                    }
+                    if (wantedGroup == null) {
+                        wantedGroup = group;
+                        wantedIndex = i;
+                    }
+                }
+            }
+            if (wantedGroup != null) {
+                chosenAudio = wantedGroup.getTrackFormat(wantedIndex);
+                chosenAudioUri = mPrefs.mediaUri;
+            }
+        }
+        if (wantedGroup == null || wantedGroup.isTrackSelected(wantedIndex)) {
+            return;
+        }
+        player.setTrackSelectionParameters(player.getTrackSelectionParameters().buildUpon()
+                .setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, false)
+                .setOverrideForType(new TrackSelectionOverride(wantedGroup.getMediaTrackGroup(), wantedIndex))
+                .build());
+    }
+
+    /** "ja" and "jpn", "en" and "en-US". */
+    private static boolean sameLanguage(@Nullable String a, @Nullable String b) {
+        if (a == null || b == null) {
+            return false;
+        }
+        final String first = androidx.media3.common.util.Util.normalizeLanguageCode(a);
+        final String second = androidx.media3.common.util.Util.normalizeLanguageCode(b);
+        if (first == null || second == null) {
+            return false;
+        }
+        return first.split("-")[0].equalsIgnoreCase(second.split("-")[0]);
     }
 
     private void showSubtitlePopup(View anchor) {
@@ -3416,6 +3575,7 @@ public class PlayerActivity extends Activity {
         @Override
         public void onTracksChanged(@NonNull Tracks tracks) {
             keepSubtitleButtonEnabled();
+            restoreAudio(tracks);
             if (pendingSubtitleId != null && !tracks.isEmpty()) {
                 final String id = pendingSubtitleId;
                 pendingSubtitleId = null;
