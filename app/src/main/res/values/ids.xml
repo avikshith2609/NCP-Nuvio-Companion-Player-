@@ -11,6 +11,9 @@
     <item name="ncp_pause_genres" type="id"/>
     <item name="ncp_pause_people" type="id"/>
     <item name="ncp_pause_summary" type="id"/>
+    <item name="ncp_pause_backdrop" type="id"/>
+    <item name="ncp_pause_scrim" type="id"/>
+    <item name="ncp_pause_column" type="id"/>
     <item name="ncp_loading_backdrop" type="id"/>
     <item name="ncp_loading_shade" type="id"/>
     <item name="ncp_loading_logo" type="id"/>

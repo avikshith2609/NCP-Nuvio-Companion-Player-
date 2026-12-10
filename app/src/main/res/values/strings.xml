@@ -129,8 +129,8 @@
     <string name="parental_severity_severe">Severe</string>
     <string name="parental_severity_moderate">Moderate</string>
     <string name="parental_severity_mild">Mild</string>
-    <string name="pref_loading_logo">Title logo</string>
-    <string name="pref_loading_logo_summary">The show\'s or film\'s logo in place of its name: over its artwork while the stream loads, as in Nuvio, and on the pause screen (looked up in Stremio\'s Cinemeta catalogue).</string>
+    <string name="pref_loading_logo">Title logo and artwork</string>
+    <string name="pref_loading_logo_summary">The show\'s or film\'s logo in place of its name, over its artwork: while the stream loads, as in Nuvio, and on the pause screen, where the artwork fades into the paused picture (looked up in Stremio\'s Cinemeta catalogue).</string>
     <string name="pref_pause_ratings">Details on the pause screen</string>
     <string name="pref_pause_ratings_summary">As on a details page: number of seasons or year and running time, age rating, IMDb rating (and with an MDBList key the Rotten Tomatoes critics and audience scores), genres, director or creators, main cast, and the summary of the episode or film.</string>
     <string name="pref_mdblist_key">MDBList API key</string>

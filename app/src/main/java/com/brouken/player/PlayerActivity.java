@@ -3858,6 +3858,7 @@ public class PlayerActivity extends Activity {
                         if (bitmap != null && video.equals(mPrefs.mediaUri)) {
                             titleBackdrop = bitmap;
                             updateLoadingScreen();
+                            refreshPauseScreen();
                         }
                     });
                 });
@@ -4256,13 +4257,23 @@ public class PlayerActivity extends Activity {
     private View createPauseScreen() {
         final boolean tablet = getResources().getConfiguration().smallestScreenWidthDp >= 600;
         final FrameLayout screen = new FrameLayout(this);
-        screen.setBackgroundResource(R.drawable.ncp_pause_scrim);
         screen.setClickable(true);
         screen.setOnClickListener(view -> {
             hidePauseScreen();
             playerView.showController();
         });
+        // The show's or film's artwork on the left, softening and fading into the paused picture
+        final PauseBackdropView backdrop = new PauseBackdropView(this);
+        backdrop.setId(R.id.ncp_pause_backdrop);
+        screen.addView(backdrop, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT));
+        final View scrim = new View(this);
+        scrim.setId(R.id.ncp_pause_scrim);
+        scrim.setBackgroundResource(R.drawable.ncp_pause_scrim);
+        screen.addView(scrim, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT));
         final LinearLayout column = new LinearLayout(this);
+        column.setId(R.id.ncp_pause_column);
         column.setOrientation(LinearLayout.VERTICAL);
 
         final TextView label = pauseText(15, 0xB3FFFFFF, "sans-serif");
@@ -4359,7 +4370,11 @@ public class PlayerActivity extends Activity {
     }
 
     private void fillPauseScreen(View screen) {
-        final View column = ((ViewGroup) screen).getChildAt(0);
+        final View column = screen.findViewById(R.id.ncp_pause_column);
+        final PauseBackdropView backdrop = screen.findViewById(R.id.ncp_pause_backdrop);
+        backdrop.setBitmap(titleBackdrop);
+        screen.findViewById(R.id.ncp_pause_scrim).setBackgroundResource(backdrop.hasBitmap()
+                ? R.drawable.ncp_pause_scrim_backdrop : R.drawable.ncp_pause_scrim);
         final int width = ((View) screen.getParent()).getWidth();
         final FrameLayout.LayoutParams columnParams = (FrameLayout.LayoutParams) column.getLayoutParams();
         columnParams.leftMargin = Math.max(Utils.dpToPx(32), Math.round(width * 0.08f)) + dockInsetLeft;
