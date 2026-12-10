@@ -60,6 +60,22 @@ public final class SubtitleChoice {
     }
 
     /**
+     * An English subtitle in text (SRT, ASS, WebVTT…), which NCP can restyle, that is a real one: not
+     * picture-based (PGS, VobSub, DVB) and not forced/signs-only or commentary.
+     */
+    public static boolean isEnglishText(String language, String label, String mimeType, String codecs, boolean forced) {
+        if (!isEnglish(language, label)) {
+            return false;
+        }
+        final String format = MediaInfoText.subtitleFormat(mimeType, codecs);
+        if ("PGS".equals(format) || "VobSub".equals(format) || "DVB".equals(format)) {
+            return false;
+        }
+        final String name = label == null ? "" : label.toLowerCase(Locale.ROOT);
+        return !forced && !name.matches("(?s).*\\b(forced|signs?|songs?|commentary)\\b.*");
+    }
+
+    /**
      * Splits "[AIO Streams] Korean (AIO Streams)" into {"Korean", "AIO Streams"}; other names are
      * returned as they are, with no source.
      */

@@ -63,6 +63,7 @@ class Prefs {
     private static final String PREF_KEY_SUBTITLE_POSITION_OLD = "subtitlePosition";
     private static final String PREF_KEY_SUBTITLE_POSITION = "subtitleOffset";
     private static final String PREF_KEY_SUBTITLE_AUTO_ENGLISH = "subtitleAutoEnglish";
+    private static final String PREF_KEY_SUBTITLE_ONLINE = "subtitleOnline";
     private static final String PREF_KEY_SKIP_SEGMENTS_AUTO = "skipSegmentsAuto";
     private static final String PREF_KEY_SWIPE_BRIGHTNESS_VOLUME = "swipeBrightnessVolume";
     private static final String PREF_KEY_SUBTITLE_AUTO_SYNC = "subtitleAutoSync";
@@ -121,6 +122,8 @@ class Prefs {
     public static final int SUBTITLE_POSITION_MAX = 40;
     /** Turn on an English subtitle (SRT first) when a video starts. */
     public boolean subtitleAutoEnglish = true;
+    /** English subtitles from the internet when a video has none in text. */
+    public boolean subtitleOnline = true;
     /** Skip intros, recaps and credits sent by Nuvio without asking. */
     public boolean skipSegmentsAuto = false;
     /** Swipe up/down on the left for brightness, on the right for volume (off: the device's). */
@@ -234,6 +237,7 @@ class Prefs {
                 : mSharedPreferences.getInt(PREF_KEY_SUBTITLE_POSITION_OLD, 0) * 3;
         subtitlePosition = Math.max(SUBTITLE_POSITION_MIN, Math.min(SUBTITLE_POSITION_MAX, subtitlePosition));
         subtitleAutoEnglish = mSharedPreferences.getBoolean(PREF_KEY_SUBTITLE_AUTO_ENGLISH, subtitleAutoEnglish);
+        subtitleOnline = mSharedPreferences.getBoolean(PREF_KEY_SUBTITLE_ONLINE, subtitleOnline);
         skipSegmentsAuto = mSharedPreferences.getBoolean(PREF_KEY_SKIP_SEGMENTS_AUTO, skipSegmentsAuto);
         swipeBrightnessVolume = mSharedPreferences.getBoolean(PREF_KEY_SWIPE_BRIGHTNESS_VOLUME, swipeBrightnessVolume);
         subtitleAutoSync = mSharedPreferences.getBoolean(PREF_KEY_SUBTITLE_AUTO_SYNC, subtitleAutoSync);

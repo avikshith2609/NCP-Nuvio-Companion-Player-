@@ -1417,7 +1417,7 @@ public class PlayerActivity extends Activity {
         // (always: it also reads which audio tracks carry Dolby Atmos, for the Audio panel)
         final ExtractorsFactory baseExtractorsFactory = new DoviConvertingExtractorsFactory(defaultExtractorsFactory, doviMode);
         // Subtitle AutoSync (from Nuvio) also uses the video's built-in subtitles seen while playing
-        final ExtractorsFactory extractorsFactory = autoSyncPossible()
+        final ExtractorsFactory extractorsFactory = autoSyncMediaPossible()
                 ? com.brouken.player.autosync.SubtitleAutoSync.observeEmbeddedSubtitles(baseExtractorsFactory,
                         mPrefs.mediaUri.toString())
                 : baseExtractorsFactory;
@@ -2093,9 +2093,17 @@ public class PlayerActivity extends Activity {
     private String autoSyncStateId;
     private int autoSyncState;
 
-    /** Subtitles sent by an app (Nuvio) with a video streamed over http(s): what AutoSync works with. */
+    /** Subtitles sent by an app (Nuvio) or found online, with a video streamed over http(s): what AutoSync works with. */
     private boolean autoSyncPossible() {
-        return mPrefs.subtitleAutoSync && apiAccess && !apiSubs.isEmpty() && mPrefs.mediaUri != null
+        return autoSyncMediaPossible() && !apiSubs.isEmpty();
+    }
+
+    /**
+     * A video from an app streamed over http(s), with AutoSync on: its built-in subtitles are watched
+     * from the start, for subtitles sent with it or found online later.
+     */
+    private boolean autoSyncMediaPossible() {
+        return mPrefs.subtitleAutoSync && apiAccess && mPrefs.mediaUri != null
                 && mPrefs.mediaUri.getScheme() != null && mPrefs.mediaUri.getScheme().toLowerCase(Locale.ROOT).startsWith("http");
     }
 
@@ -2329,6 +2337,80 @@ public class PlayerActivity extends Activity {
                 .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
                 .setOverrideForType(new TrackSelectionOverride(bestGroup.getMediaTrackGroup(), bestIndex))
                 .build());
+    }
+
+    // ---- English subtitles from the internet
+
+    /** Video already checked for (or given) subtitles from the internet. */
+    @Nullable
+    private Uri onlineSubsUri;
+    @Nullable
+    private com.brouken.player.info.TitleLookup.Handle onlineSubsHandle;
+
+    /**
+     * A video from Nuvio with no English subtitle in text (only picture-based ones like PGS, which can't
+     * be restyled, or none at all): English subtitles are fetched from OpenSubtitles, the first is
+     * turned on, and AutoSync times it to the video (the picture-based subtitle serves as reference).
+     */
+    private void maybeFindSubtitlesOnline(Tracks tracks) {
+        if (!mPrefs.subtitleOnline || !mPrefs.subtitleAutoEnglish || !apiAccess || player == null
+                || mPrefs.mediaUri == null || tracks.isEmpty() || mPrefs.mediaUri.equals(onlineSubsUri)
+                || mediaTitle == null || mediaTitle.title.isEmpty()) {
+            return;
+        }
+        onlineSubsUri = mPrefs.mediaUri;
+        for (Tracks.Group group : tracks.getGroups()) {
+            if (group.getType() != C.TRACK_TYPE_TEXT) {
+                continue;
+            }
+            for (int i = 0; i < group.length; i++) {
+                final Format format = group.getTrackFormat(i);
+                if (group.isTrackSupported(i) && com.brouken.player.info.SubtitleChoice.isEnglishText(format.language,
+                        format.label, format.sampleMimeType, format.codecs,
+                        (format.selectionFlags & C.SELECTION_FLAG_FORCED) != 0)) {
+                    return;
+                }
+            }
+        }
+        if (onlineSubsHandle != null) {
+            onlineSubsHandle.cancel();
+        }
+        final Uri video = mPrefs.mediaUri;
+        final String fileName = streamFileName != null ? streamFileName : mediaFileName;
+        onlineSubsHandle = com.brouken.player.info.OnlineSubtitles.findEnglish(mediaTitle.title, mediaTitle.year,
+                mediaTitle.episode, fileName, 3, found -> {
+                    if (found.isEmpty() || player == null || lastMediaItem == null || !video.equals(mPrefs.mediaUri)) {
+                        return;
+                    }
+                    addOnlineSubtitles(found);
+                });
+    }
+
+    /** Adds the subtitles found and reloads the video where it is, with the first one on. */
+    private void addOnlineSubtitles(List<com.brouken.player.info.OnlineSubtitles.Found> found) {
+        String firstId = null;
+        for (int i = 0; i < found.size(); i++) {
+            final String id = API_SUB_ID_PREFIX + apiSubs.size();
+            final String label = i == 0 ? getString(R.string.subtitle_online_name)
+                    : getString(R.string.subtitle_online_name_more, i + 1);
+            apiSubs.add(new MediaItem.SubtitleConfiguration.Builder(Uri.parse(found.get(i).url))
+                    .setMimeType(MimeTypes.APPLICATION_SUBRIP)
+                    .setLanguage("en")
+                    .setLabel(label)
+                    .setId(id)
+                    .build());
+            if (firstId == null) {
+                firstId = id;
+            }
+        }
+        final long position = player.getCurrentPosition();
+        final boolean playWhenReady = player.getPlayWhenReady();
+        lastMediaItem = lastMediaItem.buildUpon().setSubtitleConfigurations(new ArrayList<>(apiSubs)).build();
+        pendingSubtitleId = firstId;
+        player.setMediaItem(lastMediaItem, position);
+        player.prepare();
+        player.setPlayWhenReady(playWhenReady);
+        Utils.showText(playerView, getString(R.string.subtitle_online_added), 2500);
     }
 
     /** Turns on the subtitle with this format id, or turns subtitles off for "#none". */
@@ -2988,7 +3070,10 @@ public class PlayerActivity extends Activity {
                 selectSubtitle(tracks, id);
             }
             autoSelectSubtitle(tracks);
+            maybeFindSubtitlesOnline(tracks);
             maybeAutoSyncSubtitle(tracks);
+            // (picture-based subtitles are laid out over the picture only)
+            updateSubtitleViewMargin();
         }
 
         @Override
@@ -3426,29 +3511,61 @@ public class PlayerActivity extends Activity {
         updateSubtitleViewMargin(player.getVideoFormat());
     }
 
-    // Set margins to fix PGS aspect as subtitle view is outside of content frame
+    /**
+     * Margins so that subtitles are laid out over the picture, as the subtitle view is outside of the
+     * content frame: at the sides when the picture has bars there (text subtitles too, as before), and
+     * above and below (portrait) for picture-based subtitles (PGS…), which are drawn in proportion to the
+     * view and would otherwise be stretched to the whole screen. Text subtitles keep the whole height in
+     * portrait, so they can sit in the bar under the picture.
+     */
     void updateSubtitleViewMargin(Format format) {
         if (format == null) {
             return;
         }
 
         final Rational aspectVideo = Utils.getRational(format);
+        final View frame = playerView;
         final DisplayMetrics metrics = getResources().getDisplayMetrics();
-        final Rational aspectDisplay = new Rational(metrics.widthPixels, metrics.heightPixels);
+        final int width = frame.getWidth() > 0 ? frame.getWidth() : metrics.widthPixels;
+        final int height = frame.getHeight() > 0 ? frame.getHeight() : metrics.heightPixels;
+        final float videoAspect = aspectVideo.floatValue();
+        final float displayAspect = width / (float) height;
 
         int marginHorizontal = 0;
         int marginVertical = 0;
 
-        if (getResources().getConfiguration().orientation == Configuration.ORIENTATION_LANDSCAPE) {
-            if (aspectDisplay.floatValue() > aspectVideo.floatValue()) {
-                // Left & right bars
-                int videoWidth = metrics.heightPixels / aspectVideo.getDenominator() * aspectVideo.getNumerator();
-                marginHorizontal = (metrics.widthPixels - videoWidth) / 2;
-            }
+        if (videoAspect > 0 && displayAspect > videoAspect) {
+            // Left & right bars
+            final int videoWidth = Math.round(height * videoAspect);
+            marginHorizontal = Math.max(0, (width - videoWidth) / 2);
+        } else if (videoAspect > 0 && displayAspect < videoAspect && selectedSubtitleIsPicture()) {
+            // Top & bottom bars (portrait): picture-based subtitles over the picture only
+            final int videoHeight = Math.round(width / videoAspect);
+            marginVertical = Math.max(0, (height - videoHeight) / 2);
         }
 
         Utils.setViewParams(playerView.getSubtitleView(), 0, 0, 0, 0,
                 marginHorizontal, marginVertical, marginHorizontal, marginVertical);
+    }
+
+    /** Whether the subtitle on is picture-based (PGS, VobSub, DVB). */
+    private boolean selectedSubtitleIsPicture() {
+        if (player == null) {
+            return false;
+        }
+        for (Tracks.Group group : player.getCurrentTracks().getGroups()) {
+            if (group.getType() != C.TRACK_TYPE_TEXT) {
+                continue;
+            }
+            for (int i = 0; i < group.length; i++) {
+                if (group.isTrackSelected(i)) {
+                    final Format format = group.getTrackFormat(i);
+                    final String type = com.brouken.player.info.MediaInfoText.subtitleFormat(format.sampleMimeType, format.codecs);
+                    return "PGS".equals(type) || "VobSub".equals(type) || "DVB".equals(type);
+                }
+            }
+        }
+        return false;
     }
 
     void setSubtitleTextSizePiP() {
@@ -3493,6 +3610,8 @@ public class PlayerActivity extends Activity {
             setSubtitleTextSize(newConfig.orientation);
         }
         updateSubtitleViewMargin();
+        // again once the player has its new size
+        playerView.post(this::updateSubtitleViewMargin);
 
         updateButtonRotation();
     }

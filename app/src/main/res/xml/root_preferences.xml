@@ -115,6 +115,13 @@
             app:title="@string/pref_subtitle_auto_english" />
 
         <SwitchPreferenceCompat
+            app:key="subtitleOnline"
+            app:defaultValue="true"
+            app:dependency="subtitleAutoEnglish"
+            app:summary="@string/pref_subtitle_online_summary"
+            app:title="@string/pref_subtitle_online" />
+
+        <SwitchPreferenceCompat
             app:key="subtitleStyleEmbedded"
             app:defaultValue="true"
             android:summaryOn="@string/pref_subtitle_style_embedded_on"

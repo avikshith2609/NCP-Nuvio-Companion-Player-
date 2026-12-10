@@ -1,4 +1,6 @@
 ### What's new
+- **English subtitles found online:** when a video from Nuvio has no English subtitles in text (only the picture-based PGS ones of a Blu-ray, which can't be restyled, or none at all), NCP fetches English subtitles from OpenSubtitles (the source Nuvio uses too), preferring ones made for the same release and not SDH, turns the best one on and times it to the video with Auto sync. Can be turned off in the settings.
+- **Picture subtitles in portrait:** picture-based subtitles (PGS) are no longer stretched over the whole screen in portrait; they stay in proportion over the picture.
 - **Right film every time:** the logo, artwork, details and content warnings are only taken from a catalogue entry released the same year (give or take one). "Blade Runner 2049" is no longer read as "Blade Runner" from the year 2049 (a year still to come is part of the name), and Nuvio's title is completed with the year from the stream's file name, so remakes and films sharing a name are told apart.
 - **Smoother artwork fade:** the soft part of the pause screen artwork is now properly blurred instead of blocky.
 - **Artwork behind the pause screen:** the left half of the pause screen shows the show's or film's artwork, which softens and fades into the paused picture on the right.
