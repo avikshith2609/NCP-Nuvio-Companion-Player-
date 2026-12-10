@@ -1,6 +1,6 @@
 name: API check (diagnostics)
 
-# One-off: checks Wikidata's API for Rotten Tomatoes scores (no key)
+# One-off: why the title lookup finds nothing for "Fool Night"
 on:
   push:
     branches: [diagnostics]
@@ -9,31 +9,35 @@ jobs:
   check:
     runs-on: ubuntu-latest
     steps:
-      - name: Wikidata API
+      - name: Cinemeta search
         run: |
-          cat > q.py <<'PY'
-          import json, urllib.parse, urllib.request
-          UA = {"User-Agent": "NCP/1.0 (https://github.com/avikshith2609/NCP-Nuvio-Companion-Player-)"}
-          def get(url):
-              return json.load(urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=30))
-          for imdb in ["tt15398776", "tt1856101", "tt2861424", "tt1160419", "tt0903747"]:
-              try:
-                  s = get("https://www.wikidata.org/w/api.php?action=query&list=search&format=json&srsearch=" + urllib.parse.quote("haswbstatement:P345=" + imdb))
-                  hits = s["query"]["search"]
-                  if not hits:
-                      print("==", imdb, "no item"); continue
-                  qid = hits[0]["title"]
-                  e = get("https://www.wikidata.org/w/api.php?action=wbgetentities&format=json&props=claims&ids=" + qid)
-                  claims = e["entities"][qid]["claims"].get("P444", [])
-                  print("==", imdb, qid, "P444 claims:", len(claims))
-                  for c in claims:
-                      q = c.get("qualifiers", {})
-                      by = [x["datavalue"]["value"]["id"] for x in q.get("P447", []) if "datavalue" in x]
-                      if "Q105584" not in by: continue
-                      method = [x["datavalue"]["value"]["id"] for x in q.get("P459", []) if "datavalue" in x]
-                      date = [x["datavalue"]["value"]["time"] for x in q.get("P585", []) if "datavalue" in x]
-                      print("   ", c["mainsnak"].get("datavalue", {}).get("value"), method, date, c.get("rank"))
-              except Exception as ex:
-                  print("==", imdb, "error", ex)
-          PY
-          python3 q.py
+          UA='NCP/1.0 (https://github.com/avikshith2609/NCP-Nuvio-Companion-Player-) okhttp'
+          for q in "series/top/search=Fool%20Night" "movie/top/search=Fool%20Night" "series/top/search=Severance" "series/top/search=Fool"; do
+            echo "== $q"
+            curl -s -m 25 -A "$UA" -H 'Accept: application/json' -w '\nHTTP %{http_code}\n' "https://v3-cinemeta.strem.io/catalog/$q.json" > /tmp/r.txt
+            tail -n1 /tmp/r.txt
+            sed '$d' /tmp/r.txt | python3 -c '
+          import json,sys
+          raw=sys.stdin.read()
+          try: d=json.loads(raw)
+          except Exception: print(raw[:400]); sys.exit()
+          for m in (d.get("metas") or [])[:12]:
+              print("  ", m.get("imdb_id") or m.get("id"), "|", m.get("name"), "|", m.get("releaseInfo") or m.get("year"), "| logo" if m.get("logo") else "")
+          '
+          done
+      - name: Same without a user agent header change
+        run: |
+          curl -s -m 25 -w '\nHTTP %{http_code}\n' "https://v3-cinemeta.strem.io/catalog/series/top/search=Fool%20Night.json" | tail -c 600
+      - name: IMDb suggestion
+        run: |
+          curl -s -m 25 -A 'Mozilla/5.0' "https://v3.sg.media-imdb.com/suggestion/x/fool%20night.json" | python3 -c '
+          import json,sys
+          d=json.load(sys.stdin)
+          for m in d.get("d",[])[:8]: print("  ", m.get("id"), "|", m.get("l"), "|", m.get("y"), "|", m.get("q"), "|", m.get("s"))
+          '
+      - name: Cinemeta meta for the IMDb ids found
+        run: |
+          for id in $(curl -s -m 25 -A 'Mozilla/5.0' "https://v3.sg.media-imdb.com/suggestion/x/fool%20night.json" | python3 -c 'import json,sys; print(" ".join(m["id"] for m in json.load(sys.stdin).get("d",[])[:4] if m.get("id","").startswith("tt")))'); do
+            echo "== $id"
+            curl -s -m 25 "https://v3-cinemeta.strem.io/meta/series/$id.json" | python3 -c 'import json,sys; m=json.load(sys.stdin).get("meta") or {}; print("  ", m.get("name"), m.get("releaseInfo"), m.get("year"), "logo" if m.get("logo") else "nologo", len(m.get("videos") or []), "videos")'
+          done
