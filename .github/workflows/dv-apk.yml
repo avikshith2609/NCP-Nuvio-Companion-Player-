@@ -80,6 +80,9 @@ jobs:
         run: |
           mkdir -p dist
           cp app/build/outputs/apk/latestUniversal/release/*.apk "dist/NCP-1.0.${{ github.run_number }}.apk"
+          # The same file under a name that never changes, so that
+          # /releases/latest/download/NCP.apk is always the newest (for the Downloader app on TVs)
+          cp "dist/NCP-1.0.${{ github.run_number }}.apk" dist/NCP.apk
 
       - uses: actions/upload-artifact@v4
         with:

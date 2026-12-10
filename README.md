@@ -140,7 +140,7 @@ There is one APK for every device: the same `NCP-….apk` installs on Android ph
 3. Open the downloaded file. If Android asks, allow installing unknown apps.
 
 **Android TV, Google TV or Fire TV**
-1. Get the same `NCP-….apk` onto the TV: download it with an app such as Downloader (enter the address of the **[Releases](../../releases/latest)** page), or send it from your phone with *Send files to TV*.
+1. Get the same APK onto the TV: in the **Downloader** app, enter `https://github.com/avikshith2609/NCP-Nuvio-Companion-Player-/releases/latest/download/NCP.apk` (always the newest version), or send it from your phone with *Send files to TV*.
 2. Open it. If the TV asks, allow the app you opened it with to install unknown apps.
 
 Updates are installed the same way, over the previous version, on any device.
