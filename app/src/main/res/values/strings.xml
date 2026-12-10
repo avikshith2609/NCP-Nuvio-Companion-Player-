@@ -124,7 +124,7 @@
     <string name="parental_nudity">Nudity</string>
     <string name="parental_violence">Violence</string>
     <string name="parental_profanity">Profanity</string>
-    <string name="parental_alcohol">Alcohol/Drugs</string>
+    <string name="parental_alcohol">Drugs &amp; Alcohol</string>
     <string name="parental_frightening">Frightening</string>
     <string name="parental_severity_severe">Severe</string>
     <string name="parental_severity_moderate">Moderate</string>
@@ -132,7 +132,7 @@
     <string name="pref_loading_logo">Title logo while loading</string>
     <string name="pref_loading_logo_summary">While the stream loads, the show\'s or film\'s logo is shown over its artwork, as in Nuvio (looked up in Stremio\'s Cinemeta catalogue).</string>
     <string name="pref_parental_guide">Content warnings</string>
-    <string name="pref_parental_guide_summary">The age rating (e.g. TV-MA) and IMDb\'s parents guide (violence, nudity, profanity…) at the top left for a few seconds when a video starts, as in Nuvio. The title is looked up in Stremio\'s Cinemeta catalogue, since Nuvio doesn\'t send it.</string>
+    <string name="pref_parental_guide_summary">The age rating (e.g. TV-MA) and IMDb\'s parents guide (violence, nudity, profanity…) at the top left for 10 seconds when a video starts, as in Nuvio. The title is looked up in Stremio\'s Cinemeta catalogue, since Nuvio doesn\'t send it.</string>
     <string name="title_episode">Season %1$d · Episode %2$d</string>
     <string name="pause_watching">You\'re watching</string>
     <string name="pause_left">%1$d min left</string>
