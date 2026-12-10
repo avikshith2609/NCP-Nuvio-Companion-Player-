@@ -1,6 +1,6 @@
 name: API check (diagnostics)
 
-# One-off: why the title lookup finds nothing for "Fool Night"
+# One-off: parents guide and age rating for Fool Night (tt43613803)
 on:
   push:
     branches: [diagnostics]
@@ -9,35 +9,13 @@ jobs:
   check:
     runs-on: ubuntu-latest
     steps:
-      - name: Cinemeta search
+      - name: Parents guide, certificates, Cinemeta meta
         run: |
-          UA='NCP/1.0 (https://github.com/avikshith2609/NCP-Nuvio-Companion-Player-) okhttp'
-          for q in "series/top/search=Fool%20Night" "movie/top/search=Fool%20Night" "series/top/search=Severance" "series/top/search=Fool"; do
-            echo "== $q"
-            curl -s -m 25 -A "$UA" -H 'Accept: application/json' -w '\nHTTP %{http_code}\n' "https://v3-cinemeta.strem.io/catalog/$q.json" > /tmp/r.txt
-            tail -n1 /tmp/r.txt
-            sed '$d' /tmp/r.txt | python3 -c '
-          import json,sys
-          raw=sys.stdin.read()
-          try: d=json.loads(raw)
-          except Exception: print(raw[:400]); sys.exit()
-          for m in (d.get("metas") or [])[:12]:
-              print("  ", m.get("imdb_id") or m.get("id"), "|", m.get("name"), "|", m.get("releaseInfo") or m.get("year"), "| logo" if m.get("logo") else "")
-          '
-          done
-      - name: Same without a user agent header change
-        run: |
-          curl -s -m 25 -w '\nHTTP %{http_code}\n' "https://v3-cinemeta.strem.io/catalog/series/top/search=Fool%20Night.json" | tail -c 600
-      - name: IMDb suggestion
-        run: |
-          curl -s -m 25 -A 'Mozilla/5.0' "https://v3.sg.media-imdb.com/suggestion/x/fool%20night.json" | python3 -c '
-          import json,sys
-          d=json.load(sys.stdin)
-          for m in d.get("d",[])[:8]: print("  ", m.get("id"), "|", m.get("l"), "|", m.get("y"), "|", m.get("q"), "|", m.get("s"))
-          '
-      - name: Cinemeta meta for the IMDb ids found
-        run: |
-          for id in $(curl -s -m 25 -A 'Mozilla/5.0' "https://v3.sg.media-imdb.com/suggestion/x/fool%20night.json" | python3 -c 'import json,sys; print(" ".join(m["id"] for m in json.load(sys.stdin).get("d",[])[:4] if m.get("id","").startswith("tt")))'); do
-            echo "== $id"
-            curl -s -m 25 "https://v3-cinemeta.strem.io/meta/series/$id.json" | python3 -c 'import json,sys; m=json.load(sys.stdin).get("meta") or {}; print("  ", m.get("name"), m.get("releaseInfo"), m.get("year"), "logo" if m.get("logo") else "nologo", len(m.get("videos") or []), "videos")'
+          for id in tt43613803; do
+            echo "== parentsGuide"
+            curl -s -m 25 -A "okhttp/5.5.0" -H 'Accept: application/json' -w '\nHTTP %{http_code}\n' https://api.tiffara.com/titles/$id/parentsGuide | tail -c 1500
+            echo "== certificates"
+            curl -s -m 25 -A "okhttp/5.5.0" -H 'Accept: application/json' -w '\nHTTP %{http_code}\n' https://api.tiffara.com/titles/$id/certificates | tail -c 1500
+            echo "== cinemeta meta"
+            curl -s -m 25 https://v3-cinemeta.strem.io/meta/series/$id.json | python3 -c 'import json,sys; m=json.load(sys.stdin).get("meta") or {}; print({k: m.get(k) for k in ("id","imdb_id","name","releaseInfo","year","logo","background","imdbRating","genres","cast","writer","director")}); print([ (v.get("season"),v.get("episode"),v.get("name")) for v in (m.get("videos") or [])][:12])'
           done
