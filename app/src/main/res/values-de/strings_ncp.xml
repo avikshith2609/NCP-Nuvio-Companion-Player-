@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- NCP: what the viewer sees over the picture (details screen, content warnings, skip, picture panel) -->
+<resources>
+    <string name="title_episode">Staffel %1$d · Folge %2$d</string>
+    <string name="pause_watching">Du schaust gerade</string>
+    <string name="pause_left">Noch %1$d Min.</string>
+    <string name="pause_rating_imdb_description">IMDb-Bewertung %1$s</string>
+    <string name="pause_rating_critics">Rotten-Tomatoes-Kritikerwertung %1$d %%</string>
+    <string name="pause_rating_audience">Rotten-Tomatoes-Zuschauerwertung %1$d %%</string>
+    <string name="pause_director">Regie:</string>
+    <string name="pause_created_by">Erfunden von:</string>
+    <string name="pause_starring">Mit:</string>
+    <string name="pause_runtime_hours">%1$d Std. %2$d Min.</string>
+    <string name="pause_runtime_minutes">%1$d Min.</string>
+    <plurals name="pause_seasons">
+        <item quantity="one">%d Staffel</item>
+        <item quantity="other">%d Staffeln</item>
+    </plurals>
+    <string name="parental_nudity">Nacktheit</string>
+    <string name="parental_violence">Gewalt</string>
+    <string name="parental_profanity">Vulgäre Sprache</string>
+    <string name="parental_alcohol">Drogen und Alkohol</string>
+    <string name="parental_frightening">Beängstigende Szenen</string>
+    <string name="parental_severity_severe">Stark</string>
+    <string name="parental_severity_moderate">Mittel</string>
+    <string name="parental_severity_mild">Leicht</string>
+    <string name="skip_intro">Intro überspringen</string>
+    <string name="skip_recap">Rückblick überspringen</string>
+    <string name="skip_credits">Abspann überspringen</string>
+    <string name="skip_preview">Vorschau überspringen</string>
+    <string name="skipped_intro">Intro übersprungen</string>
+    <string name="skipped_recap">Rückblick übersprungen</string>
+    <string name="skipped_credits">Abspann übersprungen</string>
+    <string name="skipped_preview">Vorschau übersprungen</string>
+    <string name="ends_at">· endet um %s</string>
+    <string name="popup_picture">Bild</string>
+    <string name="popup_zoom">Zoom</string>
+    <string name="picture_fit">Einpassen</string>
+    <string name="picture_fit_detail">Das ganze Bild, in seiner eigenen Form</string>
+    <string name="picture_fill">Bildschirm füllen</string>
+    <string name="picture_fill_detail">Keine schwarzen Balken; die Ränder werden abgeschnitten</string>
+    <string name="picture_stretch">Strecken</string>
+    <string name="picture_stretch_detail">Füllt den Bildschirm; das Bild wird gestreckt</string>
+    <string name="popup_picture_hint">Zoom zeigt das Bild etwas größer, mit schmaleren schwarzen Balken, ohne es zu strecken. Eine Form (16:9, 21:9…) zeigt das Bild in dieser Form. Gilt für dieses Video.</string>
+</resources>

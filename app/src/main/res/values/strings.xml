@@ -139,6 +139,9 @@
     <string name="pref_mdblist_key">MDBList API key</string>
     <string name="pref_mdblist_key_summary_empty">Not set: IMDb, and the Rotten Tomatoes critics score of films (from Wikidata). For the audience score, and the scores of shows, add a free MDBList key (mdblist.com, Preferences, API key; the same key works in Nuvio).</string>
     <string name="pref_mdblist_key_summary_set">Set: Rotten Tomatoes critics and audience scores are shown.</string>
+    <string name="pref_tmdb_key">TMDB API key (details in your language)</string>
+    <string name="pref_tmdb_key_summary_empty">Not set: the summary, episode title and genres are in English. To have them (and the title logo, when there is one) in your device\'s language, add a free TMDB API key or read access token (themoviedb.org, Settings, API; the same key works in Nuvio).</string>
+    <string name="pref_tmdb_key_summary_set">Set: the summary, episode title, genres and logo are in your device\'s language when TMDB has them.</string>
     <string name="pref_parental_guide">Content warnings</string>
     <string name="pref_parental_guide_summary">The age rating (e.g. TV-MA) and IMDb\'s parents guide (violence, nudity, profanity…) at the top left for 10 seconds when a video starts, as in Nuvio. The title is looked up in Stremio\'s Cinemeta catalogue, since Nuvio doesn\'t send it.</string>
     <string name="title_episode">Season %1$d · Episode %2$d</string>
@@ -188,6 +191,15 @@
     <string name="subtitle_online_name_more">English (OpenSubtitles) %1$d</string>
     <string name="pref_subtitle_auto_english_summary">When a video starts, an English subtitle is turned on, SRT first. A subtitle you pick in the player is kept for that video.</string>
     <string name="popup_speed">Playback speed</string>
+    <string name="popup_picture">Picture</string>
+    <string name="popup_zoom">Zoom</string>
+    <string name="picture_fit">Fit</string>
+    <string name="picture_fit_detail">The whole picture, in its own shape</string>
+    <string name="picture_fill">Fill screen</string>
+    <string name="picture_fill_detail">No black bars; the edges are cut</string>
+    <string name="picture_stretch">Stretch</string>
+    <string name="picture_stretch_detail">Fills the screen; the picture is stretched</string>
+    <string name="popup_picture_hint">Zoom shows the picture a little larger, so there are smaller black bars without stretching it. A shape (16:9, 21:9…) shows the picture in that shape. Kept for this video.</string>
     <string name="popup_speed_normal">Normal</string>
     <string name="popup_all_settings">All settings</string>
     <string name="popup_lock">Lock the screen</string>

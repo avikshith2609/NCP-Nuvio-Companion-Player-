@@ -72,6 +72,7 @@ class Prefs {
     private static final String PREF_KEY_PAUSE_RATINGS = "pauseRatings";
     private static final String PREF_KEY_GLASS_EFFECTS = "glassEffects";
     public static final String PREF_KEY_MDBLIST_KEY = "mdblistKey";
+    public static final String PREF_KEY_TMDB_KEY = "tmdbKey";
     private static final String PREF_KEY_LANGUAGE_AUDIO = "languageAudio";
     private static final String PREF_KEY_SUBTITLE_STYLE_EMBEDDED = "subtitleStyleEmbedded";
     private static final String PREF_KEY_SUBTITLE_STYLE_BOLD = "subtitleStyleBold";
@@ -141,6 +142,8 @@ class Prefs {
     public boolean glassEffects = true;
     /** The user's MDBList API key, for the Rotten Tomatoes scores (empty: IMDb only). */
     public String mdblistKey = "";
+    /** The user's TMDB API key or read access token, for details in the device's language (empty: English). */
+    public String tmdbKey = "";
     public String languageAudio = TRACK_DEVICE;
     public boolean subtitleStyleEmbedded = true;
     public boolean subtitleStyleBold = false;
@@ -252,6 +255,10 @@ class Prefs {
         loadingLogo = mSharedPreferences.getBoolean(PREF_KEY_LOADING_LOGO, loadingLogo);
         pauseRatings = mSharedPreferences.getBoolean(PREF_KEY_PAUSE_RATINGS, pauseRatings);
         glassEffects = mSharedPreferences.getBoolean(PREF_KEY_GLASS_EFFECTS, glassEffects);
+        tmdbKey = mSharedPreferences.getString(PREF_KEY_TMDB_KEY, "");
+        if (tmdbKey == null) {
+            tmdbKey = "";
+        }
         mdblistKey = mSharedPreferences.getString(PREF_KEY_MDBLIST_KEY, "");
         if (mdblistKey == null) {
             mdblistKey = "";

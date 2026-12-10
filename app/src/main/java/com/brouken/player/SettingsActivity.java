@@ -147,6 +147,21 @@ public class SettingsActivity extends AppCompatActivity {
                 });
             }
 
+            // TMDB key: likewise
+            androidx.preference.EditTextPreference preferenceTmdb = findPreference(Prefs.PREF_KEY_TMDB_KEY);
+            if (preferenceTmdb != null) {
+                preferenceTmdb.setSummaryProvider(preference -> {
+                    final String key = ((androidx.preference.EditTextPreference) preference).getText();
+                    return getString(key == null || key.trim().isEmpty()
+                            ? R.string.pref_tmdb_key_summary_empty : R.string.pref_tmdb_key_summary_set);
+                });
+                preferenceTmdb.setOnBindEditTextListener(editText -> {
+                    editText.setSingleLine(true);
+                    editText.setInputType(android.text.InputType.TYPE_CLASS_TEXT
+                            | android.text.InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD);
+                });
+            }
+
             Preference preferenceAutoPiP = findPreference("autoPiP");
             if (preferenceAutoPiP != null) {
                 preferenceAutoPiP.setEnabled(Utils.isPiPSupported(this.getContext()));

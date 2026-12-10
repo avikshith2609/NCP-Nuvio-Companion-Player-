@@ -475,19 +475,8 @@ public class PlayerActivity extends Activity {
         buttonAspectRatio.setId(Integer.MAX_VALUE - 100);
         buttonAspectRatio.setContentDescription(getString(R.string.button_crop));
         updatebuttonAspectRatioIcon();
-        buttonAspectRatio.setOnClickListener(view -> {
-            playerView.setScale(1.f);
-            if (playerView.getResizeMode() == AspectRatioFrameLayout.RESIZE_MODE_FIT) {
-                playerView.setResizeMode(AspectRatioFrameLayout.RESIZE_MODE_ZOOM);
-                Utils.showText(playerView, getString(R.string.video_resize_crop));
-            } else {
-                // Default mode
-                playerView.setResizeMode(AspectRatioFrameLayout.RESIZE_MODE_FIT);
-                Utils.showText(playerView, getString(R.string.video_resize_fit));
-            }
-            updatebuttonAspectRatioIcon();
-            resetHideCallbacks();
-        });
+        // The picture panel: fit, fill, stretch or a given shape (16:9, 21:9…), and zoom
+        buttonAspectRatio.setOnClickListener(view -> showPicturePopup(view));
         if (isTvBox && Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
             buttonAspectRatio.setOnLongClickListener(v -> {
                 scaleStart();
@@ -1147,6 +1136,18 @@ public class PlayerActivity extends Activity {
     @SuppressLint("GestureBackNavigation")
     @Override
     public boolean onKeyDown(int keyCode, KeyEvent event) {
+        // Remote: the Info (or Guide) button shows the details screen right away, playing or paused,
+        // and closes it again
+        if (isInfoKey(keyCode)) {
+            if (event.getRepeatCount() == 0) {
+                if (pauseScreen != null && pauseScreen.getVisibility() == View.VISIBLE && pauseScreenShown) {
+                    hidePauseScreen();
+                } else {
+                    showPauseScreen(true);
+                }
+            }
+            return true;
+        }
         // Remote: OK while "Skip intro" shows (controls hidden) skips
         if (isOkKey(keyCode) && skipButton != null && skipButton.getVisibility() == View.VISIBLE
                 && skipButtonSegment != null && !controllerVisibleFully) {
@@ -1289,7 +1290,7 @@ public class PlayerActivity extends Activity {
 
     @Override
     public boolean dispatchKeyEvent(KeyEvent event) {
-        if (pauseScreenShown && event.getAction() == KeyEvent.ACTION_DOWN
+        if (pauseScreenShown && event.getAction() == KeyEvent.ACTION_DOWN && !isInfoKey(event.getKeyCode())
                 && event.getKeyCode() != KeyEvent.KEYCODE_VOLUME_UP && event.getKeyCode() != KeyEvent.KEYCODE_VOLUME_DOWN) {
             // a key on the pause screen may bring the controls back (see onKeyDown)
             pauseScreenShown = false;
@@ -1500,6 +1501,7 @@ public class PlayerActivity extends Activity {
             }
         } else if (requestCode == REQUEST_SETTINGS) {
             final String oldMdbListKey = mPrefs.mdblistKey;
+            final String oldTmdbKey = mPrefs.tmdbKey;
             final boolean oldGlass = mPrefs.glassEffects;
             final boolean oldRatings = mPrefs.pauseRatings;
             final boolean oldLogo = mPrefs.loadingLogo;
@@ -1509,7 +1511,7 @@ public class PlayerActivity extends Activity {
                 LiquidGlassDrawable.setEnabled(mPrefs.glassEffects);
                 playerView.invalidate();
             }
-            if (!mPrefs.mdblistKey.equals(oldMdbListKey) || mPrefs.pauseRatings != oldRatings
+            if (!mPrefs.mdblistKey.equals(oldMdbListKey) || !mPrefs.tmdbKey.equals(oldTmdbKey) || mPrefs.pauseRatings != oldRatings
                     || mPrefs.loadingLogo != oldLogo) {
                 // Logo and ratings again with the new settings
                 titleLookupUri = null;
@@ -1738,6 +1740,16 @@ public class PlayerActivity extends Activity {
                 playerView.setScale(mPrefs.scale);
             } else {
                 playerView.setScale(1.f);
+            }
+            if (mPrefs.mediaUri != null && mPrefs.mediaUri.equals(pictureUri)) {
+                // (coming back to the app: the format picked in the panel for this video)
+                applyPicture();
+            } else {
+                pictureUri = null;
+                pictureMode = PICTURE_FIT;
+                pictureAspect = 0f;
+                pictureZoom = 100;
+                playerView.setForcedAspectRatio(0f);
             }
             updatebuttonAspectRatioIcon();
 
@@ -2938,6 +2950,123 @@ public class PlayerActivity extends Activity {
                 }
             }
         }
+    }
+
+    // ---- Picture: fit, fill, stretch or a given shape, and zoom (as VLC or Kodi)
+
+    private static final int PICTURE_FIT = 0;
+    private static final int PICTURE_FILL = 1;
+    private static final int PICTURE_STRETCH = 2;
+    /** Fit, fill or stretch; with fit, {@link #pictureAspect} may give the shape. */
+    private int pictureMode = PICTURE_FIT;
+    /** The shape forced on the picture (width / height), 0 for the video's own. */
+    private float pictureAspect = 0f;
+    /** Zoom in percent, from the picture's size in that format. */
+    private int pictureZoom = 100;
+    /** The video these were picked for. */
+    @Nullable
+    private Uri pictureUri;
+
+    private static final float[] PICTURE_SHAPES = {4 / 3f, 16 / 10f, 16 / 9f, 1.85f, 2f, 2.1f, 21 / 9f, 2.35f, 2.39f};
+    private static final String[] PICTURE_SHAPE_LABELS = {"4:3", "16:10", "16:9", "1.85:1", "2:1", "21:10", "21:9", "2.35:1", "2.39:1"};
+
+    private void showPicturePopup(View anchor) {
+        if (player == null) {
+            return;
+        }
+        readPictureFromView();
+        final ControlsPopup popup = new ControlsPopup(this);
+        popup.addHeader(getString(R.string.popup_picture));
+        // Zoom first: a bit more of the picture, with less black bars, without stretching it
+        popup.addStepper(getString(R.string.popup_zoom), pictureZoom + "%", direction -> {
+            if (direction == 0) {
+                pictureZoom = 100;
+            } else {
+                pictureZoom = Math.max(50, Math.min(300, pictureZoom + (Math.abs(direction) >= 10 ? 25 : 5) * Integer.signum(direction)));
+            }
+            pictureUri = mPrefs.mediaUri;
+            applyPicture();
+            return pictureZoom + "%";
+        });
+        popup.addDivider();
+        popup.addLiveOption(getString(R.string.picture_fit), getString(R.string.picture_fit_detail),
+                pictureMode == PICTURE_FIT && pictureAspect == 0f, () -> pickPicture(PICTURE_FIT, 0f));
+        popup.addLiveOption(getString(R.string.picture_fill), getString(R.string.picture_fill_detail),
+                pictureMode == PICTURE_FILL, () -> pickPicture(PICTURE_FILL, 0f));
+        popup.addLiveOption(getString(R.string.picture_stretch), getString(R.string.picture_stretch_detail),
+                pictureMode == PICTURE_STRETCH, () -> pickPicture(PICTURE_STRETCH, 0f));
+        for (int i = 0; i < PICTURE_SHAPES.length; i++) {
+            final float shape = PICTURE_SHAPES[i];
+            popup.addLiveOption(PICTURE_SHAPE_LABELS[i], null,
+                    pictureMode == PICTURE_FIT && Math.abs(pictureAspect - shape) < 0.001f, () -> pickPicture(PICTURE_FIT, shape));
+        }
+        popup.addHint(getString(R.string.popup_picture_hint));
+        showControlsPopup(popup, anchor);
+    }
+
+    private void pickPicture(int mode, float aspect) {
+        pictureMode = mode;
+        pictureAspect = aspect;
+        pictureUri = mPrefs.mediaUri;
+        applyPicture();
+    }
+
+    /** Shows the picture as picked: its shape, how it fills the screen, and the zoom. */
+    private void applyPicture() {
+        playerView.setForcedAspectRatio(pictureMode == PICTURE_FIT ? pictureAspect : 0f);
+        final float zoom = pictureZoom / 100f;
+        if (pictureMode == PICTURE_STRETCH) {
+            playerView.setResizeMode(AspectRatioFrameLayout.RESIZE_MODE_FILL);
+            playerView.setScale(zoom);
+        } else if (pictureMode == PICTURE_FILL) {
+            playerView.setResizeMode(AspectRatioFrameLayout.RESIZE_MODE_ZOOM);
+            playerView.setScale(zoom);
+        } else if (pictureZoom == 100) {
+            playerView.setResizeMode(AspectRatioFrameLayout.RESIZE_MODE_FIT);
+            playerView.setScale(1f);
+        } else {
+            // As pinching does: the picture's frame covers the screen and the picture is scaled from
+            // its fitting size (so that a larger picture isn't cut to the fitting frame)
+            playerView.setResizeMode(AspectRatioFrameLayout.RESIZE_MODE_ZOOM);
+            playerView.setScale(fitScale() * zoom);
+        }
+        updatebuttonAspectRatioIcon();
+    }
+
+    /** In the covering (zoom) mode, the scale at which the picture just fits the screen. */
+    private float fitScale() {
+        final float aspect = playerView.getPictureAspectRatio();
+        if (aspect <= 0 || playerView.getWidth() <= 0 || playerView.getHeight() <= 0) {
+            return 1f;
+        }
+        final float screen = playerView.getWidth() / (float) playerView.getHeight();
+        return Math.min(screen / aspect, aspect / screen);
+    }
+
+    /** After pinching or the remote's zoom, the panel starts from what's on screen. */
+    private void readPictureFromView() {
+        final float scale = playerView.getVideoSurfaceView() != null ? playerView.getVideoSurfaceView().getScaleX() : 1f;
+        switch (playerView.getResizeMode()) {
+            case AspectRatioFrameLayout.RESIZE_MODE_FILL:
+                pictureMode = PICTURE_STRETCH;
+                pictureZoom = Math.round(scale * 20) * 5;
+                break;
+            case AspectRatioFrameLayout.RESIZE_MODE_ZOOM:
+                if (pictureMode == PICTURE_FILL) {
+                    pictureZoom = Math.round(scale * 20) * 5;
+                } else {
+                    pictureMode = PICTURE_FIT;
+                    pictureZoom = Math.round(scale / fitScale() * 20) * 5;
+                }
+                break;
+            default:
+                if (pictureMode != PICTURE_FIT) {
+                    pictureMode = PICTURE_FIT;
+                    pictureAspect = playerView.getForcedAspectRatio();
+                }
+                pictureZoom = 100;
+        }
+        pictureZoom = Math.max(50, Math.min(300, pictureZoom));
     }
 
     private void showSpeedPopup(View anchor) {
@@ -4501,6 +4630,8 @@ public class PlayerActivity extends Activity {
     private android.graphics.Bitmap titleLogo;
     @Nullable
     private android.graphics.Bitmap titleBackdrop;
+    /** {@link #titleLogo} is the one in the device's language (from TMDB). */
+    private boolean titleLogoLocal;
     /** Ratings, age rating, genres, people and summary, for the pause screen. */
     @Nullable
     private com.brouken.player.info.TitleDetails.Details titleDetails;
@@ -4518,6 +4649,7 @@ public class PlayerActivity extends Activity {
         }
         titleLookupUri = mPrefs.mediaUri;
         titleLogo = null;
+        titleLogoLocal = false;
         titleBackdrop = null;
         titleDetails = null;
         if (titleLookupHandle != null) {
@@ -4544,10 +4676,23 @@ public class PlayerActivity extends Activity {
                                 episode = Integer.parseInt(matcher.group(2));
                             }
                         }
-                        com.brouken.player.info.TitleDetails.fetch(meta.imdbId, series, season, episode, mPrefs.mdblistKey, details -> {
+                        com.brouken.player.info.TitleDetails.fetch(meta.imdbId, series, season, episode, mPrefs.mdblistKey,
+                                mPrefs.tmdbKey, details -> {
                             if (details != null && video.equals(mPrefs.mediaUri)) {
                                 titleDetails = details;
                                 refreshPauseScreen();
+                                // The title's logo in the device's language, when TMDB has one
+                                if (details.logoUrl != null && mPrefs.loadingLogo) {
+                                    com.brouken.player.info.TitleLookup.loadImage(details.logoUrl,
+                                            Math.min(getResources().getDisplayMetrics().widthPixels, Utils.dpToPx(480)), bitmap -> {
+                                        if (bitmap != null && video.equals(mPrefs.mediaUri)) {
+                                            titleLogo = bitmap;
+                                            titleLogoLocal = true;
+                                            updateLoadingScreen();
+                                            refreshPauseScreen();
+                                        }
+                                    });
+                                }
                             }
                         });
                     }
@@ -4556,7 +4701,8 @@ public class PlayerActivity extends Activity {
                     }
                     final int width = getResources().getDisplayMetrics().widthPixels;
                     com.brouken.player.info.TitleLookup.loadImage(meta.logoUrl, Math.min(width, Utils.dpToPx(480)), bitmap -> {
-                        if (bitmap != null && video.equals(mPrefs.mediaUri)) {
+                        // (not over the logo in the device's language, if that came first)
+                        if (bitmap != null && video.equals(mPrefs.mediaUri) && !titleLogoLocal) {
                             titleLogo = bitmap;
                             updateLoadingScreen();
                             refreshPauseScreen();
@@ -5003,8 +5149,23 @@ public class PlayerActivity extends Activity {
         }
     }
 
+    private static boolean isInfoKey(int keyCode) {
+        return keyCode == KeyEvent.KEYCODE_INFO || keyCode == KeyEvent.KEYCODE_GUIDE
+                || keyCode == KeyEvent.KEYCODE_TV_DATA_SERVICE;
+    }
+
     private void showPauseScreen() {
-        if (player == null || player.isPlaying() || locked || controlsPopup != null
+        showPauseScreen(false);
+    }
+
+    /** {@code asked}: the Info button, which shows it at once, also while the video plays. */
+    private void showPauseScreen(boolean asked) {
+        if (asked && controlsPopup != null) {
+            controlsPopup.dismiss();
+            // (its dismiss listener runs later)
+            controlsPopup = null;
+        }
+        if (player == null || (player.isPlaying() && !asked) || locked || controlsPopup != null
                 || (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && isInPictureInPictureMode())) {
             return;
         }

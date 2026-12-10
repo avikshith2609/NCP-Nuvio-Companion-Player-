@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- NCP: what the viewer sees over the picture (details screen, content warnings, skip, picture panel) -->
+<resources>
+    <string name="title_episode">Temporada %1$d · Episódio %2$d</string>
+    <string name="pause_watching">Você está assistindo</string>
+    <string name="pause_left">Faltam %1$d min</string>
+    <string name="pause_rating_imdb_description">Nota no IMDb %1$s</string>
+    <string name="pause_rating_critics">Nota da crítica no Rotten Tomatoes %1$d%%</string>
+    <string name="pause_rating_audience">Nota do público no Rotten Tomatoes %1$d%%</string>
+    <string name="pause_director">Direção:</string>
+    <string name="pause_created_by">Criada por:</string>
+    <string name="pause_starring">Elenco:</string>
+    <string name="pause_runtime_hours">%1$d h %2$d min</string>
+    <string name="pause_runtime_minutes">%1$d min</string>
+    <plurals name="pause_seasons">
+        <item quantity="one">%d temporada</item>
+        <item quantity="other">%d temporadas</item>
+        <item quantity="many">%d temporadas</item>
+    </plurals>
+    <string name="parental_nudity">Nudez</string>
+    <string name="parental_violence">Violência</string>
+    <string name="parental_profanity">Palavrões</string>
+    <string name="parental_alcohol">Drogas e álcool</string>
+    <string name="parental_frightening">Cenas assustadoras</string>
+    <string name="parental_severity_severe">Forte</string>
+    <string name="parental_severity_moderate">Moderado</string>
+    <string name="parental_severity_mild">Leve</string>
+    <string name="skip_intro">Pular abertura</string>
+    <string name="skip_recap">Pular resumo</string>
+    <string name="skip_credits">Pular créditos</string>
+    <string name="skip_preview">Pular prévia</string>
+    <string name="skipped_intro">Abertura pulada</string>
+    <string name="skipped_recap">Resumo pulado</string>
+    <string name="skipped_credits">Créditos pulados</string>
+    <string name="skipped_preview">Prévia pulada</string>
+    <string name="ends_at">· termina às %s</string>
+    <string name="popup_picture">Imagem</string>
+    <string name="popup_zoom">Zoom</string>
+    <string name="picture_fit">Ajustar</string>
+    <string name="picture_fit_detail">A imagem inteira, no formato original</string>
+    <string name="picture_fill">Preencher a tela</string>
+    <string name="picture_fill_detail">Sem faixas pretas; as bordas são cortadas</string>
+    <string name="picture_stretch">Esticar</string>
+    <string name="picture_stretch_detail">Preenche a tela; a imagem é esticada</string>
+    <string name="popup_picture_hint">O zoom mostra a imagem um pouco maior, com faixas pretas menores e sem esticá-la. Um formato (16:9, 21:9…) mostra a imagem nesse formato. Mantido para este vídeo.</string>
+</resources>

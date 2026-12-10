@@ -67,6 +67,11 @@
             app:dependency="pauseRatings"
             app:title="@string/pref_mdblist_key" />
 
+        <EditTextPreference
+            app:key="tmdbKey"
+            app:dependency="pauseRatings"
+            app:title="@string/pref_tmdb_key" />
+
         <SwitchPreferenceCompat
             app:key="parentalGuide"
             app:defaultValue="true"

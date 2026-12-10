@@ -13,6 +13,7 @@ import android.view.View;
 import android.widget.ImageButton;
 import android.widget.TextView;
 
+import androidx.annotation.Nullable;
 import androidx.core.view.GestureDetectorCompat;
 import androidx.media3.common.C;
 import androidx.media3.exoplayer.SeekParameters;
@@ -483,6 +484,36 @@ public class CustomPlayerView extends PlayerView implements GestureDetector.OnGe
 
     public void setIconLock(boolean locked) {
         exoErrorMessage.setCompoundDrawablesWithIntrinsicBounds(locked ? R.drawable.ic_lock_24dp : R.drawable.ic_lock_open_24dp, 0, 0, 0);
+    }
+
+    /** A shape forced on the picture (width / height, e.g. 16 / 9f), or 0 for the video's own. */
+    private float forcedAspectRatio;
+    /** The video's own shape, as last reported by the player. */
+    private float videoAspectRatio;
+
+    @Override
+    protected void onContentAspectRatioChanged(@Nullable AspectRatioFrameLayout contentFrame, float contentAspectRatio) {
+        videoAspectRatio = contentAspectRatio;
+        super.onContentAspectRatioChanged(contentFrame, forcedAspectRatio > 0 ? forcedAspectRatio : contentAspectRatio);
+    }
+
+    /** Shows the picture in this shape (width / height), or in the video's own with 0. */
+    public void setForcedAspectRatio(float ratio) {
+        forcedAspectRatio = ratio;
+        final AspectRatioFrameLayout frame = findViewById(androidx.media3.ui.R.id.exo_content_frame);
+        final float shown = ratio > 0 ? ratio : videoAspectRatio;
+        if (frame != null && shown > 0) {
+            frame.setAspectRatio(shown);
+        }
+    }
+
+    public float getForcedAspectRatio() {
+        return forcedAspectRatio;
+    }
+
+    /** The shape the picture is shown in: the forced one, else the video's. */
+    public float getPictureAspectRatio() {
+        return forcedAspectRatio > 0 ? forcedAspectRatio : videoAspectRatio;
     }
 
     public void setScale(final float scale) {

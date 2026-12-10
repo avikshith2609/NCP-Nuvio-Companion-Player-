@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- NCP: what the viewer sees over the picture (details screen, content warnings, skip, picture panel) -->
+<resources>
+    <string name="title_episode">Saison %1$d · Épisode %2$d</string>
+    <string name="pause_watching">Vous regardez</string>
+    <string name="pause_left">%1$d min restantes</string>
+    <string name="pause_rating_imdb_description">Note IMDb %1$s</string>
+    <string name="pause_rating_critics">Score des critiques Rotten Tomatoes %1$d %%</string>
+    <string name="pause_rating_audience">Score du public Rotten Tomatoes %1$d %%</string>
+    <string name="pause_director">Réalisation :</string>
+    <string name="pause_created_by">Créée par :</string>
+    <string name="pause_starring">Avec :</string>
+    <string name="pause_runtime_hours">%1$d h %2$d min</string>
+    <string name="pause_runtime_minutes">%1$d min</string>
+    <plurals name="pause_seasons">
+        <item quantity="one">%d saison</item>
+        <item quantity="other">%d saisons</item>
+        <item quantity="many">%d saisons</item>
+    </plurals>
+    <string name="parental_nudity">Nudité</string>
+    <string name="parental_violence">Violence</string>
+    <string name="parental_profanity">Grossièretés</string>
+    <string name="parental_alcohol">Drogues et alcool</string>
+    <string name="parental_frightening">Scènes effrayantes</string>
+    <string name="parental_severity_severe">Fort</string>
+    <string name="parental_severity_moderate">Modéré</string>
+    <string name="parental_severity_mild">Léger</string>
+    <string name="skip_intro">Passer le générique</string>
+    <string name="skip_recap">Passer le récap</string>
+    <string name="skip_credits">Passer le générique de fin</string>
+    <string name="skip_preview">Passer l\'aperçu</string>
+    <string name="skipped_intro">Générique passé</string>
+    <string name="skipped_recap">Récap passé</string>
+    <string name="skipped_credits">Générique de fin passé</string>
+    <string name="skipped_preview">Aperçu passé</string>
+    <string name="ends_at">· fin à %s</string>
+    <string name="popup_picture">Image</string>
+    <string name="popup_zoom">Zoom</string>
+    <string name="picture_fit">Ajuster</string>
+    <string name="picture_fit_detail">Toute l\'image, dans sa forme d\'origine</string>
+    <string name="picture_fill">Remplir l\'écran</string>
+    <string name="picture_fill_detail">Sans bandes noires ; les bords sont coupés</string>
+    <string name="picture_stretch">Étirer</string>
+    <string name="picture_stretch_detail">Remplit l\'écran ; l\'image est étirée</string>
+    <string name="popup_picture_hint">Le zoom agrandit un peu l\'image, avec des bandes noires plus fines, sans l\'étirer. Une forme (16:9, 21:9…) affiche l\'image dans cette forme. Gardé pour cette vidéo.</string>
+</resources>

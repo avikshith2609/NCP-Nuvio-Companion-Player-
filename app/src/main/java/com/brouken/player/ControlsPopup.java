@@ -93,6 +93,33 @@ final class ControlsPopup {
         content.addView(row, rowParams());
     }
 
+    /**
+     * A choice that leaves the popup open, so that the next one can be tried right away (the picture
+     * formats): its check mark moves to it.
+     */
+    void addLiveOption(String label, String detail, boolean selected, Runnable onClick) {
+        addOption(label, detail, selected, onClick);
+        final LinearLayout row = (LinearLayout) content.getChildAt(content.getChildCount() - 1);
+        final ImageView check = (ImageView) row.getChildAt(0);
+        final TextView main = (TextView) ((LinearLayout) row.getChildAt(1)).getChildAt(0);
+        liveChecks.add(check);
+        liveLabels.add(main);
+        row.setOnClickListener(view -> {
+            for (ImageView other : liveChecks) {
+                other.setVisibility(View.INVISIBLE);
+            }
+            for (TextView other : liveLabels) {
+                other.setTypeface(Typeface.DEFAULT);
+            }
+            check.setVisibility(View.VISIBLE);
+            main.setTypeface(Typeface.DEFAULT_BOLD);
+            onClick.run();
+        });
+    }
+
+    private final java.util.ArrayList<ImageView> liveChecks = new java.util.ArrayList<>();
+    private final java.util.ArrayList<TextView> liveLabels = new java.util.ArrayList<>();
+
     /** An action (opens something else); the popup closes. */
     void addAction(String label, Runnable onClick) {
         final LinearLayout row = row();
