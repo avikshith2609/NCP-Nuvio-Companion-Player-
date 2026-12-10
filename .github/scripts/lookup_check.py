@@ -1,85 +1,144 @@
+# Port of TitleLookup.search (Kotlin) to check it against many international titles
 import json, re, sys, time, unicodedata, urllib.parse, urllib.request
 
-UA = "NCP/1.0 (https://github.com/avikshith2609/NCP-Nuvio-Companion-Player-) okhttp"
+APP = "NCP/1.0 (https://github.com/avikshith2609/NCP-Nuvio-Companion-Player-) okhttp"
+BROWSER = "Mozilla/5.0 (Linux; Android 16) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Mobile Safari/537.36"
 CINEMETA = "https://v3-cinemeta.strem.io"
+STOP = {"the", "a", "an", "and", "of", "part", "chapter"}
 
-def get(url, ua=UA):
+def get(url, ua=APP):
     try:
         req = urllib.request.Request(url, headers={"User-Agent": ua, "Accept": "application/json"})
         with urllib.request.urlopen(req, timeout=25) as r:
             return json.loads(r.read().decode("utf-8"))
     except Exception as e:
-        return {"__error": str(e)}
+        return None
 
-def norm(s, strip=False):
-    s = s.lower().replace("&", " and ")
-    if strip:
-        s = "".join(c for c in unicodedata.normalize("NFKD", s) if not unicodedata.combining(c))
+def norm(s):
+    s = unicodedata.normalize("NFKD", s.lower())
+    s = "".join(c for c in s if not unicodedata.category(c).startswith("M"))
+    s = s.replace("&", " and ")
     return re.sub(r"[^\w]+|_", " ", s).strip()
 
+def words(s):
+    return {w for w in norm(s).split(" ") if w and w not in STOP}
+
 def year_of(m):
-    r = str(m.get("releaseInfo") or m.get("year") or "")
-    g = re.match(r"(\d{4})", r)
+    g = re.match(r"(\d{4})", str(m.get("releaseInfo") or m.get("year") or ""))
     return int(g.group(1)) if g else None
 
-def lookup(title, year, series, strip=False):
-    t = "series" if series else "movie"
-    q = urllib.parse.quote(title)
-    d = get(f"{CINEMETA}/catalog/{t}/top/search={q}.json")
-    metas = [m for m in (d.get("metas") or []) if str(m.get("imdb_id") or m.get("id")).startswith("tt")]
-    want = norm(title, strip)
-    others = []
-    for m in metas:
-        n = norm(m.get("name") or "", strip)
-        y = year_of(m)
-        if n == want and (year is None or (y and abs(y - year) <= 1) or series or y is None):
-            return "catalog", m.get("imdb_id") or m.get("id"), m.get("name"), y
-        if n != want and len(others) < 3:
-            others.append(m.get("imdb_id") or m.get("id"))
-    for i in others:
-        mm = (get(f"{CINEMETA}/meta/{t}/{i}.json").get("meta") or {})
-        y = year_of(mm)
-        if norm(mm.get("name") or "", strip) == want and (year is None or y is None or series or abs(y - year) <= 1):
-            return "meta-top3", i, mm.get("name"), y
-    # IMDb suggestions
-    s = get("https://v3.sg.media-imdb.com/suggestion/x/" + urllib.parse.quote(title.lower()) + ".json", ua="Mozilla/5.0")
-    kinds = ("TV series", "TV mini-series") if series else ("feature", "TV movie")
-    names = [(x.get("id"), x.get("l"), x.get("y"), x.get("q")) for x in (s.get("d") or [])][:6]
-    for x in s.get("d") or []:
-        if not str(x.get("id", "")).startswith("tt") or x.get("q") not in kinds:
-            continue
-        if norm(x.get("l") or "", strip) == want and (year is None or x.get("y") is None or series or abs(x["y"] - year) <= 1):
-            return "imdb", x["id"], x.get("l"), x.get("y")
-    return "MISS", None, [(m.get("name"), year_of(m)) for m in metas[:4]], names
+def fits(y, wy, series):
+    if y is None or wy is None: return True
+    return y <= wy + 1 if series else abs(y - wy) <= 1
 
+def close(title, wy, series, cands):
+    ww = words(title); wj = norm(title).replace(" ", "")
+    if not ww: return None
+    for c in cands:
+        if fits(c[2], wy, series) and (norm(c[1]).replace(" ", "") == wj or words(c[1]) == ww): return c
+    if series or wy is None: return None
+    for c in cands:
+        if c[2] is None or abs(c[2] - wy) > 1: continue
+        o = words(c[1]); small, big = (ww, o) if len(ww) <= len(o) else (o, ww)
+        if small and small <= big and any(not w.isdigit() for w in small): return c
+    return None
+
+def full(t, i):
+    d = get(f"{CINEMETA}/meta/{t}/{i}.json")
+    return (d or {}).get("meta")
+
+def catalogue(title, wy, series, t):
+    d = get(f"{CINEMETA}/catalog/{t}/top/search={urllib.parse.quote(title)}.json") or {}
+    res = [m for m in (d.get("metas") or []) if str(m.get("imdb_id") or m.get("id")).startswith("tt")]
+    want = norm(title); name_only = []; prefix = None
+    for m in res:
+        n = norm(m.get("name") or ""); y = year_of(m)
+        same = wy is not None and y is not None and abs(y - wy) <= 1
+        if n == want:
+            if wy is None or same: return "catalog", m
+            if y is None or series: name_only.append(m)
+        elif not series and same and prefix is None and n and (want.startswith(n + " ") or n.startswith(want + " ")):
+            prefix = m
+    if prefix: return "prefix", prefix
+    if len(name_only) == 1: return "nameonly", name_only[0]
+    if len(name_only) > 1: return "AMBIGUOUS", None
+    checked = 0
+    for m in res:
+        if checked >= 3: break
+        if norm(m.get("name") or "") == want: continue
+        checked += 1
+        f = full(t, m.get("imdb_id") or m.get("id"))
+        if f and norm(f.get("name") or "") == want and fits(year_of(f), wy, series): return "meta-page", f
+    c = close(title, wy, series, [(m.get("imdb_id") or m.get("id"), m.get("name") or "", year_of(m)) for m in res])
+    if c: return "close", next(m for m in res if (m.get("imdb_id") or m.get("id")) == c[0])
+    return None, None
+
+def imdb(title, wy, series, t, ua):
+    d = get("https://v3.sg.media-imdb.com/suggestion/x/" + urllib.parse.quote(title.lower()) + ".json", ua)
+    if d is None: return "IMDB-BLOCKED", None
+    kinds = ("TV series", "TV mini-series") if series else ("feature", "TV movie")
+    cands = [(x["id"], x.get("l") or "", x.get("y")) for x in (d.get("d") or []) if str(x.get("id", "")).startswith("tt") and x.get("q") in kinds]
+    want = norm(title); how = "imdb-exact"
+    pick = next((c for c in cands if norm(c[1]) == want and fits(c[2], wy, series)), None)
+    if not pick:
+        pick = close(title, wy, series, cands); how = "imdb-close"
+    if not pick and not series and wy is not None and cands and cands[0][2] and abs(cands[0][2] - wy) <= 1:
+        pick = cands[0]; how = "imdb-aka"
+    if not pick: return None, None
+    f = full(t, pick[0])
+    return how, (f if f and (f.get("imdb_id") or f.get("id")) == pick[0] else {"id": pick[0], "name": pick[1], "releaseInfo": pick[2]})
+
+def search(title, year, series, ua):
+    t = "series" if series else "movie"
+    how, m = catalogue(title, year, series, t)
+    if m is not None or how == "AMBIGUOUS": return how, m
+    return imdb(title, year, series, t, ua)
+
+def find(title, year, series, ua=BROWSER):
+    how, m = search(title, year, series, ua)
+    if m is None and year is not None and not series:
+        how, m = search(f"{title} {year}", None, False, ua)
+        how = (how or "") + "+retry"
+    return how, m
+
+# (title as it might be sent, year, series, expected IMDb id or None)
 tests = [
-    ("Parasite", 2019, False), ("Spirited Away", 2001, False), ("Your Name.", 2016, False), ("RRR", 2022, False),
-    ("Pushpa 2: The Rule", 2024, False), ("Jawan", 2023, False), ("Animal", 2023, False), ("Stree 2", 2024, False),
-    ("Kalki 2898 AD", 2024, False), ("Dangal", 2016, False), ("3 Idiots", 2009, False),
-    ("Baahubali: The Beginning", 2015, False), ("K.G.F: Chapter 2", 2022, False), ("Kantara", 2022, False),
-    ("Society of the Snow", 2023, False), ("All Quiet on the Western Front", 2022, False),
-    ("Godzilla Minus One", 2023, False), ("Train to Busan", 2016, False), ("Amélie", 2001, False), ("Amelie", 2001, False),
-    ("Pan's Labyrinth", 2006, False), ("Laapataa Ladies", 2023, False), ("12th Fail", 2023, False),
-    ("Manjummel Boys", 2024, False), ("Leo", 2023, False), ("Vikram", 2022, False), ("The Handmaiden", 2016, False),
-    ("Oldboy", 2003, False), ("Crouching Tiger, Hidden Dragon", 2000, False), ("Perfect Days", 2023, False),
-    ("Lucky Baskhar", 2024, False), ("Sitaare Zameen Par", 2025, False), ("Coolie", 2025, False), ("War 2", 2025, False),
-    ("Saiyaara", 2025, False), ("Kantara: Chapter 1", 2025, False), ("Demon Slayer: Kimetsu no Yaiba Infinity Castle", 2025, False),
-    ("Chainsaw Man - The Movie: Reze Arc", 2025, False), ("The Boy and the Heron", 2023, False), ("Suzume", 2022, False),
-    ("Attack on Titan", None, True), ("Demon Slayer: Kimetsu no Yaiba", None, True), ("Squid Game", None, True),
-    ("Money Heist", None, True), ("Dark", None, True), ("Solo Leveling", None, True),
-    ("Frieren: Beyond Journey's End", None, True), ("Jujutsu Kaisen", None, True), ("Chainsaw Man", None, True),
-    ("Fool Night", None, True), ("Sacred Games", None, True), ("Mirzapur", None, True), ("Panchayat", None, True),
-    ("Scam 1992: The Harshad Mehta Story", None, True), ("The Family Man", None, True), ("Delhi Crime", None, True),
-    ("Lupin", None, True), ("Kingdom", None, True), ("Dan Da Dan", None, True), ("Spy x Family", None, True),
-    ("One-Punch Man", None, True), ("Shōgun", None, True), ("Shogun", None, True), ("Alice in Borderland", None, True),
-    ("Heeramandi: The Diamond Bazaar", None, True), ("Kota Factory", None, True), ("The Apothecary Diaries", None, True),
-    ("Kaiju No. 8", None, True), ("Blue Lock", None, True), ("Vinland Saga", None, True), ("Oshi no Ko", None, True),
-    ("Pokémon", None, True), ("When Life Gives You Tangerines", None, True), ("Culinary Class Wars", None, True),
-    ("Gyeongseong Creature", None, True), ("Moving", None, True), ("Rana Naidu", None, True), ("Paatal Lok", None, True),
+    ("Pushpa 2: The Rule", 2024, False, "tt16539454"), ("Pushpa: The Rule - Part 2", 2024, False, "tt16539454"),
+    ("Laapataa Ladies", 2023, False, "tt21626284"), ("Lost Ladies", 2023, False, "tt21626284"),
+    ("Kantara Chapter 1", 2025, False, "tt26439764"), ("Kantara: A Legend - Chapter 1", 2025, False, "tt26439764"),
+    ("Gisaengchung", 2019, False, "tt6751668"), ("Sen to Chihiro no kamikakushi", 2001, False, "tt0245429"),
+    ("Kimi no na wa.", 2016, False, "tt5311514"), ("Amelie", 2001, False, "tt0211915"),
+    ("Le fabuleux destin d'Amélie Poulain", 2001, False, "tt0211915"), ("La sociedad de la nieve", 2023, False, "tt16277242"),
+    ("Im Westen nichts Neues", 2022, False, "tt1016150"), ("Gojira -1.0", 2023, False, "tt23289160"),
+    ("Busanhaeng", 2016, False, "tt5700672"), ("Bahubali: The Beginning", 2015, False, "tt2631186"),
+    ("KGF Chapter 2", 2022, False, "tt10698680"), ("K.G.F. Chapter 2", 2022, False, "tt10698680"),
+    ("Kalki 2898-AD", 2024, False, "tt12735488"), ("Animal", 2023, False, "tt13751694"), ("Jawan", 2023, False, "tt15354916"),
+    ("Leo", 2023, False, "tt15654328"), ("Stree 2: Sarkate Ka Aatank", 2024, False, "tt27510174"),
+    ("Bhool Bhulaiyaa 3", 2024, False, None), ("Singham Again", 2024, False, None), ("Devara: Part 1", 2024, False, None),
+    ("Salaar: Part 1 - Ceasefire", 2023, False, None), ("Hanu-Man", 2024, False, None), ("Fighter", 2024, False, None),
+    ("Dunki", 2023, False, None), ("Pathaan", 2023, False, None), ("Tumbbad", 2018, False, None), ("Drishyam 2", 2022, False, None),
+    ("Demon Slayer: Kimetsu no Yaiba - The Movie: Infinity Castle", 2025, False, "tt32820897"),
+    ("Wonder Woman 1984", 2020, False, None), ("Blade Runner 2049", 2017, False, "tt1856101"), ("Dune: Part One", 2021, False, None),
+    ("Dan Da Dan", None, True, "tt30217403"), ("DAN DA DAN", None, True, "tt30217403"), ("Fool Night", None, True, "tt43613803"),
+    ("Shogun", 2024, True, None), ("Squid Game", None, True, "tt10919420"), ("Money Heist", None, True, "tt6468322"),
+    ("La Casa de Papel", None, True, None), ("Attack on Titan", None, True, "tt2560140"),
+    ("Frieren: Beyond Journey’s End", None, True, "tt22248376"), ("Spy×Family", None, True, "tt13706018"),
+    ("One Punch Man", None, True, "tt4508902"), ("Oshi No Ko", None, True, "tt21030032"), ("Re:ZERO -Starting Life in Another World-", None, True, None),
+    ("That Time I Got Reincarnated as a Slime", None, True, None), ("My Hero Academia", None, True, None), ("Naruto Shippuden", None, True, None),
+    ("Mirzapur", None, True, "tt6473300"), ("Panchayat", None, True, "tt12004706"), ("The Family Man", None, True, "tt9544034"),
+    ("Kota Factory", None, True, "tt9432978"), ("Gullak", None, True, None), ("Aspirants", None, True, None), ("Farzi", None, True, None),
+    ("Scam 1992", None, True, None), ("Lupin", None, True, "tt2531336"), ("Kingdom", None, True, "tt6611916"),
+    ("Crash Landing on You", None, True, None), ("Queen of Tears", None, True, None), ("Physical: 100", None, True, None),
+    ("The Glory", None, True, None), ("Narcos: Mexico", None, True, None), ("Elite", None, True, None),
 ]
-for strip in (False, True):
-    print("######## diacritics stripped:", strip)
-    for title, year, series in tests:
-        r = lookup(title, year, series, strip)
-        print(f"{r[0]:10} {title!r:48} -> {r[1]} {r[2]} {r[3]}")
-        time.sleep(0.15)
+print("IMDb with the app's user agent:", "ok" if get("https://v3.sg.media-imdb.com/suggestion/x/parasite.json", APP) else "BLOCKED")
+print("IMDb with a browser user agent:", "ok" if get("https://v3.sg.media-imdb.com/suggestion/x/parasite.json", BROWSER) else "BLOCKED")
+bad = 0
+for title, year, series, expect in tests:
+    how, m = find(title, year, series)
+    got = (m or {}).get("imdb_id") or (m or {}).get("id")
+    flag = "" if expect is None or got == expect else "   <-- expected " + expect
+    if flag: bad += 1
+    print(f"{str(how):18} {title!r:62} -> {got} {(m or {}).get('name')} {year_of(m or {})}{flag}")
+    time.sleep(0.1)
+print("wrong or missing:", bad)
