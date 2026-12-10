@@ -372,6 +372,10 @@ public class PlayerActivity extends Activity {
         coordinatorLayout = findViewById(R.id.coordinatorLayout);
         mAudioManager = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
         playerView = findViewById(R.id.video_view);
+        // The glass controls see the video through a copy of its surface (see GlassBackdrop)
+        GlassBackdrop.attach(playerView.getVideoSurfaceView());
+        // While the video reloads (subtitles added or re-timed), keep its picture instead of a black flash
+        playerView.setKeepContentOnPlayerReset(true);
         exoPlayPause = findViewById(R.id.exo_play_pause);
         loadingProgressBar = findViewById(R.id.loading);
 
@@ -547,7 +551,7 @@ public class PlayerActivity extends Activity {
         backButton = new ImageButton(this);
         backButton.setImageResource(R.drawable.ncp_back);
         backButton.setContentDescription(getString(R.string.button_back));
-        backButton.setBackground(GlassDrawable.clear(this, GlassDrawable.SHAPE_OVAL, 0));
+        backButton.setBackground(LiquidGlassDrawable.clear(this, GlassDrawable.SHAPE_OVAL, 0));
         GlassDrawable.makePressable(backButton);
         backButton.setScaleType(android.widget.ImageView.ScaleType.CENTER);
         backButton.setOnClickListener(view -> onBackPressed());
@@ -558,7 +562,7 @@ public class PlayerActivity extends Activity {
 
         // Media info panel: below the title, part of the controls, so it shows and hides with them
         mediaInfoView = new TextView(this);
-        mediaInfoView.setBackground(GlassDrawable.regular(this, GlassDrawable.SHAPE_ROUND_RECT, 16));
+        mediaInfoView.setBackground(LiquidGlassDrawable.regular(this, GlassDrawable.SHAPE_ROUND_RECT, 16));
         mediaInfoView.setTextColor(Color.WHITE);
         mediaInfoView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
         mediaInfoView.setLineSpacing(Utils.dpToPx(3), 1f);
@@ -1598,6 +1602,12 @@ public class PlayerActivity extends Activity {
                 mediaItemBuilder.setSubtitleConfigurations(Collections.singletonList(subtitle));
             }
             lastMediaItem = mediaItemBuilder.build();
+            if (reloadSelectId != null) {
+                // A reload was waiting for play: the subtitles are part of the new item already
+                pendingSubtitleId = reloadSelectId;
+                reloadSelectId = null;
+                reloadNotice = null;
+            }
             player.setMediaItem(lastMediaItem, mPrefs.getPosition());
 
             try {
@@ -2184,6 +2194,13 @@ public class PlayerActivity extends Activity {
                         }
                         autoSyncStateId = id;
                         autoSyncState = state;
+                        if (id.equals(onlineSyncId) && state != com.brouken.player.autosync.SubtitleAutoSync.STATE_IN_PROGRESS) {
+                            // Found online, not re-timed (already in time, or nothing to time it with):
+                            // loaded as it is
+                            onlineSyncId = null;
+                            reloadWithSubtitles(id, getString(R.string.subtitle_online_added));
+                            return;
+                        }
                         if (state == com.brouken.player.autosync.SubtitleAutoSync.STATE_NO_FIT) {
                             showNotice(getString(R.string.autosync_notice_no_fit));
                         } else if (state == com.brouken.player.autosync.SubtitleAutoSync.STATE_NO_REFERENCE) {
@@ -2235,6 +2252,10 @@ public class PlayerActivity extends Activity {
         if (index < 0 || lastMediaItem == null) {
             autoSyncStateId = selectedId;
             autoSyncState = com.brouken.player.autosync.SubtitleAutoSync.STATE_FAILED;
+            if (selectedId.equals(onlineSyncId)) {
+                onlineSyncId = null;
+                reloadWithSubtitles(selectedId, getString(R.string.subtitle_online_added));
+            }
             return;
         }
         final MediaItem.SubtitleConfiguration original = apiSubs.get(index);
@@ -2251,6 +2272,44 @@ public class PlayerActivity extends Activity {
         SubtitleDelayRenderer.setDelayUs(0);
         com.brouken.player.subtitle.SubtitleSpeed.reset();
 
+        final boolean online = selectedId.equals(onlineSyncId);
+        onlineSyncId = null;
+        reloadWithSubtitles(id, getString(online ? R.string.subtitle_online_synced
+                : id.equals(selectedId) ? R.string.autosync_done : R.string.autosync_done_other));
+    }
+
+    // ---- Reloading the video with new subtitles (the player can't add subtitles while it plays)
+
+    /** The subtitle to turn on at a reload that waits for play, and the note to show then. */
+    @Nullable
+    private String reloadSelectId;
+    @Nullable
+    private String reloadNotice;
+
+    /**
+     * Reloads the video where it is, with the subtitles of apiSubs and [selectId] on. While paused, it
+     * waits for play: as the video restarts an HDR picture dims and comes back, which is better hidden in
+     * the start of playback than shown on a still picture.
+     */
+    private void reloadWithSubtitles(String selectId, @Nullable String notice) {
+        if (player == null || lastMediaItem == null) {
+            return;
+        }
+        reloadSelectId = selectId;
+        reloadNotice = notice;
+        if (player.getPlayWhenReady()) {
+            applyReload();
+        }
+    }
+
+    private void applyReload() {
+        if (player == null || lastMediaItem == null || reloadSelectId == null) {
+            return;
+        }
+        final String id = reloadSelectId;
+        final String notice = reloadNotice;
+        reloadSelectId = null;
+        reloadNotice = null;
         final long position = player.getCurrentPosition();
         final boolean playWhenReady = player.getPlayWhenReady();
         lastMediaItem = lastMediaItem.buildUpon().setSubtitleConfigurations(new ArrayList<>(apiSubs)).build();
@@ -2258,7 +2317,9 @@ public class PlayerActivity extends Activity {
         player.setMediaItem(lastMediaItem, position);
         player.prepare();
         player.setPlayWhenReady(playWhenReady);
-        showNotice(getString(id.equals(selectedId) ? R.string.autosync_done : R.string.autosync_done_other));
+        if (notice != null) {
+            showNotice(notice);
+        }
     }
 
     /** The AutoSync line of the Subtitles panel, for the selected subtitle; null when it doesn't apply. */
@@ -2360,6 +2421,12 @@ public class PlayerActivity extends Activity {
                 .build());
     }
 
+    @Override
+    protected void onDestroy() {
+        GlassBackdrop.detach();
+        super.onDestroy();
+    }
+
     // ---- Notices: a small pill at the top right, for news about subtitles
 
     @Nullable
@@ -2381,7 +2448,7 @@ public class PlayerActivity extends Activity {
         }
         if (noticeView == null) {
             final TextView notice = new TextView(this);
-            notice.setBackground(GlassDrawable.regular(this, GlassDrawable.SHAPE_CAPSULE, 0));
+            notice.setBackground(LiquidGlassDrawable.regular(this, GlassDrawable.SHAPE_CAPSULE, 0));
             notice.setTextColor(Color.WHITE);
             notice.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
             notice.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
@@ -2467,7 +2534,7 @@ public class PlayerActivity extends Activity {
                 });
     }
 
-    /** Adds the subtitles found and reloads the video where it is, with the first one on. */
+    /** Adds the subtitles found; the first is timed to the video, then loaded and turned on. */
     private void addOnlineSubtitles(List<com.brouken.player.info.OnlineSubtitles.Found> found) {
         String firstId = null;
         for (int i = 0; i < found.size(); i++) {
@@ -2484,15 +2551,18 @@ public class PlayerActivity extends Activity {
                 firstId = id;
             }
         }
-        final long position = player.getCurrentPosition();
-        final boolean playWhenReady = player.getPlayWhenReady();
-        lastMediaItem = lastMediaItem.buildUpon().setSubtitleConfigurations(new ArrayList<>(apiSubs)).build();
-        pendingSubtitleId = firstId;
-        player.setMediaItem(lastMediaItem, position);
-        player.prepare();
-        player.setPlayWhenReady(playWhenReady);
-        showNotice(getString(R.string.subtitle_online_added));
+        if (autoSyncMediaPossible()) {
+            // Timed to the video first, then loaded with one reload (not one to add it and one to fix it)
+            onlineSyncId = firstId;
+            startAutoSync(firstId);
+        } else {
+            reloadWithSubtitles(firstId, getString(R.string.subtitle_online_added));
+        }
     }
+
+    /** The subtitle found online being timed before it's loaded. */
+    @Nullable
+    private String onlineSyncId;
 
     /** Turns on the subtitle with this format id, or turns subtitles off for "#none". */
     private void selectSubtitle(Tracks tracks, String id) {
@@ -3156,6 +3226,13 @@ public class PlayerActivity extends Activity {
             maybeAutoSyncSubtitle(tracks);
             // (picture-based subtitles are laid out over the picture only)
             updateSubtitleViewMargin();
+        }
+
+        @Override
+        public void onPlayWhenReadyChanged(boolean playWhenReady, int reason) {
+            if (playWhenReady && reloadSelectId != null) {
+                applyReload();
+            }
         }
 
         @Override
@@ -3937,9 +4014,9 @@ public class PlayerActivity extends Activity {
         }
         final int bottom = getResources().getDimensionPixelSize(R.dimen.ncp_dock_margin_bottom) + dockInsetBottom;
         Utils.setViewMargins(dock, dockInsetLeft + side, 0, dockInsetRight + side, bottom);
-        if (!(dock.getBackground() instanceof GlassDrawable)) {
+        if (!(dock.getBackground() instanceof LiquidGlassDrawable)) {
             // A floating glass platter for the time bar and the buttons
-            dock.setBackground(GlassDrawable.clear(this, GlassDrawable.SHAPE_ROUND_RECT,
+            dock.setBackground(LiquidGlassDrawable.clear(this, GlassDrawable.SHAPE_ROUND_RECT,
                     getResources().getConfiguration().smallestScreenWidthDp >= 600 ? 30 : 24));
         }
         dockSide = side;
@@ -3997,7 +4074,7 @@ public class PlayerActivity extends Activity {
             bubble.setTextColor(Color.WHITE);
             bubble.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
             bubble.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
-            bubble.setBackground(GlassDrawable.regular(this, GlassDrawable.SHAPE_CAPSULE, 0));
+            bubble.setBackground(LiquidGlassDrawable.regular(this, GlassDrawable.SHAPE_CAPSULE, 0));
             bubble.setPadding(Utils.dpToPx(14), Utils.dpToPx(6), Utils.dpToPx(14), Utils.dpToPx(7));
             bubble.setAlpha(0f);
             parent.addView(bubble, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
@@ -4303,7 +4380,7 @@ public class PlayerActivity extends Activity {
         hideParentalGuide();
         final LinearLayout container = new LinearLayout(this);
         container.setOrientation(LinearLayout.HORIZONTAL);
-        container.setBackground(GlassDrawable.regular(this, GlassDrawable.SHAPE_ROUND_RECT, 18));
+        container.setBackground(LiquidGlassDrawable.regular(this, GlassDrawable.SHAPE_ROUND_RECT, 18));
         container.setPadding(Utils.dpToPx(14), Utils.dpToPx(12), Utils.dpToPx(18), Utils.dpToPx(12));
         final View bar = new View(this);
         final android.graphics.drawable.GradientDrawable barShape = new android.graphics.drawable.GradientDrawable();
@@ -4919,7 +4996,7 @@ public class PlayerActivity extends Activity {
             button.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
             button.setGravity(android.view.Gravity.CENTER);
             button.setPadding(Math.round(22 * density), Math.round(12 * density), Math.round(22 * density), Math.round(12 * density));
-            button.setBackground(GlassDrawable.regular(this, GlassDrawable.SHAPE_CAPSULE, 0));
+            button.setBackground(LiquidGlassDrawable.regular(this, GlassDrawable.SHAPE_CAPSULE, 0));
             GlassDrawable.makePressable(button);
             button.setElevation(6 * density);
             button.setOnClickListener(view -> {
@@ -5033,7 +5110,7 @@ public class PlayerActivity extends Activity {
             pill.setTextColor(Color.WHITE);
             pill.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
             pill.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
-            pill.setBackground(GlassDrawable.regular(this, GlassDrawable.SHAPE_CAPSULE, 0));
+            pill.setBackground(LiquidGlassDrawable.regular(this, GlassDrawable.SHAPE_CAPSULE, 0));
             pill.setPadding(Utils.dpToPx(12), Utils.dpToPx(4), Utils.dpToPx(12), Utils.dpToPx(5));
             pill.setAlpha(0f);
             parent.addView(pill, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
@@ -5067,7 +5144,7 @@ public class PlayerActivity extends Activity {
         final int seekPadding = getResources().getDimensionPixelSize(R.dimen.ncp_seek_padding);
         final int gap = getResources().getDimensionPixelSize(R.dimen.ncp_center_gap);
 
-        exoPlayPause.setBackground(GlassDrawable.clear(this, GlassDrawable.SHAPE_OVAL, 0));
+        exoPlayPause.setBackground(LiquidGlassDrawable.clear(this, GlassDrawable.SHAPE_OVAL, 0));
         GlassDrawable.makePressable(exoPlayPause);
         exoPlayPause.setImageTintList(android.content.res.ColorStateList.valueOf(Color.WHITE));
         exoPlayPause.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
@@ -5087,7 +5164,7 @@ public class PlayerActivity extends Activity {
             final ImageButton button = (ImageButton) view;
             // Media3 puts its own icon on a plain rewind / forward button: use ours
             button.setImageResource(id == R.id.exo_rew ? R.drawable.ncp_replay_10 : R.drawable.ncp_forward_10);
-            button.setBackground(GlassDrawable.clear(this, GlassDrawable.SHAPE_OVAL, 0));
+            button.setBackground(LiquidGlassDrawable.clear(this, GlassDrawable.SHAPE_OVAL, 0));
             GlassDrawable.makePressable(button);
             // (Media3 still does the seeking: the touch listener only adds the animation)
             final boolean forward = id == R.id.exo_ffwd;

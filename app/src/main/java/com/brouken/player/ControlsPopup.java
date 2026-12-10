@@ -204,11 +204,17 @@ final class ControlsPopup {
         if (panel == null) {
             return;
         }
-        final boolean blurred = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && crossWindowBlur();
-        panel.setBackgroundDrawable(GlassDrawable.frosted(context, GlassDrawable.SHAPE_ROUND_RECT, 26, blurred));
-        if (blurred) {
-            // The picture behind, blurred by the system: frosted glass
-            panel.setBackgroundBlurRadius(dp(40));
+        if (LiquidGlassDrawable.supported()) {
+            // Android 13+: NCP's own Liquid Glass, which sees the video behind (no system blur, which
+            // would also take the video out of the display's HDR mode while the panel shows)
+            panel.setBackgroundDrawable(LiquidGlassDrawable.frosted(context, GlassDrawable.SHAPE_ROUND_RECT, 26));
+        } else {
+            final boolean blurred = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && crossWindowBlur();
+            panel.setBackgroundDrawable(GlassDrawable.frosted(context, GlassDrawable.SHAPE_ROUND_RECT, 26, blurred));
+            if (blurred) {
+                // The picture behind, blurred by the system: frosted glass
+                panel.setBackgroundBlurRadius(dp(40));
+            }
         }
         panel.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);
         final WindowManager.LayoutParams params = panel.getAttributes();

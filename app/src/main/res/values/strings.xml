@@ -180,6 +180,7 @@
     <string name="pref_subtitle_online">Find English subtitles online</string>
     <string name="pref_subtitle_online_summary">When a video from Nuvio has no English subtitles in text (only picture-based ones, like the PGS subtitles of Blu-rays, which can\'t be restyled, or none at all), English subtitles are fetched from OpenSubtitles, the source Nuvio uses too, turned on, and timed to the video by Auto sync.</string>
     <string name="subtitle_online_added">English subtitles found online</string>
+    <string name="subtitle_online_synced">English subtitles found online and synced</string>
     <string name="subtitle_online_name">English (OpenSubtitles)</string>
     <string name="subtitle_online_name_more">English (OpenSubtitles) %1$d</string>
     <string name="pref_subtitle_auto_english_summary">When a video starts, an English subtitle is turned on, SRT first. A subtitle you pick in the player is kept for that video.</string>
