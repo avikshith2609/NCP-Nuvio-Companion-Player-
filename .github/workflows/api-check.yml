@@ -1,6 +1,6 @@
 name: API check (diagnostics)
 
-# One-off: how well the title lookup finds international films and shows
+# One-off: localized details without a key (Stremio's TMDB addon)
 on:
   push:
     branches: [diagnostics]
@@ -9,6 +9,25 @@ jobs:
   check:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - name: Lookup
-        run: python3 .github/scripts/lookup_check.py
+      - name: TMDB addon
+        run: |
+          B=https://94c8cb9f702d-tmdb-addon.baby-beamup.club
+          echo "== manifest"; curl -s -m 25 -w '\nHTTP %{http_code}\n' $B/manifest.json | head -c 600; echo
+          for cfg in '%7B%22language%22%3A%22es-ES%22%7D' 'language=es-ES' 'es-ES'; do
+            for path in meta/series/tt5753856.json meta/movie/tt1856101.json; do
+              echo "== $cfg $path"
+              curl -s -m 25 -w '\nHTTP %{http_code}\n' "$B/$cfg/$path" | python3 -c '
+          import sys,json
+          raw=sys.stdin.read(); body,_,code=raw.rpartition("\n")
+          print(code.strip())
+          try:
+              m=json.loads(body.rsplit("\n",1)[0] if not body.strip().startswith("{") else body).get("meta") or {}
+              print("  name:", m.get("name"), "| desc:", (m.get("description") or "")[:120])
+              print("  genres:", m.get("genres") or m.get("genre"), "| logo:", m.get("logo"))
+              v=m.get("videos") or []
+              print("  videos:", len(v), (v[10].get("name"), (v[10].get("overview") or v[10].get("description") or "")[:80]) if len(v)>10 else "")
+          except Exception as e:
+              print("  ", body[:200])
+          '
+            done
+          done
