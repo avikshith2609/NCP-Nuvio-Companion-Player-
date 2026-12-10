@@ -1032,7 +1032,7 @@ public class PlayerActivity extends Activity {
         // the glass sees the same picture meanwhile
         final GlassBackdrop backdrop = GlassBackdrop.current();
         if (backdrop != null) {
-            backdrop.hold(bitmap);
+            backdrop.hold(resumeStillTimeout, bitmap);
         }
         // in case the video doesn't come back (an error), not for ever
         playerView.postDelayed(resumeStillTimeout, 8000);
@@ -1048,7 +1048,7 @@ public class PlayerActivity extends Activity {
         }
         final GlassBackdrop backdrop = GlassBackdrop.current();
         if (backdrop != null) {
-            backdrop.release();
+            backdrop.release(resumeStillTimeout);
         }
         still.animate().alpha(0f).setDuration(180).withEndAction(() -> {
             if (still.getParent() instanceof ViewGroup) {
@@ -4607,6 +4607,7 @@ public class PlayerActivity extends Activity {
         updateLoadingScreen();
         final FrameLayout screen = loadingScreen;
         if (screen.getVisibility() != View.VISIBLE) {
+            screen.post(this::holdLoadingBackdrop);
             // (the play and back/forward 10 s buttons would sit on the logo)
             final View center = findViewById(R.id.exo_center_controls);
             if (center != null) {
@@ -4661,6 +4662,62 @@ public class PlayerActivity extends Activity {
             title.setText(mediaTitle != null && !mediaTitle.title.isEmpty() ? mediaTitle.title : displayTitle);
             title.setVisibility(title.getText() != null && title.getText().length() > 0 ? View.VISIBLE : View.GONE);
         }
+        if (screen.getVisibility() == View.VISIBLE) {
+            // (the artwork or the logo arrived)
+            screen.post(this::holdLoadingBackdrop);
+        }
+    }
+
+    /**
+     * The glass sees the video, which the loading screen covers (black with the artwork before the first
+     * picture, the stalled picture dimmed later): while it shows, the glass is given a picture of it
+     * instead, so that the controls bend and blur the artwork like they do the video.
+     */
+    private void holdLoadingBackdrop() {
+        final FrameLayout screen = loadingScreen;
+        final GlassBackdrop glass = GlassBackdrop.current();
+        if (screen == null || glass == null || screen.getVisibility() != View.VISIBLE || !LiquidGlassDrawable.supported()) {
+            return;
+        }
+        if (screen.getWidth() <= 0 || screen.getHeight() <= 0) {
+            // Just shown, not laid out yet: as it will be (it fills the player)
+            final View parent = (View) screen.getParent();
+            if (parent == null || parent.getWidth() <= 0 || parent.getHeight() <= 0) {
+                return;
+            }
+            screen.measure(View.MeasureSpec.makeMeasureSpec(parent.getWidth(), View.MeasureSpec.EXACTLY),
+                    View.MeasureSpec.makeMeasureSpec(parent.getHeight(), View.MeasureSpec.EXACTLY));
+            screen.layout(0, 0, parent.getWidth(), parent.getHeight());
+        }
+        final int scale = 3;
+        final android.graphics.Bitmap picture;
+        try {
+            picture = android.graphics.Bitmap.createBitmap(Math.max(16, screen.getWidth() / scale),
+                    Math.max(16, screen.getHeight() / scale), android.graphics.Bitmap.Config.ARGB_8888);
+        } catch (OutOfMemoryError e) {
+            return;
+        }
+        final int[] screenOnScreen = new int[2];
+        screen.getLocationOnScreen(screenOnScreen);
+        final android.graphics.Canvas canvas = new android.graphics.Canvas(picture);
+        canvas.drawColor(Color.BLACK);
+        canvas.scale(picture.getWidth() / (float) screen.getWidth(), picture.getHeight() / (float) screen.getHeight());
+        // The video under it, when there's a picture (the stream stalls)
+        final android.graphics.Bitmap video = frameRendered && !glass.isHeldBy(loadingScreen) ? glass.frame() : null;
+        if (video != null && glass.surfaceWidth() > 0 && glass.surfaceHeight() > 0) {
+            final float left = glass.surfaceLeft() - screenOnScreen[0];
+            final float top = glass.surfaceTop() - screenOnScreen[1];
+            canvas.drawBitmap(video, null, new android.graphics.RectF(left, top, left + glass.surfaceWidth(),
+                    top + glass.surfaceHeight()), new android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG));
+        }
+        try {
+            // (its content at full opacity, whatever its fade)
+            screen.draw(canvas);
+        } catch (RuntimeException e) {
+            // (a hardware bitmap can't be drawn here: the glass keeps the video)
+            return;
+        }
+        glass.hold(loadingScreen, picture, screenOnScreen[0], screenOnScreen[1], screen.getWidth(), screen.getHeight());
     }
 
     private void hideLoadingScreen() {
@@ -4671,6 +4728,10 @@ public class PlayerActivity extends Activity {
         final View center = findViewById(R.id.exo_center_controls);
         if (center != null) {
             center.setVisibility(View.VISIBLE);
+        }
+        final GlassBackdrop glass = GlassBackdrop.current();
+        if (glass != null) {
+            glass.release(screen);
         }
         screen.animate().cancel();
         screen.animate().alpha(0f).setDuration(250).withEndAction(() -> {

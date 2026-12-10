@@ -56,7 +56,12 @@ public final class GlassBackdrop {
     private long version;
     /** Bumped when the copies go out of date, so that a copy made before can't come back. */
     private int generation;
-    /** A picture standing in for the video (the frame it was left on, while it starts again). */
+    /**
+     * What a picture standing in for the video belongs to (the frame it was left on while it starts
+     * again, the loading screen), or null.
+     */
+    @Nullable
+    private Object holder;
     private boolean held;
     /** Where the copied surface was on screen, and its size, when the frame was copied. */
     private final int[] surfaceOnScreen = new int[2];
@@ -92,6 +97,7 @@ public final class GlassBackdrop {
     public void clear() {
         generation++;
         held = false;
+        holder = null;
         frame = null;
         version++;
         notifyListeners();
@@ -99,30 +105,47 @@ public final class GlassBackdrop {
 
     /**
      * Shows {@code still} (a copy of the whole video surface) to the glass instead of the video, which
-     * isn't drawing yet: the glass then matches the picture on screen. {@link #release()} goes back.
+     * isn't drawing yet: the glass then matches the picture on screen. {@link #release(Object)} goes back.
      */
-    public void hold(Bitmap still) {
+    public void hold(Object owner, Bitmap still) {
         final SurfaceView view = surface;
         if (view == null) {
             return;
         }
+        final int[] location = new int[2];
+        view.getLocationOnScreen(location);
+        hold(owner, still, location[0], location[1], view.getWidth(), view.getHeight());
+    }
+
+    /** Like {@link #hold(Object, Bitmap)}, for a picture of what's on screen in the given rectangle. */
+    public void hold(Object owner, Bitmap still, int left, int top, int width, int height) {
+        if (width <= 0 || height <= 0) {
+            return;
+        }
         generation++;
         held = true;
-        view.getLocationOnScreen(surfaceOnScreen);
-        surfaceWidth = view.getWidth();
-        surfaceHeight = view.getHeight();
+        holder = owner;
+        surfaceOnScreen[0] = left;
+        surfaceOnScreen[1] = top;
+        surfaceWidth = width;
+        surfaceHeight = height;
         frame = still;
         version++;
         notifyListeners();
     }
 
-    /** The video is drawing again: copy it. */
-    public void release() {
-        if (!held) {
+    /** The picture of {@code owner} is no longer on screen: copy the video again. */
+    public void release(Object owner) {
+        if (!held || holder != owner) {
             return;
         }
         held = false;
+        holder = null;
         request();
+    }
+
+    public boolean isHeldBy(Object owner) {
+        return held && holder == owner;
     }
 
     private void notifyListeners() {
