@@ -2107,7 +2107,7 @@ public class PlayerActivity extends Activity {
                 && mPrefs.mediaUri.getScheme() != null && mPrefs.mediaUri.getScheme().toLowerCase(Locale.ROOT).startsWith("http");
     }
 
-    /** The id of the selected text track, or null. */
+    /** The id of the selected text track ("sub:2" for one sent by the app or found online), or null. */
     @Nullable
     private static String selectedTextTrackId(Tracks tracks) {
         for (Tracks.Group group : tracks.getGroups()) {
@@ -2116,11 +2116,27 @@ public class PlayerActivity extends Activity {
             }
             for (int i = 0; i < group.length; i++) {
                 if (group.isTrackSelected(i)) {
-                    return group.getTrackFormat(i).id;
+                    return subtitleId(group.getTrackFormat(i).id);
                 }
             }
         }
         return null;
+    }
+
+    /**
+     * A subtitle's id as NCP gave it: the player prefixes the ids of subtitles loaded from outside the
+     * video with their source's number ("3:sub:2"), which is taken off ("sub:2"). Other ids as they are.
+     */
+    @Nullable
+    static String subtitleId(@Nullable String formatId) {
+        if (formatId == null) {
+            return null;
+        }
+        final int at = formatId.indexOf(API_SUB_ID_PREFIX);
+        if (at > 0 && formatId.substring(0, at).matches("(\\d+:)+")) {
+            return formatId.substring(at);
+        }
+        return formatId;
     }
 
     /** A subtitle sent by the app was turned on (by NCP or by hand): sync it once. */
@@ -2170,6 +2186,13 @@ public class PlayerActivity extends Activity {
                         }
                         autoSyncStateId = id;
                         autoSyncState = state;
+                        if (state == com.brouken.player.autosync.SubtitleAutoSync.STATE_NO_FIT) {
+                            showNotice(getString(R.string.autosync_notice_no_fit));
+                        } else if (state == com.brouken.player.autosync.SubtitleAutoSync.STATE_NO_REFERENCE) {
+                            showNotice(getString(R.string.autosync_notice_no_reference));
+                        } else if (state == com.brouken.player.autosync.SubtitleAutoSync.STATE_FAILED) {
+                            showNotice(getString(R.string.autosync_notice_failed));
+                        }
                     }
 
                     @Override
@@ -2237,7 +2260,7 @@ public class PlayerActivity extends Activity {
         player.setMediaItem(lastMediaItem, position);
         player.prepare();
         player.setPlayWhenReady(playWhenReady);
-        Utils.showText(playerView, getString(id.equals(selectedId) ? R.string.autosync_done : R.string.autosync_done_other), 2500);
+        showNotice(getString(id.equals(selectedId) ? R.string.autosync_done : R.string.autosync_done_other));
     }
 
     /** The AutoSync line of the Subtitles panel, for the selected subtitle; null when it doesn't apply. */
@@ -2339,6 +2362,66 @@ public class PlayerActivity extends Activity {
                 .build());
     }
 
+    // ---- Notices: a small pill at the top right, for news about subtitles
+
+    @Nullable
+    private TextView noticeView;
+    private final Runnable noticeHide = () -> {
+        if (noticeView != null) {
+            noticeView.animate().alpha(0f).setDuration(300).withEndAction(() -> {
+                if (noticeView != null) {
+                    noticeView.setVisibility(View.GONE);
+                }
+            }).start();
+        }
+    };
+
+    /** Shows [text] for a few seconds in the top right corner, out of the way of the picture. */
+    private void showNotice(String text) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && isInPictureInPictureMode()) {
+            return;
+        }
+        if (noticeView == null) {
+            final TextView notice = new TextView(this);
+            notice.setBackgroundResource(R.drawable.ncp_message_background);
+            notice.setTextColor(Color.WHITE);
+            notice.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+            notice.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+            notice.setPadding(Utils.dpToPx(14), Utils.dpToPx(8), Utils.dpToPx(14), Utils.dpToPx(8));
+            notice.setMaxWidth(Utils.dpToPx(360));
+            final android.graphics.drawable.Drawable icon = androidx.core.content.ContextCompat.getDrawable(this,
+                    R.drawable.exo_ic_subtitle_on);
+            if (icon != null) {
+                icon.mutate().setTint(Color.WHITE);
+                icon.setBounds(0, 0, Utils.dpToPx(18), Utils.dpToPx(18));
+                notice.setCompoundDrawablesRelative(icon, null, null, null);
+                notice.setCompoundDrawablePadding(Utils.dpToPx(8));
+            }
+            notice.setGravity(android.view.Gravity.CENTER_VERTICAL);
+            notice.setVisibility(View.GONE);
+            ((ViewGroup) findViewById(android.R.id.content)).addView(notice, new FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+                    android.view.Gravity.TOP | android.view.Gravity.END));
+            noticeView = notice;
+        }
+        final TextView notice = noticeView;
+        final FrameLayout.LayoutParams params = (FrameLayout.LayoutParams) notice.getLayoutParams();
+        params.topMargin = windowInsetTop + Utils.dpToPx(24);
+        params.setMarginEnd(dockInsetRight + Utils.dpToPx(24));
+        notice.setLayoutParams(params);
+        notice.setText(text);
+        notice.bringToFront();
+        notice.removeCallbacks(noticeHide);
+        notice.animate().cancel();
+        if (notice.getVisibility() != View.VISIBLE) {
+            notice.setAlpha(0f);
+            notice.setTranslationY(-Utils.dpToPx(8));
+            notice.setVisibility(View.VISIBLE);
+        }
+        notice.animate().alpha(1f).translationY(0f).setDuration(250).start();
+        notice.postDelayed(noticeHide, 4000);
+    }
+
     // ---- English subtitles from the internet
 
     /** Video already checked for (or given) subtitles from the internet. */
@@ -2410,7 +2493,7 @@ public class PlayerActivity extends Activity {
         player.setMediaItem(lastMediaItem, position);
         player.prepare();
         player.setPlayWhenReady(playWhenReady);
-        Utils.showText(playerView, getString(R.string.subtitle_online_added), 2500);
+        showNotice(getString(R.string.subtitle_online_added));
     }
 
     /** Turns on the subtitle with this format id, or turns subtitles off for "#none". */
@@ -2427,7 +2510,8 @@ public class PlayerActivity extends Activity {
                 continue;
             }
             for (int i = 0; i < group.length; i++) {
-                if (id.equals(group.getTrackFormat(i).id)) {
+                final String formatId = group.getTrackFormat(i).id;
+                if (id.equals(formatId) || subtitleId(id).equals(subtitleId(formatId))) {
                     if (!group.isTrackSelected(i)) {
                         player.setTrackSelectionParameters(player.getTrackSelectionParameters().buildUpon()
                                 .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)

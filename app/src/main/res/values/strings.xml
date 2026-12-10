@@ -116,6 +116,9 @@
     <string name="autosync_no_fit">Doesn\'t match this video: try another subtitle</string>
     <string name="autosync_failed">Couldn\'t sync · tap to try again</string>
     <string name="autosync_done">Subtitles synced with the video</string>
+    <string name="autosync_notice_no_fit">Auto sync: these subtitles don\'t match this video</string>
+    <string name="autosync_notice_no_reference">Auto sync: no built-in subtitles to sync with</string>
+    <string name="autosync_notice_failed">Auto sync couldn\'t sync these subtitles</string>
     <string name="autosync_done_other">Synced: switched to a subtitle that matches this video</string>
     <string name="pref_subtitle_auto_sync">Auto sync subtitles</string>
     <string name="pref_subtitle_auto_sync_summary">Subtitles from Nuvio are matched to the subtitles built into the video and their timing is fixed (Nuvio\'s Auto Sync). Needs a video with built-in subtitles.</string>
