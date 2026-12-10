@@ -1,6 +1,6 @@
 name: API check (diagnostics)
 
-# One-off: parents guide and age rating for Fool Night (tt43613803)
+# One-off: how well the title lookup finds international films and shows
 on:
   push:
     branches: [diagnostics]
@@ -9,13 +9,6 @@ jobs:
   check:
     runs-on: ubuntu-latest
     steps:
-      - name: Parents guide, certificates, Cinemeta meta
-        run: |
-          for id in tt43613803; do
-            echo "== parentsGuide"
-            curl -s -m 25 -A "okhttp/5.5.0" -H 'Accept: application/json' -w '\nHTTP %{http_code}\n' https://api.tiffara.com/titles/$id/parentsGuide | tail -c 1500
-            echo "== certificates"
-            curl -s -m 25 -A "okhttp/5.5.0" -H 'Accept: application/json' -w '\nHTTP %{http_code}\n' https://api.tiffara.com/titles/$id/certificates | tail -c 1500
-            echo "== cinemeta meta"
-            curl -s -m 25 https://v3-cinemeta.strem.io/meta/series/$id.json | python3 -c 'import json,sys; m=json.load(sys.stdin).get("meta") or {}; print({k: m.get(k) for k in ("id","imdb_id","name","releaseInfo","year","logo","background","imdbRating","genres","cast","writer","director")}); print([ (v.get("season"),v.get("episode"),v.get("name")) for v in (m.get("videos") or [])][:12])'
-          done
+      - uses: actions/checkout@v4
+      - name: Lookup
+        run: python3 .github/scripts/lookup_check.py
