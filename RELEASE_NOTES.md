@@ -1,4 +1,5 @@
 ### What's new
+- **Sharp app icon at any size:** the glass ring, play button and bead are now drawn as shapes instead of a scaled picture, so their edges no longer look jagged on the home screen.
 - **Android TV version:** the same APK now works properly on Android TV, Google TV and Fire TV, and knows which it's on: a TV layout inside the safe area, remote navigation everywhere (focused buttons lift and glow, glass rings on the dock buttons, highlighted rows in the panels), OK to skip intros, Back closes the controls before leaving, HDMI audio passthrough (shown in the media info), native Dolby Vision where the TV supports it, and frame rate matching on by default. Touch-only items are hidden. Open it from NuvioTV with the player set to External.
 - **Glass TV banner** in the TV launcher.
 - **Liquid Glass setting:** turn the bending glass off on slower devices (drawn glass instead).
