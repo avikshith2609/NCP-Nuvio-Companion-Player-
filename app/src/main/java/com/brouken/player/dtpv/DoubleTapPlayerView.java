@@ -134,12 +134,26 @@ public class DoubleTapPlayerView extends CustomPlayerView {
     protected void onSizeChanged(int w, int h, int oldw, int oldh) {
         super.onSizeChanged(w, h, oldw, oldh);
         gripGuard.setBand(GripGuard.bandFor(getResources(), w), w);
+        // A tap moves less than the system's touch slop; a fingertip touches less than 13 mm across
+        gripGuard.setTouchLimits(android.view.ViewConfiguration.get(getContext()).getScaledTouchSlop(),
+                13f * getResources().getDisplayMetrics().xdpi / 25.4f);
     }
 
     @Override
     public boolean onTouchEvent(MotionEvent ev) {
         final MotionEvent filtered = gripGuard.filter(ev);
         if (filtered == null) {
+            // A quick tap at the edge: shows or hides the controls like any tap
+            final MotionEvent[] tap = gripGuard.takeTap();
+            if (tap != null) {
+                try {
+                    handleTouchEvent(tap[0]);
+                    handleTouchEvent(tap[1]);
+                } finally {
+                    tap[0].recycle();
+                    tap[1].recycle();
+                }
+            }
             return true;
         }
         try {
