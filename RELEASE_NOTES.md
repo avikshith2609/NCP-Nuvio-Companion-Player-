@@ -1,4 +1,5 @@
 ### What's new
+- **One reload for a subtitle found online:** after a subtitle found online was timed and loaded, Auto sync timed it a second time, switched subtitles ("Synced: switched to a subtitle that matches this video") and reloaded the video again, showing the logo screen over the film. It's now timed once, with a single reload.
 - **Same glass from the first moment:** for the split second before the first picture (and before the loading screen), the controls showed the old drawn glass, then switched. They now show the same Liquid Glass from the start.
 - **Glass while loading:** while a video loads (the artwork and logo), the controls were plain drawn glass, as the glass sees only the video and there's none yet. The glass now sees the loading screen, so the dock and buttons bend and blur the artwork just like the video.
 - **Pause screen sooner:** it now comes up after 7 seconds paused instead of 10.

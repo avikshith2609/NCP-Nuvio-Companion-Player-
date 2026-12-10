@@ -2476,16 +2476,25 @@ public class PlayerActivity extends Activity {
         if (!autoSyncPossible() || tracks.isEmpty()) {
             return;
         }
-        if (!mPrefs.mediaUri.equals(autoSyncUri)) {
-            autoSyncUri = mPrefs.mediaUri;
-            autoSyncDone.clear();
-            autoSyncStateId = null;
-        }
+        forgetAutoSyncOfOtherVideo();
         final String id = selectedTextTrackId(tracks);
         if (id == null || !id.startsWith(API_SUB_ID_PREFIX) || autoSyncDone.contains(id)) {
             return;
         }
         startAutoSync(id);
+    }
+
+    /**
+     * A new video: the subtitles synced for the last one are forgotten. (Also when a sync starts by
+     * itself: a subtitle found online is synced before any other was, and forgetting it at the reload
+     * that follows synced it a second time, which switched subtitles and reloaded the video again.)
+     */
+    private void forgetAutoSyncOfOtherVideo() {
+        if (mPrefs.mediaUri != null && !mPrefs.mediaUri.equals(autoSyncUri)) {
+            autoSyncUri = mPrefs.mediaUri;
+            autoSyncDone.clear();
+            autoSyncStateId = null;
+        }
     }
 
     /** Syncs the subtitle with this id ("sub:3") to the video, in the background. */
@@ -2494,6 +2503,7 @@ public class PlayerActivity extends Activity {
         if (index < 0 || mPrefs.mediaUri == null) {
             return;
         }
+        forgetAutoSyncOfOtherVideo();
         autoSyncDone.add(id);
         if (subtitleAutoSync == null) {
             subtitleAutoSync = new com.brouken.player.autosync.SubtitleAutoSync(this);
@@ -3576,14 +3586,20 @@ public class PlayerActivity extends Activity {
         public void onTracksChanged(@NonNull Tracks tracks) {
             keepSubtitleButtonEnabled();
             restoreAudio(tracks);
+            boolean selecting = false;
             if (pendingSubtitleId != null && !tracks.isEmpty()) {
                 final String id = pendingSubtitleId;
                 pendingSubtitleId = null;
                 selectSubtitle(tracks, id);
+                selecting = true;
             }
             autoSelectSubtitle(tracks);
             maybeFindSubtitlesOnline(tracks);
-            maybeAutoSyncSubtitle(tracks);
+            if (!selecting) {
+                // (after a reload, these tracks still show the subtitle selected before it: the next
+                // call has the right one)
+                maybeAutoSyncSubtitle(tracks);
+            }
             // (picture-based subtitles are laid out over the picture only)
             updateSubtitleViewMargin();
         }
