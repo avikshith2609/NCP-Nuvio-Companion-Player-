@@ -1,4 +1,5 @@
 ### What's new
+- **Pause screen sooner:** it now comes up after 7 seconds paused instead of 10.
 - **Audio language kept:** the audio picked in the Audio panel (Japanese for an anime, say) no longer goes back to English when the video reloads (after a subtitle is found online or timed by Auto sync) or when you come back to NCP. NCP also remembers it for the show or film: the next episodes start in that language.
 - **Glass gestures:** the double tap to seek disc and its "+10 s", the 2× label when holding, and the time shown when swiping to seek are now the same real glass as the controls, showing the video behind them.
 - **No flicker on the pause screen:** a second after the pause screen came up, the screen briefly flickered as if the video was about to resume. The artwork now drifts very slowly while the pause screen shows (as on Apple TV), which keeps the display from switching to its idle mode, and the controls can no longer pop up underneath it by themselves.

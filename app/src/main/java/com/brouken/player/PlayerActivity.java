@@ -4912,12 +4912,12 @@ public class PlayerActivity extends Activity {
 
     // ---- Pause screen ("You're watching"), as in streaming apps
 
-    private static final long PAUSE_SCREEN_DELAY_MS = 10_000;
+    private static final long PAUSE_SCREEN_DELAY_MS = 7_000;
     @Nullable
     private View pauseScreen;
     private final Runnable pauseScreenShow = this::showPauseScreen;
 
-    /** After 10 s paused, the controls give way to the pause screen. */
+    /** After 7 s paused, the controls give way to the pause screen. */
     private void schedulePauseScreen() {
         playerView.removeCallbacks(pauseScreenShow);
         if (player != null && haveMedia && !player.isPlaying() && player.getPlaybackState() == Player.STATE_READY
