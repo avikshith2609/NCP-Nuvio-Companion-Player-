@@ -1,4 +1,5 @@
 ### What's new
+- **Same glass from the first moment:** for the split second before the first picture (and before the loading screen), the controls showed the old drawn glass, then switched. They now show the same Liquid Glass from the start.
 - **Glass while loading:** while a video loads (the artwork and logo), the controls were plain drawn glass, as the glass sees only the video and there's none yet. The glass now sees the loading screen, so the dock and buttons bend and blur the artwork just like the video.
 - **Pause screen sooner:** it now comes up after 7 seconds paused instead of 10.
 - **Audio language kept:** the audio picked in the Audio panel (Japanese for an anime, say) no longer goes back to English when the video reloads (after a subtitle is found online or timed by Auto sync) or when you come back to NCP. NCP also remembers it for the show or film: the next episodes start in that language.

@@ -171,6 +171,11 @@ public final class GlassBackdrop {
         current = null;
     }
 
+    /** The video is on a SurfaceView that can be copied (not a TextureView). */
+    public boolean hasSurface() {
+        return surface != null;
+    }
+
     /** The latest copy, or null when there's none (no video yet, or copying isn't possible). */
     @Nullable
     public Bitmap frame() {

@@ -207,8 +207,12 @@ public class LiquidGlassDrawable extends Drawable {
             backdrop.addListener(onFrame);
             backdrop.request();
         }
-        if (!supported() || frame == null || host == null || !canvas.isHardwareAccelerated()
-                || getBounds().width() <= 0 || getBounds().height() <= 0 || backdrop.surfaceWidth() <= 0) {
+        // No picture yet (the video hasn't started, or it's coming back): the glass over black, as the
+        // screen is, rather than the drawn glass (which looked like another design for a moment)
+        final boolean overBlack = frame == null && backdrop != null && backdrop.hasSurface();
+        if (!supported() || (frame == null && !overBlack) || host == null || !canvas.isHardwareAccelerated()
+                || getBounds().width() <= 0 || getBounds().height() <= 0
+                || (frame != null && backdrop.surfaceWidth() <= 0)) {
             fallback.draw(canvas);
             return;
         }
@@ -222,7 +226,7 @@ public class LiquidGlassDrawable extends Drawable {
     }
 
     @RequiresApi(Build.VERSION_CODES.TIRAMISU)
-    private void drawGlass(Canvas canvas, GlassBackdrop backdrop, Bitmap frame, View host) {
+    private void drawGlass(Canvas canvas, GlassBackdrop backdrop, @Nullable Bitmap frame, View host) {
         final Rect bounds = getBounds();
         final int width = bounds.width();
         final int height = bounds.height();
@@ -244,9 +248,11 @@ public class LiquidGlassDrawable extends Drawable {
         renderNode.setPosition(0, 0, width + 2 * margin, height + 2 * margin);
         final RecordingCanvas recording = renderNode.beginRecording();
         recording.drawColor(Color.BLACK);
-        matrix.setScale(backdrop.surfaceWidth() / (float) frame.getWidth(), backdrop.surfaceHeight() / (float) frame.getHeight());
-        matrix.postTranslate(backdrop.surfaceLeft() - left + margin, backdrop.surfaceTop() - top + margin);
-        recording.drawBitmap(frame, matrix, bitmapPaint);
+        if (frame != null) {
+            matrix.setScale(backdrop.surfaceWidth() / (float) frame.getWidth(), backdrop.surfaceHeight() / (float) frame.getHeight());
+            matrix.postTranslate(backdrop.surfaceLeft() - left + margin, backdrop.surfaceTop() - top + margin);
+            recording.drawBitmap(frame, matrix, bitmapPaint);
+        }
         renderNode.endRecording();
 
         // Pressed: the full liquid press; focused (TV remote): lit, less bent
