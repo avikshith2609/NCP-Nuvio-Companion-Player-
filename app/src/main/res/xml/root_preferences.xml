@@ -51,6 +51,17 @@
             app:title="@string/pref_loading_logo" />
 
         <SwitchPreferenceCompat
+            app:key="pauseRatings"
+            app:defaultValue="true"
+            app:summary="@string/pref_pause_ratings_summary"
+            app:title="@string/pref_pause_ratings" />
+
+        <EditTextPreference
+            app:key="mdblistKey"
+            app:dependency="pauseRatings"
+            app:title="@string/pref_mdblist_key" />
+
+        <SwitchPreferenceCompat
             app:key="parentalGuide"
             app:defaultValue="true"
             app:summary="@string/pref_parental_guide_summary"

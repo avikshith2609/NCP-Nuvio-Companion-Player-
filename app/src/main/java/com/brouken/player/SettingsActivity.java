@@ -132,6 +132,21 @@ public class SettingsActivity extends AppCompatActivity {
                 }
             }
 
+            // MDBList key: never shown in the summary, only whether it's set
+            androidx.preference.EditTextPreference preferenceMdbList = findPreference(Prefs.PREF_KEY_MDBLIST_KEY);
+            if (preferenceMdbList != null) {
+                preferenceMdbList.setSummaryProvider(preference -> {
+                    final String key = ((androidx.preference.EditTextPreference) preference).getText();
+                    return getString(key == null || key.trim().isEmpty()
+                            ? R.string.pref_mdblist_key_summary_empty : R.string.pref_mdblist_key_summary_set);
+                });
+                preferenceMdbList.setOnBindEditTextListener(editText -> {
+                    editText.setSingleLine(true);
+                    editText.setInputType(android.text.InputType.TYPE_CLASS_TEXT
+                            | android.text.InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD);
+                });
+            }
+
             Preference preferenceAutoPiP = findPreference("autoPiP");
             if (preferenceAutoPiP != null) {
                 preferenceAutoPiP.setEnabled(Utils.isPiPSupported(this.getContext()));

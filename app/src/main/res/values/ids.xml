@@ -3,6 +3,8 @@
     <item name="ncp_pause_title" type="id"/>
     <item name="ncp_pause_detail" type="id"/>
     <item name="ncp_pause_meta" type="id"/>
+    <item name="ncp_pause_logo" type="id"/>
+    <item name="ncp_pause_ratings" type="id"/>
     <item name="ncp_loading_backdrop" type="id"/>
     <item name="ncp_loading_shade" type="id"/>
     <item name="ncp_loading_logo" type="id"/>

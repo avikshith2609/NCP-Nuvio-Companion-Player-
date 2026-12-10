@@ -68,6 +68,8 @@ class Prefs {
     private static final String PREF_KEY_SUBTITLE_AUTO_SYNC = "subtitleAutoSync";
     private static final String PREF_KEY_PARENTAL_GUIDE = "parentalGuide";
     private static final String PREF_KEY_LOADING_LOGO = "loadingLogo";
+    private static final String PREF_KEY_PAUSE_RATINGS = "pauseRatings";
+    public static final String PREF_KEY_MDBLIST_KEY = "mdblistKey";
     private static final String PREF_KEY_LANGUAGE_AUDIO = "languageAudio";
     private static final String PREF_KEY_SUBTITLE_STYLE_EMBEDDED = "subtitleStyleEmbedded";
     private static final String PREF_KEY_SUBTITLE_STYLE_BOLD = "subtitleStyleBold";
@@ -129,6 +131,10 @@ class Prefs {
     public boolean parentalGuide = true;
     /** The title's logo while the stream loads. */
     public boolean loadingLogo = true;
+    /** IMDb and Rotten Tomatoes ratings on the pause screen. */
+    public boolean pauseRatings = true;
+    /** The user's MDBList API key, for the Rotten Tomatoes scores (empty: IMDb only). */
+    public String mdblistKey = "";
     public String languageAudio = TRACK_DEVICE;
     public boolean subtitleStyleEmbedded = true;
     public boolean subtitleStyleBold = false;
@@ -233,6 +239,11 @@ class Prefs {
         subtitleAutoSync = mSharedPreferences.getBoolean(PREF_KEY_SUBTITLE_AUTO_SYNC, subtitleAutoSync);
         parentalGuide = mSharedPreferences.getBoolean(PREF_KEY_PARENTAL_GUIDE, parentalGuide);
         loadingLogo = mSharedPreferences.getBoolean(PREF_KEY_LOADING_LOGO, loadingLogo);
+        pauseRatings = mSharedPreferences.getBoolean(PREF_KEY_PAUSE_RATINGS, pauseRatings);
+        mdblistKey = mSharedPreferences.getString(PREF_KEY_MDBLIST_KEY, "");
+        if (mdblistKey == null) {
+            mdblistKey = "";
+        }
         languageAudio = mSharedPreferences.getString(PREF_KEY_LANGUAGE_AUDIO, languageAudio);
         subtitleStyleEmbedded = mSharedPreferences.getBoolean(PREF_KEY_SUBTITLE_STYLE_EMBEDDED, subtitleStyleEmbedded);
         subtitleStyleBold = mSharedPreferences.getBoolean(PREF_KEY_SUBTITLE_STYLE_BOLD, subtitleStyleBold);
