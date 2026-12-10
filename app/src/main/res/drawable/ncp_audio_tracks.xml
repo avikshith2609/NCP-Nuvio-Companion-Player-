@@ -1,13 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Audio track: sound level bars -->
+<!-- Audio track: a waveform (NCP's own icon set: rounded lines, as the glass controls) -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"
     android:viewportWidth="24"
     android:viewportHeight="24">
     <path
-        android:pathData="M4,10.5v3M8,7v10M12,4v16M16,7.5v9M20,10.5v3"
+        android:pathData="M4,10.6v2.8M7.6,8v8M11.2,4.8v14.4M14.8,7.4v9.2M18.4,9.6v4.8M21.4,11.2v1.6"
         android:strokeColor="#FFFFFFFF"
-        android:strokeWidth="2"
-        android:strokeLineCap="round" />
+        android:strokeWidth="2.0"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
 </vector>

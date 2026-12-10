@@ -547,24 +547,22 @@ public class PlayerActivity extends Activity {
         backButton = new ImageButton(this);
         backButton.setImageResource(R.drawable.ncp_back);
         backButton.setContentDescription(getString(R.string.button_back));
-        backButton.setBackgroundResource(R.drawable.ncp_center_glow);
+        backButton.setBackground(GlassDrawable.clear(this, GlassDrawable.SHAPE_OVAL, 0));
+        GlassDrawable.makePressable(backButton);
         backButton.setScaleType(android.widget.ImageView.ScaleType.CENTER);
         backButton.setOnClickListener(view -> onBackPressed());
-        centerView.addView(backButton, new FrameLayout.LayoutParams(Utils.dpToPx(48), Utils.dpToPx(48),
+        centerView.addView(backButton, new FrameLayout.LayoutParams(Utils.dpToPx(46), Utils.dpToPx(46),
                 android.view.Gravity.TOP | android.view.Gravity.START));
         backButton.addOnLayoutChangeListener((v, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) ->
                 positionMediaInfo());
 
         // Media info panel: below the title, part of the controls, so it shows and hides with them
         mediaInfoView = new TextView(this);
-        final android.graphics.drawable.GradientDrawable mediaInfoBackground = new android.graphics.drawable.GradientDrawable();
-        mediaInfoBackground.setColor(0x8C000000);
-        mediaInfoBackground.setCornerRadius(Utils.dpToPx(8));
-        mediaInfoView.setBackground(mediaInfoBackground);
+        mediaInfoView.setBackground(GlassDrawable.regular(this, GlassDrawable.SHAPE_ROUND_RECT, 16));
         mediaInfoView.setTextColor(Color.WHITE);
         mediaInfoView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
         mediaInfoView.setLineSpacing(Utils.dpToPx(3), 1f);
-        mediaInfoView.setPadding(Utils.dpToPx(10), Utils.dpToPx(7), Utils.dpToPx(12), Utils.dpToPx(7));
+        mediaInfoView.setPadding(Utils.dpToPx(14), Utils.dpToPx(10), Utils.dpToPx(16), Utils.dpToPx(10));
         mediaInfoView.setVisibility(View.GONE);
         // Keeps the content warnings below the stats panel as it appears or changes size
         mediaInfoView.addOnLayoutChangeListener((v, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) -> {
@@ -2383,11 +2381,11 @@ public class PlayerActivity extends Activity {
         }
         if (noticeView == null) {
             final TextView notice = new TextView(this);
-            notice.setBackgroundResource(R.drawable.ncp_message_background);
+            notice.setBackground(GlassDrawable.regular(this, GlassDrawable.SHAPE_CAPSULE, 0));
             notice.setTextColor(Color.WHITE);
             notice.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
             notice.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
-            notice.setPadding(Utils.dpToPx(14), Utils.dpToPx(8), Utils.dpToPx(14), Utils.dpToPx(8));
+            notice.setPadding(Utils.dpToPx(16), Utils.dpToPx(10), Utils.dpToPx(18), Utils.dpToPx(10));
             notice.setMaxWidth(Utils.dpToPx(360));
             final android.graphics.drawable.Drawable icon = androidx.core.content.ContextCompat.getDrawable(this,
                     R.drawable.exo_ic_subtitle_on);
@@ -3939,6 +3937,11 @@ public class PlayerActivity extends Activity {
         }
         final int bottom = getResources().getDimensionPixelSize(R.dimen.ncp_dock_margin_bottom) + dockInsetBottom;
         Utils.setViewMargins(dock, dockInsetLeft + side, 0, dockInsetRight + side, bottom);
+        if (!(dock.getBackground() instanceof GlassDrawable)) {
+            // A floating glass platter for the time bar and the buttons
+            dock.setBackground(GlassDrawable.clear(this, GlassDrawable.SHAPE_ROUND_RECT,
+                    getResources().getConfiguration().smallestScreenWidthDp >= 600 ? 30 : 24));
+        }
         dockSide = side;
         layoutSkipButton();
     }
@@ -3994,7 +3997,7 @@ public class PlayerActivity extends Activity {
             bubble.setTextColor(Color.WHITE);
             bubble.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
             bubble.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
-            bubble.setBackgroundResource(R.drawable.ncp_message_background);
+            bubble.setBackground(GlassDrawable.regular(this, GlassDrawable.SHAPE_CAPSULE, 0));
             bubble.setPadding(Utils.dpToPx(14), Utils.dpToPx(6), Utils.dpToPx(14), Utils.dpToPx(7));
             bubble.setAlpha(0f);
             parent.addView(bubble, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
@@ -4300,9 +4303,11 @@ public class PlayerActivity extends Activity {
         hideParentalGuide();
         final LinearLayout container = new LinearLayout(this);
         container.setOrientation(LinearLayout.HORIZONTAL);
+        container.setBackground(GlassDrawable.regular(this, GlassDrawable.SHAPE_ROUND_RECT, 18));
+        container.setPadding(Utils.dpToPx(14), Utils.dpToPx(12), Utils.dpToPx(18), Utils.dpToPx(12));
         final View bar = new View(this);
         final android.graphics.drawable.GradientDrawable barShape = new android.graphics.drawable.GradientDrawable();
-        barShape.setColor(0xFF2EC4D6);
+        barShape.setColor(0xE6FFFFFF);
         barShape.setCornerRadius(Utils.dpToPx(2));
         bar.setBackground(barShape);
         container.addView(bar, new LinearLayout.LayoutParams(Utils.dpToPx(3), ViewGroup.LayoutParams.MATCH_PARENT));
@@ -4318,9 +4323,9 @@ public class PlayerActivity extends Activity {
             badge.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
             badge.setLetterSpacing(0.04f);
             final android.graphics.drawable.GradientDrawable outline = new android.graphics.drawable.GradientDrawable();
-            outline.setColor(0x4D000000);
-            outline.setStroke(Utils.dpToPx(1), 0xD9FFFFFF);
-            outline.setCornerRadius(Utils.dpToPx(3));
+            outline.setColor(0x1FFFFFFF);
+            outline.setStroke(Utils.dpToPx(1), 0xB3FFFFFF);
+            outline.setCornerRadius(Utils.dpToPx(6));
             badge.setBackground(outline);
             badge.setPadding(Utils.dpToPx(7), Utils.dpToPx(1), Utils.dpToPx(7), Utils.dpToPx(2));
             badge.setAlpha(0f);
@@ -4345,7 +4350,6 @@ public class PlayerActivity extends Activity {
             final TextView row = new TextView(this);
             row.setText(text);
             row.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
-            row.setShadowLayer(10f, 0f, 1f, 0xB3000000);
             row.setPadding(0, Utils.dpToPx(1), 0, Utils.dpToPx(1));
             row.setAlpha(0f);
             // Own width, not the column's default MATCH_PARENT: next to the WRAP_CONTENT age badge, the
@@ -4915,12 +4919,8 @@ public class PlayerActivity extends Activity {
             button.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
             button.setGravity(android.view.Gravity.CENTER);
             button.setPadding(Math.round(22 * density), Math.round(12 * density), Math.round(22 * density), Math.round(12 * density));
-            final android.graphics.drawable.GradientDrawable background = new android.graphics.drawable.GradientDrawable();
-            background.setColor(0xEB101826);
-            background.setCornerRadius(24 * density);
-            background.setStroke(Math.max(1, Math.round(density)), 0x73FFFFFF);
-            button.setBackground(new android.graphics.drawable.RippleDrawable(
-                    android.content.res.ColorStateList.valueOf(0x33FFFFFF), background, null));
+            button.setBackground(GlassDrawable.regular(this, GlassDrawable.SHAPE_CAPSULE, 0));
+            GlassDrawable.makePressable(button);
             button.setElevation(6 * density);
             button.setOnClickListener(view -> {
                 if (skipButtonSegment != null) {
@@ -5033,7 +5033,7 @@ public class PlayerActivity extends Activity {
             pill.setTextColor(Color.WHITE);
             pill.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
             pill.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
-            pill.setBackgroundResource(R.drawable.ncp_message_background);
+            pill.setBackground(GlassDrawable.regular(this, GlassDrawable.SHAPE_CAPSULE, 0));
             pill.setPadding(Utils.dpToPx(12), Utils.dpToPx(4), Utils.dpToPx(12), Utils.dpToPx(5));
             pill.setAlpha(0f);
             parent.addView(pill, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
@@ -5059,7 +5059,7 @@ public class PlayerActivity extends Activity {
         playerView.postDelayed(seekAmountHide, 900);
     }
 
-    /** Round centre buttons: a white play/pause disc between translucent back/forward 10 s discs. */
+    /** Round centre buttons: clear glass circles for play/pause and back/forward 10 s. */
     private void styleCenterControls() {
         final int playSize = getResources().getDimensionPixelSize(R.dimen.ncp_play_size);
         final int playPadding = getResources().getDimensionPixelSize(R.dimen.ncp_play_padding);
@@ -5067,7 +5067,8 @@ public class PlayerActivity extends Activity {
         final int seekPadding = getResources().getDimensionPixelSize(R.dimen.ncp_seek_padding);
         final int gap = getResources().getDimensionPixelSize(R.dimen.ncp_center_gap);
 
-        exoPlayPause.setBackgroundResource(R.drawable.ncp_center_glow);
+        exoPlayPause.setBackground(GlassDrawable.clear(this, GlassDrawable.SHAPE_OVAL, 0));
+        GlassDrawable.makePressable(exoPlayPause);
         exoPlayPause.setImageTintList(android.content.res.ColorStateList.valueOf(Color.WHITE));
         exoPlayPause.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
         exoPlayPause.setPadding(playPadding, playPadding, playPadding, playPadding);
@@ -5086,7 +5087,8 @@ public class PlayerActivity extends Activity {
             final ImageButton button = (ImageButton) view;
             // Media3 puts its own icon on a plain rewind / forward button: use ours
             button.setImageResource(id == R.id.exo_rew ? R.drawable.ncp_replay_10 : R.drawable.ncp_forward_10);
-            button.setBackgroundResource(R.drawable.ncp_center_glow);
+            button.setBackground(GlassDrawable.clear(this, GlassDrawable.SHAPE_OVAL, 0));
+            GlassDrawable.makePressable(button);
             // (Media3 still does the seeking: the touch listener only adds the animation)
             final boolean forward = id == R.id.exo_ffwd;
             button.setOnTouchListener((v, event) -> {

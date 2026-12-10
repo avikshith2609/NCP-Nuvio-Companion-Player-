@@ -2,20 +2,20 @@
 <!-- Tablets: a bigger dock, lifted off the bottom edge where the hands hold the device. The side
      margins (clear of the grip zones) are set at run time from the window width. -->
 <resources xmlns:tools="http://schemas.android.com/tools">
-    <dimen name="exo_styled_progress_margin_bottom" tools:keep="@dimen/exo_styled_progress_margin_bottom">56dp</dimen>
+    <dimen name="exo_styled_progress_margin_bottom" tools:keep="@dimen/exo_styled_progress_margin_bottom">64dp</dimen>
     <dimen name="exo_styled_bottom_bar_height" tools:keep="@dimen/exo_styled_bottom_bar_height">230dp</dimen>
 
-    <dimen name="ncp_dock_height">112dp</dimen>
+    <dimen name="ncp_dock_height">120dp</dimen>
     <dimen name="ncp_dock_margin_bottom">40dp</dimen>
     <dimen name="ncp_dock_margin_side">24dp</dimen>
-    <dimen name="ncp_dock_padding_h">12dp</dimen>
-    <dimen name="ncp_dock_buttons_margin_bottom">8dp</dimen>
+    <dimen name="ncp_dock_padding_h">18dp</dimen>
+    <dimen name="ncp_dock_buttons_margin_bottom">12dp</dimen>
     <dimen name="ncp_timebar_height">36dp</dimen>
     <dimen name="ncp_time_margin_top">30dp</dimen>
     <dimen name="ncp_time_width">74dp</dimen>
     <dimen name="ncp_play_size">96dp</dimen>
-    <dimen name="ncp_play_padding">14dp</dimen>
+    <dimen name="ncp_play_padding">28dp</dimen>
     <dimen name="ncp_seek_size">72dp</dimen>
-    <dimen name="ncp_seek_padding">13dp</dimen>
+    <dimen name="ncp_seek_padding">19dp</dimen>
     <dimen name="ncp_center_gap">32dp</dimen>
 </resources>

@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Subtitles off (NCP's own icon set: rounded lines, as the glass controls) -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:pathData="M6.60,5.80H17.40A3,3 0 0 1 20.40,8.80V15.20A3,3 0 0 1 17.40,18.20H6.60A3,3 0 0 1 3.60,15.20V8.80A3,3 0 0 1 6.60,5.80Z"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="1.9"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    <path
+        android:pathData="M7.2,11.2H8.8M12.6,11.2H16.8M7.2,14.8H12.6M16.4,14.8H16.8"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="1.9"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+</vector>

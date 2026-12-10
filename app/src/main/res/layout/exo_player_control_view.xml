@@ -34,6 +34,7 @@
         android:layoutDirection="ltr">
 
       <TextView android:id="@+id/exo_position"
+            android:fontFeatureSettings="tnum"
           style="@style/ExoStyledControls.TimeText.Position"
           android:textSize="13sp"
           android:includeFontPadding="false"/>
@@ -41,6 +42,7 @@
     </LinearLayout>
 
     <TextView android:id="@+id/exo_duration"
+            android:fontFeatureSettings="tnum"
         style="@style/ExoStyledControls.TimeText.Duration"
         android:layout_gravity="top|end"
         android:layout_marginTop="@dimen/ncp_time_margin_top"
@@ -55,13 +57,13 @@
         android:layout_marginLeft="@dimen/ncp_time_width"
         android:layout_marginRight="@dimen/ncp_time_width"
         android:layout_marginBottom="@dimen/exo_styled_progress_margin_bottom"
-        app:bar_height="4dp"
+        app:bar_height="5dp"
         app:bar_gravity="center"
         app:touch_target_height="@dimen/ncp_timebar_height"
-        app:played_color="#FF2EC4D6"
+        app:played_color="#FFFFFFFF"
         app:scrubber_color="#FFFFFFFF"
-        app:buffered_color="#66FFFFFF"
-        app:unplayed_color="#33FFFFFF"
+        app:buffered_color="#59FFFFFF"
+        app:unplayed_color="#2EFFFFFF"
         app:scrubber_enabled_size="@dimen/exo_styled_progress_enabled_thumb_size"
         app:scrubber_dragged_size="@dimen/exo_styled_progress_dragged_thumb_size"
         app:ad_marker_width="@dimen/marker_width"/>

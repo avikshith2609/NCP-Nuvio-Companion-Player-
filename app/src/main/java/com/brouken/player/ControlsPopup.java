@@ -1,5 +1,7 @@
 package com.brouken.player;
 
+import android.app.Activity;
+import android.app.Dialog;
 import android.content.Context;
 import android.content.res.ColorStateList;
 import android.graphics.Color;
@@ -11,6 +13,11 @@ import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.Window;
+import android.view.WindowInsets;
+import android.view.WindowInsetsController;
+import android.view.WindowManager;
+import android.os.Build;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.PopupWindow;
@@ -20,8 +27,10 @@ import android.widget.TextView;
 import java.util.Locale;
 
 /**
- * Popup of the player controls (audio, subtitles, speed): a rounded panel in the dock's style that
- * opens just above the button that opened it, within the dock's width.
+ * Popup of the player controls (audio, subtitles, speed): a glass panel that opens just above the
+ * button that opened it, within the dock's width. It is a window of its own, so that on Android 12 and
+ * later the system blurs the picture behind it (frosted glass, as Apple's regular Liquid Glass for
+ * panels with text); elsewhere it's a darker glass.
  */
 final class ControlsPopup {
 
@@ -33,17 +42,18 @@ final class ControlsPopup {
 
     private static final int TEXT = Color.WHITE;
     private static final int TEXT_DIM = 0x99FFFFFF;
-    private static final int ACCENT = 0xFF9BE7F0;
+    /** Links and actions, as Apple's blue on dark glass. */
+    private static final int ACCENT = 0xFF4DA3FF;
 
     private final Context context;
     private final LinearLayout content;
-    private PopupWindow window;
+    private Dialog window;
 
     ControlsPopup(Context context) {
         this.context = context;
         content = new LinearLayout(context);
         content.setOrientation(LinearLayout.VERTICAL);
-        content.setPadding(0, dp(8), 0, dp(8));
+        content.setPadding(0, dp(10), 0, dp(10));
     }
 
     void addHeader(String text) {
@@ -145,9 +155,10 @@ final class ControlsPopup {
 
     void addDivider() {
         final View divider = new View(context);
-        divider.setBackgroundColor(0x14FFFFFF);
-        final LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(1));
-        params.setMargins(dp(12), dp(6), dp(12), dp(6));
+        divider.setBackgroundColor(0x1FFFFFFF);
+        final LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                Math.max(1, dp(1) / 2));
+        params.setMargins(dp(18), dp(8), dp(18), dp(8));
         content.addView(divider, params);
     }
 
@@ -158,36 +169,91 @@ final class ControlsPopup {
     void show(View anchor, View bounds, PopupWindow.OnDismissListener onDismiss) {
         final View root = anchor.getRootView();
         final boolean large = context.getResources().getConfiguration().smallestScreenWidthDp >= 600;
-        final int width = Math.min(dp(large ? 360 : 320), Math.max(bounds.getWidth(), dp(260)));
+        final int width = Math.min(dp(large ? 380 : 330), Math.max(bounds.getWidth(), dp(260)));
         final int maxHeight = Math.round(root.getHeight() * 0.62f);
 
         final ScrollView scroll = new ScrollView(context);
         scroll.setVerticalScrollBarEnabled(false);
+        scroll.setOverScrollMode(View.OVER_SCROLL_NEVER);
         scroll.addView(content, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         content.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
                 View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
         final int height = Math.min(content.getMeasuredHeight(), maxHeight);
 
-        final GradientDrawable background = new GradientDrawable();
-        background.setColor(0xF2101826);
-        background.setCornerRadius(dp(20));
-        background.setStroke(dp(1), 0x1AFFFFFF);
-
-        window = new PopupWindow(scroll, width, height, true);
-        window.setBackgroundDrawable(background);
-        window.setOutsideTouchable(true);
-        window.setElevation(dp(16));
-        window.setOnDismissListener(onDismiss);
-
         final int[] anchorLocation = new int[2];
-        anchor.getLocationInWindow(anchorLocation);
+        anchor.getLocationOnScreen(anchorLocation);
         final int[] boundsLocation = new int[2];
-        bounds.getLocationInWindow(boundsLocation);
+        bounds.getLocationOnScreen(boundsLocation);
+        final int[] rootLocation = new int[2];
+        root.getLocationOnScreen(rootLocation);
         int x = anchorLocation[0] + anchor.getWidth() / 2 - width / 2;
         x = Math.max(boundsLocation[0], Math.min(x, boundsLocation[0] + bounds.getWidth() - width));
-        x = Math.max(dp(8), Math.min(x, root.getWidth() - width - dp(8)));
-        final int y = Math.max(dp(8), boundsLocation[1] - height - dp(10));
-        window.showAtLocation(anchor, Gravity.NO_GRAVITY, x, y);
+        x = Math.max(rootLocation[0] + dp(8), Math.min(x, rootLocation[0] + root.getWidth() - width - dp(8)));
+        final int y = Math.max(rootLocation[1] + dp(8), boundsLocation[1] - height - dp(12));
+
+        final Dialog dialog = new Dialog(context, R.style.NcpGlassPanel);
+        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
+        dialog.setContentView(scroll, new ViewGroup.LayoutParams(width, height));
+        dialog.setCanceledOnTouchOutside(true);
+        dialog.setOnDismissListener(d -> {
+            if (onDismiss != null) {
+                onDismiss.onDismiss();
+            }
+        });
+        final Window panel = dialog.getWindow();
+        if (panel == null) {
+            return;
+        }
+        final boolean blurred = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && crossWindowBlur();
+        panel.setBackgroundDrawable(GlassDrawable.frosted(context, GlassDrawable.SHAPE_ROUND_RECT, 26, blurred));
+        if (blurred) {
+            // The picture behind, blurred by the system: frosted glass
+            panel.setBackgroundBlurRadius(dp(40));
+        }
+        panel.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);
+        final WindowManager.LayoutParams params = panel.getAttributes();
+        params.gravity = Gravity.TOP | Gravity.LEFT;
+        params.x = x;
+        params.y = y;
+        params.width = width;
+        params.height = height;
+        params.dimAmount = 0f;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            params.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            params.setFitInsetsTypes(0);
+        }
+        panel.setAttributes(params);
+        panel.setElevation(dp(10));
+        // Not focusable while it shows, so the system bars stay hidden (the player is full screen)
+        panel.setFlags(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE, WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE);
+        window = dialog;
+        dialog.show();
+        hideSystemBars(panel);
+        panel.clearFlags(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE);
+    }
+
+    private boolean crossWindowBlur() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
+            return false;
+        }
+        final WindowManager manager = context.getSystemService(WindowManager.class);
+        return manager != null && manager.isCrossWindowBlurEnabled();
+    }
+
+    @SuppressWarnings("deprecation")
+    private void hideSystemBars(Window panel) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            final WindowInsetsController controller = panel.getInsetsController();
+            if (controller != null) {
+                controller.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+                controller.hide(WindowInsets.Type.systemBars());
+            }
+        } else if (context instanceof Activity) {
+            panel.getDecorView().setSystemUiVisibility(
+                    ((Activity) context).getWindow().getDecorView().getSystemUiVisibility());
+        }
     }
 
     void dismiss() {
@@ -202,7 +268,7 @@ final class ControlsPopup {
         row.setGravity(Gravity.CENTER_VERTICAL);
         row.setMinimumHeight(dp(48));
         row.setPadding(dp(12), dp(8), dp(16), dp(8));
-        row.setBackground(ripple(dp(12)));
+        row.setBackground(ripple(dp(14)));
         row.setClickable(true);
         row.setFocusable(true);
         return row;
@@ -218,10 +284,12 @@ final class ControlsPopup {
     private TextView roundButton(String symbol) {
         final TextView button = text(symbol, 20, TEXT, false);
         button.setGravity(Gravity.CENTER);
+        // A plain fill, not glass: no glass on glass (the panel is glass)
         final GradientDrawable circle = new GradientDrawable();
         circle.setShape(GradientDrawable.OVAL);
-        circle.setColor(0x1FFFFFFF);
-        button.setBackground(new RippleDrawable(ColorStateList.valueOf(0x40FFFFFF), circle, null));
+        circle.setColor(0x26FFFFFF);
+        button.setBackground(new RippleDrawable(ColorStateList.valueOf(0x33FFFFFF), circle, null));
+        GlassDrawable.makePressable(button);
         button.setClickable(true);
         button.setFocusable(true);
         return button;

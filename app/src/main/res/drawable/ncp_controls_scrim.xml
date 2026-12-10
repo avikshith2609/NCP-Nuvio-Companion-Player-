@@ -1,20 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Behind the controls, as in streaming apps: a light dim, deep gradients at the top (title) and the
-     bottom (time bar and buttons, which float over it without a panel) -->
+<!-- Behind the controls: the dimming layer Apple recommends under clear glass over video (about a
+     third), deeper at the top for the title; the glass platter at the bottom brings its own contrast -->
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
     <item>
         <shape android:shape="rectangle">
-            <solid android:color="#2E000000" />
+            <solid android:color="#40000000" />
         </shape>
     </item>
     <item android:gravity="top|fill_horizontal" android:height="200dp">
         <shape android:shape="rectangle">
-            <gradient android:angle="270" android:startColor="#C7000000" android:centerColor="#59000000" android:endColor="#00000000" />
+            <gradient android:angle="270" android:startColor="#B3000000" android:centerColor="#4D000000" android:endColor="#00000000" />
         </shape>
     </item>
-    <item android:gravity="bottom|fill_horizontal" android:height="300dp">
+    <item android:gravity="bottom|fill_horizontal" android:height="260dp">
         <shape android:shape="rectangle">
-            <gradient android:angle="90" android:startColor="#E0000000" android:centerColor="#73000000" android:endColor="#00000000" />
+            <gradient android:angle="90" android:startColor="#99000000" android:centerColor="#40000000" android:endColor="#00000000" />
         </shape>
     </item>
 </layer-list>

@@ -1,10 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Pause (NCP's own icon set: rounded lines, as the glass controls) -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"
     android:viewportWidth="24"
     android:viewportHeight="24">
-  <path
-      android:pathData="m6,22.5c1.65,0 3,-1.35 3,-3v-15c0,-1.65 -1.35,-3 -3,-3 -1.65,0 -3,1.35 -3,3v15c0,1.65 1.35,3 3,3zM15,4.5v15c0,1.65 1.35,3 3,3 1.65,0 3,-1.35 3,-3v-15c0,-1.65 -1.35,-3 -3,-3 -1.65,0 -3,1.35 -3,3z"
-      android:strokeWidth="1.5"
-      android:fillColor="#FFFFFF"/>
+    <path
+        android:pathData="M7.50,4.00H8.30A1.9,1.9 0 0 1 10.20,5.90V18.10A1.9,1.9 0 0 1 8.30,20.00H7.50A1.9,1.9 0 0 1 5.60,18.10V5.90A1.9,1.9 0 0 1 7.50,4.00ZM15.70,4.00H16.50A1.9,1.9 0 0 1 18.40,5.90V18.10A1.9,1.9 0 0 1 16.50,20.00H15.70A1.9,1.9 0 0 1 13.80,18.10V5.90A1.9,1.9 0 0 1 15.70,4.00Z"
+        android:fillColor="#FFFFFFFF" />
 </vector>

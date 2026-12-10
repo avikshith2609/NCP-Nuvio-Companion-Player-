@@ -120,7 +120,10 @@ object TitleLookup {
     }
 
     internal fun get(url: String): String? {
-        val request = Request.Builder().url(url).header("Accept", "application/json").get().build()
+        val request = Request.Builder().url(url).header("Accept", "application/json")
+            // Wikimedia asks for a user agent that names the app
+            .header("User-Agent", "NCP/1.0 (https://github.com/avikshith2609/NCP-Nuvio-Companion-Player-) okhttp")
+            .get().build()
         client.newCall(request).execute().use { response ->
             if (!response.isSuccessful) return null
             return response.body.string()

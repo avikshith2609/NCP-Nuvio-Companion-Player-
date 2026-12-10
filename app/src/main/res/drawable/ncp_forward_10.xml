@@ -1,20 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Forward 10 seconds: arrow turning right with "10" -->
+<!-- Forward 10 seconds (NCP's own icon set: rounded lines, as the glass controls) -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"
     android:viewportWidth="24"
     android:viewportHeight="24">
     <path
-        android:pathData="M19.5,12a7.5,7.5 0,1 1,-2.4 -5.5M19.5,3.8v3.6h-3.6"
+        android:pathData="M12,4.6A8.2,8.2 0 1 0 19.1,8.7M10.2,2.6L12.2,4.6L10.2,6.6"
         android:strokeColor="#FFFFFFFF"
-        android:strokeWidth="1.7"
+        android:strokeWidth="1.9"
         android:strokeLineCap="round"
         android:strokeLineJoin="round" />
     <path
-        android:pathData="M8.8,10.6L9.9,9.9L9.9,15M11.5,12.45a1.55,2.55 0,1 0,3.1 0a1.55,2.55 0,1 0,-3.1 0"
+        android:pathData="M9.2,11.1l1.6,-1.2v6M14.5,9.9c-1.05,0 -1.75,1.15 -1.75,3.05s0.7,3.05 1.75,3.05s1.75,-1.15 1.75,-3.05s-0.7,-3.05 -1.75,-3.05Z"
         android:strokeColor="#FFFFFFFF"
-        android:strokeWidth="1.4"
+        android:strokeWidth="1.6"
         android:strokeLineCap="round"
         android:strokeLineJoin="round" />
 </vector>

@@ -1,13 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
-<layer-list xmlns:tools="http://schemas.android.com/tools"
-    xmlns:android="http://schemas.android.com/apk/res/android"
-    tools:keep="@drawable/exo_styled_controls_pause">
-    <item android:drawable="@drawable/controls_gradient"/>
-    <item
-        android:drawable="@drawable/exo_ic_pause_circle_filled"
-        android:top="3dp"
-        android:left="3dp"
-        android:right="3dp"
-        android:bottom="3dp">
-    </item>
-</layer-list>
+<!-- Pause (NCP's own icon set: rounded lines, as the glass controls) -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    tools:keep="@drawable/exo_styled_controls_pause"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:pathData="M7.50,4.00H8.30A1.9,1.9 0 0 1 10.20,5.90V18.10A1.9,1.9 0 0 1 8.30,20.00H7.50A1.9,1.9 0 0 1 5.60,18.10V5.90A1.9,1.9 0 0 1 7.50,4.00ZM15.70,4.00H16.50A1.9,1.9 0 0 1 18.40,5.90V18.10A1.9,1.9 0 0 1 16.50,20.00H15.70A1.9,1.9 0 0 1 13.80,18.10V5.90A1.9,1.9 0 0 1 15.70,4.00Z"
+        android:fillColor="#FFFFFFFF" />
+</vector>

@@ -19,7 +19,9 @@ import kotlin.math.roundToInt
  *   episode or film;
  * - the US age rating (TV-MA, PG-13), from the same service as the content warnings;
  * - the Rotten Tomatoes critics and audience scores from MDBList, with the user's own free API key
- *   (as in Nuvio, which reads them from MDBList too).
+ *   (as in Nuvio, which reads them from MDBList too);
+ * - without a key (or when MDBList has none), a film's critics score (Tomatometer) from Wikidata, the
+ *   open database behind Wikipedia, which records it for most films (not the audience score, nor shows).
  */
 object TitleDetails {
 
@@ -57,6 +59,10 @@ object TitleDetails {
 
     private const val CINEMETA = "https://v3-cinemeta.strem.io"
     private const val MDBLIST = "https://api.mdblist.com"
+    private const val WIKIDATA = "https://www.wikidata.org/w/api.php"
+    /** Wikidata: Rotten Tomatoes (review score by), Tomatometer score (determination method). */
+    private const val WD_ROTTEN_TOMATOES = "Q105584"
+    private const val WD_TOMATOMETER = "Q108403393"
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val cache = HashMap<String, Details>()
@@ -162,12 +168,60 @@ object TitleDetails {
             } catch (_: Exception) {
             }
         }
+        if (critics == null && !series) {
+            critics = try {
+                wikidataTomatometer(imdbId)
+            } catch (cancel: CancellationException) {
+                throw cancel
+            } catch (_: Exception) {
+                null
+            }
+        }
         val ageRating = ParentalGuide.ageRating(imdbId, series)
         if (imdb == null && critics == null && audience == null && genres.isEmpty() && summary == null && ageRating == null) {
             return null
         }
         return Details(imdb, critics, audience, ageRating, genres, directors, creators, cast, seasons, year, runtime,
             episodeTitle, summary)
+    }
+
+    /** The latest Tomatometer score Wikidata has for the film with this IMDb id, or null. */
+    private fun wikidataTomatometer(imdbId: String): Int? {
+        val search = TitleLookup.get("$WIKIDATA?action=query&list=search&format=json&srlimit=1&srsearch=" +
+            URLEncoder.encode("haswbstatement:P345=$imdbId", "UTF-8")) ?: return null
+        val item = JSONObject(search).optJSONObject("query")?.optJSONArray("search")?.optJSONObject(0)
+            ?.optString("title")?.takeIf { it.startsWith("Q") } ?: return null
+        val entity = TitleLookup.get("$WIKIDATA?action=wbgetentities&format=json&props=claims&ids=$item") ?: return null
+        val claims = JSONObject(entity).optJSONObject("entities")?.optJSONObject(item)?.optJSONObject("claims")
+            ?.optJSONArray("P444") ?: return null
+        var best: Int? = null
+        var bestDate = ""
+        for (i in 0 until claims.length()) {
+            val claim = claims.optJSONObject(i) ?: continue
+            if (claim.optString("rank") == "deprecated") continue
+            val qualifiers = claim.optJSONObject("qualifiers") ?: continue
+            if (!hasItem(qualifiers, "P447", WD_ROTTEN_TOMATOES) || !hasItem(qualifiers, "P459", WD_TOMATOMETER)) continue
+            val value = claim.optJSONObject("mainsnak")?.optJSONObject("datavalue")?.optString("value") ?: continue
+            val percent = Regex("^(\\d{1,3})\\s*%$").find(value.trim())?.groupValues?.get(1)?.toIntOrNull() ?: continue
+            if (percent > 100) continue
+            val date = qualifiers.optJSONArray("P585")?.optJSONObject(0)?.optJSONObject("datavalue")
+                ?.optJSONObject("value")?.optString("time").orEmpty()
+            if (best == null || date > bestDate || (claim.optString("rank") == "preferred" && date >= bestDate)) {
+                best = percent
+                bestDate = date
+            }
+        }
+        return best
+    }
+
+    private fun hasItem(qualifiers: JSONObject, property: String, item: String): Boolean {
+        val values = qualifiers.optJSONArray(property) ?: return false
+        for (i in 0 until values.length()) {
+            if (values.optJSONObject(i)?.optJSONObject("datavalue")?.optJSONObject("value")?.optString("id") == item) {
+                return true
+            }
+        }
+        return false
     }
 
     private fun strings(array: JSONArray?): List<String> {

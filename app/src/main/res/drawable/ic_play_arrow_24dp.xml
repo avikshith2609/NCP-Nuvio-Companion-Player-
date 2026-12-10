@@ -1,10 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Play (NCP's own icon set: rounded lines, as the glass controls) -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"
     android:viewportWidth="24"
     android:viewportHeight="24">
-  <path
-      android:pathData="m5.4637,4.23v15.54c0,1.185 1.305,1.905 2.31,1.26l12.21,-7.77c0.93,-0.585 0.93,-1.935 0,-2.535L7.7737,2.97c-1.005,-0.645 -2.31,0.075 -2.31,1.26z"
-      android:strokeWidth="1.5"
-      android:fillColor="#FFFFFF"/>
+    <path
+        android:pathData="M7.20,6.20Q7.20,3.60 9.39,5.00L18.21,10.60Q20.40,12.00 18.21,13.40L9.39,19.00Q7.20,20.40 7.20,17.80Z"
+        android:fillColor="#FFFFFFFF" />
 </vector>

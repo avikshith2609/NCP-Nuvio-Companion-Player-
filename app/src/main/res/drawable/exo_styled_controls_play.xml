@@ -1,13 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
-<layer-list xmlns:tools="http://schemas.android.com/tools"
-    xmlns:android="http://schemas.android.com/apk/res/android"
-    tools:keep="@drawable/exo_styled_controls_play">
-    <item android:drawable="@drawable/controls_gradient"/>
-    <item
-        android:drawable="@drawable/exo_ic_play_circle_filled"
-        android:top="3dp"
-        android:left="3dp"
-        android:right="3dp"
-        android:bottom="3dp">
-    </item>
-</layer-list>
+<!-- Play (NCP's own icon set: rounded lines, as the glass controls) -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    tools:keep="@drawable/exo_styled_controls_play"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:pathData="M7.20,6.20Q7.20,3.60 9.39,5.00L18.21,10.60Q20.40,12.00 18.21,13.40L9.39,19.00Q7.20,20.40 7.20,17.80Z"
+        android:fillColor="#FFFFFFFF" />
+</vector>
