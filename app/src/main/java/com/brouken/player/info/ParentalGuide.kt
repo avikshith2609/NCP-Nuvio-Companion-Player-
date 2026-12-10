@@ -31,7 +31,8 @@ object ParentalGuide {
     class Warning(@JvmField val category: Int, @JvmField val severity: Int)
 
     fun interface Callback {
-        fun onResult(warnings: List<Warning>)
+        /** [rating]: the US age rating ("TV-MA", "PG-13"), or null. */
+        fun onResult(rating: String?, warnings: List<Warning>)
     }
 
     fun interface Handle {
@@ -41,28 +42,66 @@ object ParentalGuide {
     private const val GUIDE = "https://api.tiffara.com"
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
-    private val cache = HashMap<String, List<Warning>>()
+    private class Guide(val rating: String?, val warnings: List<Warning>)
+
+    private val cache = HashMap<String, Guide>()
 
     /** Looks up the warnings; [callback] is called on the main thread, with nothing if none are known. */
     @JvmStatic
     fun load(title: String, year: String?, series: Boolean, callback: Callback): Handle {
         val job = scope.launch {
-            val warnings = try {
+            val guide = try {
                 val meta = TitleLookup.findMeta(title, year, series)
                 if (meta == null) {
-                    emptyList()
+                    null
                 } else {
-                    cache[meta.imdbId] ?: withContext(Dispatchers.IO) { fetchWarnings(meta.imdbId) }
-                        .also { cache[meta.imdbId] = it }
+                    cache[meta.imdbId] ?: withContext(Dispatchers.IO) {
+                        Guide(
+                            rating = try {
+                                fetchRating(meta.imdbId, series)
+                            } catch (_: Exception) {
+                                null
+                            },
+                            warnings = fetchWarnings(meta.imdbId),
+                        )
+                    }.also { cache[meta.imdbId] = it }
                 }
             } catch (cancel: CancellationException) {
                 throw cancel
             } catch (_: Exception) {
-                emptyList()
+                null
             }
-            callback.onResult(warnings)
+            callback.onResult(guide?.rating, guide?.warnings ?: emptyList())
         }
         return Handle { job.cancel() }
+    }
+
+    /**
+     * The US age rating from the same service: for a film the MPA one (G … NC-17), for a show its TV
+     * rating (TV-Y … TV-MA), preferring the plain one, then "most episodes", then a certificate number.
+     */
+    private fun fetchRating(imdbId: String, series: Boolean): String? {
+        val body = TitleLookup.get("$GUIDE/titles/$imdbId/certificates") ?: return null
+        val certificates = JSONObject(body).optJSONArray("certificates") ?: return null
+        val us = ArrayList<Pair<String, List<String>>>()
+        for (i in 0 until certificates.length()) {
+            val certificate = certificates.optJSONObject(i) ?: continue
+            val country = certificate.optJSONObject("country")?.optString("code") ?: certificate.optString("country")
+            val rating = certificate.optString("rating")
+            if (country != "US" || rating.isEmpty()) continue
+            val attributes = ArrayList<String>()
+            certificate.optJSONArray("attributes")?.let { array ->
+                for (j in 0 until array.length()) attributes += array.optString(j).lowercase(Locale.ROOT)
+            }
+            us += rating to attributes
+        }
+        val mpa = setOf("G", "PG", "PG-13", "R", "NC-17")
+        val candidates = us.filter { (rating, _) -> if (series) rating.startsWith("TV-") else rating in mpa }
+        val pick = candidates.firstOrNull { it.second.isEmpty() }
+            ?: candidates.firstOrNull { it.second.any { attribute -> attribute.contains("most episodes") } }
+            ?: candidates.firstOrNull { it.second.any { attribute -> attribute.startsWith("certificate") } }
+            ?: candidates.firstOrNull()
+        return pick?.first
     }
 
     private fun fetchWarnings(imdbId: String): List<Warning> {

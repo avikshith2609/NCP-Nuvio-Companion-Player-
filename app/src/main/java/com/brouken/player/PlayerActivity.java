@@ -801,6 +801,8 @@ public class PlayerActivity extends Activity {
                 if (visibility == View.VISIBLE) {
                     schedulePauseScreen();
                     hideParentalGuide();
+                } else {
+                    maybeShowParentalGuide();
                 }
                 // (again once the dock is laid out, the first time the controls show)
                 playerView.post(PlayerActivity.this::applySubtitlePosition);
@@ -3870,17 +3872,43 @@ public class PlayerActivity extends Activity {
             parentalGuideHandle.cancel();
         }
         parentalGuideHandle = com.brouken.player.info.ParentalGuide.load(mediaTitle.title, mediaTitle.year,
-                mediaTitle.episode != null, warnings -> {
-                    if (player != null && video.equals(mPrefs.mediaUri) && !warnings.isEmpty()
-                            && android.os.SystemClock.uptimeMillis() - started < 20_000 && !controllerVisible
-                            && !(Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && isInPictureInPictureMode())) {
-                        showParentalGuide(warnings);
+                mediaTitle.episode != null, (rating, warnings) -> {
+                    if (player == null || !video.equals(mPrefs.mediaUri) || (rating == null && warnings.isEmpty())) {
+                        return;
                     }
+                    pendingRating = rating;
+                    pendingWarnings = warnings;
+                    parentalGuideDeadline = started + 20_000;
+                    maybeShowParentalGuide();
                 });
     }
 
-    /** Top left: an accent line growing down beside "Violence · Moderate" rows, for 5 s. */
-    private void showParentalGuide(List<com.brouken.player.info.ParentalGuide.Warning> warnings) {
+    @Nullable
+    private String pendingRating;
+    @Nullable
+    private List<com.brouken.player.info.ParentalGuide.Warning> pendingWarnings;
+    private long parentalGuideDeadline;
+
+    /** Now, or once the controls hide (within 20 s of the start). */
+    private void maybeShowParentalGuide() {
+        if (pendingWarnings == null || controllerVisible
+                || (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && isInPictureInPictureMode())) {
+            return;
+        }
+        final String rating = pendingRating;
+        final List<com.brouken.player.info.ParentalGuide.Warning> warnings = pendingWarnings;
+        pendingRating = null;
+        pendingWarnings = null;
+        if (android.os.SystemClock.uptimeMillis() < parentalGuideDeadline) {
+            showParentalGuide(rating, warnings);
+        }
+    }
+
+    /**
+     * Top left: an accent line growing down beside the age rating ("TV-MA" in an outlined box) and
+     * "Violence · Moderate" rows, for 5 s.
+     */
+    private void showParentalGuide(@Nullable String rating, List<com.brouken.player.info.ParentalGuide.Warning> warnings) {
         hideParentalGuide();
         final LinearLayout container = new LinearLayout(this);
         container.setOrientation(LinearLayout.HORIZONTAL);
@@ -3894,6 +3922,26 @@ public class PlayerActivity extends Activity {
         column.setOrientation(LinearLayout.VERTICAL);
         column.setPadding(Utils.dpToPx(10), 0, 0, 0);
         final List<View> rows = new ArrayList<>();
+        if (rating != null) {
+            final TextView badge = new TextView(this);
+            badge.setText(rating);
+            badge.setTextColor(Color.WHITE);
+            badge.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+            badge.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
+            badge.setLetterSpacing(0.04f);
+            final android.graphics.drawable.GradientDrawable outline = new android.graphics.drawable.GradientDrawable();
+            outline.setColor(0x4D000000);
+            outline.setStroke(Utils.dpToPx(1), 0xD9FFFFFF);
+            outline.setCornerRadius(Utils.dpToPx(3));
+            badge.setBackground(outline);
+            badge.setPadding(Utils.dpToPx(7), Utils.dpToPx(1), Utils.dpToPx(7), Utils.dpToPx(2));
+            badge.setAlpha(0f);
+            final LinearLayout.LayoutParams badgeParams = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            badgeParams.bottomMargin = warnings.isEmpty() ? 0 : Utils.dpToPx(6);
+            column.addView(badge, badgeParams);
+            rows.add(badge);
+        }
         for (com.brouken.player.info.ParentalGuide.Warning warning : warnings) {
             final String label = getString(parentalCategoryText(warning.category));
             final String severity = getString(parentalSeverityText(warning.severity));

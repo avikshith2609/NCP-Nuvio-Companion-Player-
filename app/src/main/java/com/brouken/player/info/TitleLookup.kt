@@ -128,16 +128,27 @@ object TitleLookup {
         val wanted = normalize(title)
         var nameOnly: JSONObject? = null
         var nameOnlyCount = 0
+        var sameYearPrefix: JSONObject? = null
         for (i in 0 until metas.length()) {
             val meta = metas.optJSONObject(i) ?: continue
-            if (!imdbId(meta).startsWith("tt") || normalize(meta.optString("name")) != wanted) continue
+            if (!imdbId(meta).startsWith("tt")) continue
+            val name = normalize(meta.optString("name"))
             val released = meta.optString("releaseInfo").ifEmpty { meta.optString("year") }
-            if (year == null || series || released.startsWith(year)) {
-                return toMeta(meta)
+            if (name == wanted) {
+                if (year == null || series || released.startsWith(year)) {
+                    return toMeta(meta)
+                }
+                nameOnly = meta
+                nameOnlyCount++
+            } else if (!series && year != null && sameYearPrefix == null && released.startsWith(year) && name.isNotEmpty()
+                && (wanted.startsWith("$name ") || name.startsWith("$wanted "))
+            ) {
+                // A film of the same year whose name is the start of the other: the release says
+                // "Dune Part One 2021", the catalogue "Dune" (2021)
+                sameYearPrefix = meta
             }
-            nameOnly = meta
-            nameOnlyCount++
         }
+        sameYearPrefix?.let { return toMeta(it) }
         // A film whose year isn't in the catalogue: only if there's no doubt about which one
         return if (nameOnlyCount == 1) toMeta(nameOnly!!) else null
     }
