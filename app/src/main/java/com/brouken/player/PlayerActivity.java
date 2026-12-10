@@ -1453,6 +1453,49 @@ public class PlayerActivity extends Activity {
                 }
             }
         }
+        // The stream's real file name, for the Source row: Nuvio sends a clean title and the address
+        // often says nothing, but the server names the file (Content-Disposition, or the address it
+        // redirects to)
+        httpDataSourceFactory.setTransferListener(new androidx.media3.datasource.TransferListener() {
+            @Override
+            public void onTransferInitializing(androidx.media3.datasource.DataSource source,
+                    androidx.media3.datasource.DataSpec dataSpec, boolean isNetwork) {
+            }
+
+            @Override
+            public void onTransferStart(androidx.media3.datasource.DataSource source,
+                    androidx.media3.datasource.DataSpec dataSpec, boolean isNetwork) {
+                final Uri media = listenedMediaUri;
+                if (media == null || !media.equals(dataSpec.uri)) {
+                    return;
+                }
+                listenedMediaUri = null;
+                final Uri finalUri = source.getUri();
+                final String name = com.brouken.player.info.StreamName.find(source.getResponseHeaders(),
+                        finalUri != null ? finalUri.getLastPathSegment() : null);
+                if (name == null) {
+                    return;
+                }
+                runOnUiThread(() -> {
+                    if (mPrefs == null || !media.equals(mPrefs.mediaUri)) {
+                        return;
+                    }
+                    streamFileName = name;
+                    mediaReleaseName = (mediaReleaseName != null ? mediaReleaseName : "") + " " + name;
+                    updateMediaSource();
+                });
+            }
+
+            @Override
+            public void onBytesTransferred(androidx.media3.datasource.DataSource source,
+                    androidx.media3.datasource.DataSpec dataSpec, boolean isNetwork, int bytesTransferred) {
+            }
+
+            @Override
+            public void onTransferEnd(androidx.media3.datasource.DataSource source,
+                    androidx.media3.datasource.DataSpec dataSpec, boolean isNetwork) {
+            }
+        });
         // (external subtitles can be sped up or slowed down, see SubtitleSpeed)
         playerBuilder.setMediaSourceFactory(new com.brouken.player.subtitle.SubtitleMediaSourceFactory(
                 new DefaultDataSource.Factory(this, httpDataSourceFactory), extractorsFactory));
@@ -1516,9 +1559,12 @@ public class PlayerActivity extends Activity {
             // and the source ("UHD Blu-ray Remux · MKV") for the media info panel
             final String fileName = Utils.getFileName(PlayerActivity.this, mPrefs.mediaUri);
             mediaReleaseName = (fileName != null ? fileName : "") + " " + (apiTitle != null ? apiTitle : "");
+            mediaFileName = fileName;
+            streamFileName = null;
+            listenedMediaUri = mPrefs.mediaUri;
             final String rawTitle = apiTitle != null ? apiTitle : fileName;
             mediaTitle = com.brouken.player.info.MediaTitle.parse(rawTitle);
-            mediaSourceText = com.brouken.player.info.MediaTitle.source(fileName != null ? fileName : apiTitle);
+            updateMediaSource();
             startTitleLookup();
             String title = mediaTitle.title.isEmpty() ? rawTitle : mediaTitle.display();
             displayTitle = title;
@@ -1675,8 +1721,19 @@ public class PlayerActivity extends Activity {
     private com.brouken.player.info.MediaTitle mediaTitle;
     @Nullable
     private String displayTitle;
+    /** Source from the names ("Blu-ray Remux") and container from the file name; see mediaSourceText(). */
     @Nullable
-    private String mediaSourceText;
+    private String mediaSourceTag;
+    @Nullable
+    private String mediaNameContainer;
+    @Nullable
+    private String mediaFileName;
+    /** The file name the server gave the stream (Content-Disposition or the address after redirects). */
+    @Nullable
+    private String streamFileName;
+    /** The address being opened, until its file name is read from the response (loader thread). */
+    @Nullable
+    private volatile Uri listenedMediaUri;
     /** File name and the title sent by the app, for hints like "Atmos". */
     @Nullable
     private String mediaReleaseName;
@@ -2397,6 +2454,7 @@ public class PlayerActivity extends Activity {
      */
     @Nullable
     private CharSequence buildMediaInfo(ExoPlayer player) {
+        final String mediaSourceText = mediaSourceText();
         final long positionUs = player.getCurrentPosition() * 1000;
         final Format video = player.getVideoFormat();
         final Format audio = player.getAudioFormat();
@@ -2485,6 +2543,45 @@ public class PlayerActivity extends Activity {
                     0, text.length(), android.text.Spanned.SPAN_INCLUSIVE_INCLUSIVE);
         }
         return text;
+    }
+
+    /**
+     * Source from the first name that tells it: the stream's real file name, the file name in the
+     * address, then the title sent by the app (Nuvio sends a clean one).
+     */
+    private void updateMediaSource() {
+        String tag = null;
+        String container = null;
+        final Uri uri = mPrefs != null ? mPrefs.mediaUri : null;
+        for (String name : new String[]{streamFileName, mediaFileName, uri != null ? uri.getLastPathSegment() : null, apiTitle}) {
+            if (tag == null) {
+                tag = com.brouken.player.info.MediaTitle.sourceTag(name);
+            }
+            if (container == null) {
+                container = com.brouken.player.info.MediaTitle.container(name);
+            }
+        }
+        mediaSourceTag = tag;
+        mediaNameContainer = container;
+    }
+
+    /**
+     * "Blu-ray Remux · MKV": the container comes from the demuxer when it's known, so there is
+     * always a Source when a name says nothing.
+     */
+    @Nullable
+    private String mediaSourceText() {
+        String container = null;
+        if (player != null) {
+            final Format video = player.getVideoFormat();
+            if (video != null) {
+                container = com.brouken.player.info.MediaTitle.containerFromMimeType(video.containerMimeType);
+            }
+        }
+        if (container == null) {
+            container = mediaNameContainer;
+        }
+        return com.brouken.player.info.MediaInfoText.join(mediaSourceTag, container);
     }
 
     /** A line of the media info panel: label, tab, value (nothing when there's no value). */
@@ -4153,7 +4250,7 @@ public class PlayerActivity extends Activity {
         final String left = duration != C.TIME_UNSET && duration > 0
                 ? getString(R.string.pause_left, Math.max(1, Math.round((duration - player.getCurrentPosition()) / 60000f)))
                 : null;
-        final String meta = com.brouken.player.info.MediaInfoText.join(left, mediaSourceText);
+        final String meta = com.brouken.player.info.MediaInfoText.join(left, mediaSourceText());
         final TextView metaView = screen.findViewById(R.id.ncp_pause_meta);
         metaView.setText(meta);
         metaView.setVisibility(meta != null && !meta.isEmpty() ? View.VISIBLE : View.GONE);

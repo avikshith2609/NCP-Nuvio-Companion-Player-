@@ -115,13 +115,43 @@ public final class MediaTitle {
      * null when the name says nothing.
      */
     public static String source(String name) {
+        return MediaInfoText.join(sourceTag(name), container(name));
+    }
+
+    /** Container from the name's extension ("MKV"), or null. */
+    public static String container(String name) {
         if (name == null) {
             return null;
         }
-        String container = null;
         final Matcher extension = EXTENSION.matcher(name.trim());
         if (extension.find() && isContainer(extension.group(1))) {
-            container = extension.group(1).toUpperCase(Locale.ROOT);
+            return extension.group(1).toUpperCase(Locale.ROOT);
+        }
+        return null;
+    }
+
+    /** Container from the demuxer's MIME type ("video/x-matroska": "MKV"), or null. */
+    public static String containerFromMimeType(String mimeType) {
+        if (mimeType == null) {
+            return null;
+        }
+        switch (mimeType) {
+            case "video/x-matroska": case "audio/x-matroska": return "MKV";
+            case "video/webm": case "audio/webm": return "WebM";
+            case "video/mp4": case "audio/mp4": return "MP4";
+            case "video/mp2t": return "TS";
+            case "video/mp2p": return "MPEG-PS";
+            case "video/x-msvideo": return "AVI";
+            case "video/x-flv": return "FLV";
+            case "video/ogg": return "OGG";
+            default: return null;
+        }
+    }
+
+    /** Where the video comes from ("UHD Blu-ray Remux", "WEB-DL (Netflix)"), or null. */
+    public static String sourceTag(String name) {
+        if (name == null) {
+            return null;
         }
         boolean remux = false, bluray = false, uhd = false, webDl = false, webRip = false, web = false,
                 hdtv = false, dvd = false;
@@ -159,7 +189,7 @@ public final class MediaTitle {
         } else if (dvd) {
             source = remux ? "DVD Remux" : "DVD";
         }
-        return MediaInfoText.join(source, container);
+        return source;
     }
 
     private static boolean isTechnical(String token) {

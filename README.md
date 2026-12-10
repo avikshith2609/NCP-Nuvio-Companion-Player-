@@ -99,7 +99,7 @@ Nuvio can send the intro, recap and credits times of an episode or movie (from A
 
 ## Media info
 Tap the screen: next to the controls, a small panel in the top left corner shows what's playing. It hides with the controls, so nothing is drawn over the video while it plays.
-- **Source:** from the file name, e.g. *UHD Blu-ray Remux · MKV*, *WEB-DL (Netflix) · MKV*.
+- **Source:** e.g. *UHD Blu-ray Remux · MKV*, *WEB-DL (Netflix) · MKV*. Read from the stream's real file name (the name the server gives it, or the address it redirects to, since Nuvio sends only a clean title), else the address; the container (*MKV*, *MP4*) comes from the file itself, so there is always a Source line.
 - **Video:** resolution, frame rate, codec (HEVC, AV1, H.264…) and bitrate.
 - **Range:** on the Source line when both fit there. *SDR*, or the HDR format: *Dolby Vision* with its profile, *Dolby Vision 8.1 · converted from profile 7 MEL/FEL*, *HDR10+* (the file's own metadata), *HDR10+ · converted from Dolby Vision*, *HDR10*, *HLG* or *SDR*.
 - **Audio:** codec (Dolby Digital Plus, Dolby TrueHD, DTS…, with *Atmos* when the track carries Dolby Atmos), channels (5.1, 7.1…), sample rate and bitrate. Atmos is read from the first frames of the track (Dolby Digital Plus with joint object coding, TrueHD with a 16-channel presentation), since MKV files don't state it; the *Audio* panel shows it too.
