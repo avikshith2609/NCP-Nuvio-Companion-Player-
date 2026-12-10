@@ -4016,7 +4016,7 @@ public class PlayerActivity extends Activity {
         Utils.setViewMargins(dock, dockInsetLeft + side, 0, dockInsetRight + side, bottom);
         if (!(dock.getBackground() instanceof LiquidGlassDrawable)) {
             // A floating glass platter for the time bar and the buttons
-            dock.setBackground(LiquidGlassDrawable.clear(this, GlassDrawable.SHAPE_ROUND_RECT,
+            dock.setBackground(LiquidGlassDrawable.dock(this,
                     getResources().getConfiguration().smallestScreenWidthDp >= 600 ? 30 : 24));
         }
         dockSide = side;

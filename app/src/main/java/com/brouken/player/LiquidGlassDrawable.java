@@ -159,6 +159,15 @@ public class LiquidGlassDrawable extends Drawable {
                 2.5f, 0.18f, 0x00000000, 1.4f, 1.2f);
     }
 
+    /**
+     * The dock: clear glass, but darker (as the dimming under Apple's player controls), so the white time
+     * bar and time stay readable over bright scenes.
+     */
+    public static LiquidGlassDrawable dock(Context context, float radiusDp) {
+        return new LiquidGlassDrawable(context, GlassDrawable.clear(context, GlassDrawable.SHAPE_ROUND_RECT, radiusDp),
+                GlassDrawable.SHAPE_ROUND_RECT, radiusDp, 4f, 0.36f, 0x1A000000, 1.35f, 1.2f);
+    }
+
     /** Pills and cards with text over the video: more blur and a dark tint, for legibility. */
     public static LiquidGlassDrawable regular(Context context, int shape, float radiusDp) {
         return new LiquidGlassDrawable(context, GlassDrawable.regular(context, shape, radiusDp), shape, radiusDp,
