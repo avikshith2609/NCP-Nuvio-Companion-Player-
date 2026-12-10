@@ -59,22 +59,63 @@ public class PauseBackdropView extends View {
         return sharp != null;
     }
 
-    /** A soft copy: scaled down a lot, then drawn scaled up with filtering. */
+    /**
+     * A soft copy: a quarter of the size, really blurred (three box blur passes, close to a Gaussian),
+     * so it stays smooth when drawn scaled up. (Only scaling down a lot and back up looked blocky.)
+     */
+    @Nullable
     private static Bitmap soften(Bitmap source) {
         try {
-            final int width = Math.max(16, source.getWidth() / 5);
-            final int height = Math.max(9, Math.round(source.getHeight() * (width / (float) source.getWidth())));
-            final Bitmap half = Bitmap.createScaledBitmap(source, width, height, true);
-            final int smallWidth = Math.max(8, width / 3);
-            final int smallHeight = Math.max(5, Math.round(height * (smallWidth / (float) width)));
-            final Bitmap small = Bitmap.createScaledBitmap(half, smallWidth, smallHeight, true);
-            if (half != small && half != source) {
-                half.recycle();
+            final int width = Math.max(32, Math.min(480, Math.round(source.getWidth() / 4f)));
+            final int height = Math.max(18, Math.round(source.getHeight() * (width / (float) source.getWidth())));
+            final Bitmap small = Bitmap.createScaledBitmap(source, width, height, true);
+            final int[] pixels = new int[width * height];
+            small.getPixels(pixels, 0, width, 0, 0, width, height);
+            if (small != source) {
+                small.recycle();
             }
-            return small;
+            final int[] buffer = new int[pixels.length];
+            final int radius = Math.max(2, Math.round(width / 50f));
+            for (int pass = 0; pass < 3; pass++) {
+                boxBlur(pixels, buffer, width, height, radius, true);
+                boxBlur(buffer, pixels, width, height, radius, false);
+            }
+            return Bitmap.createBitmap(pixels, width, height, Bitmap.Config.ARGB_8888);
         } catch (RuntimeException | OutOfMemoryError e) {
             return null;
         }
+    }
+
+    /** One box blur pass along rows (horizontal) or columns, edges repeated. */
+    private static void boxBlur(int[] in, int[] out, int width, int height, int radius, boolean horizontal) {
+        final int lines = horizontal ? height : width;
+        final int length = horizontal ? width : height;
+        final int window = radius * 2 + 1;
+        for (int line = 0; line < lines; line++) {
+            final int base = horizontal ? line * width : line;
+            final int step = horizontal ? 1 : width;
+            int a = 0, r = 0, g = 0, b = 0;
+            for (int i = -radius; i <= radius; i++) {
+                final int pixel = in[base + clamp(i, length) * step];
+                a += pixel >>> 24;
+                r += (pixel >> 16) & 0xFF;
+                g += (pixel >> 8) & 0xFF;
+                b += pixel & 0xFF;
+            }
+            for (int i = 0; i < length; i++) {
+                out[base + i * step] = ((a / window) << 24) | ((r / window) << 16) | ((g / window) << 8) | (b / window);
+                final int leaving = in[base + clamp(i - radius, length) * step];
+                final int entering = in[base + clamp(i + radius + 1, length) * step];
+                a += (entering >>> 24) - (leaving >>> 24);
+                r += ((entering >> 16) & 0xFF) - ((leaving >> 16) & 0xFF);
+                g += ((entering >> 8) & 0xFF) - ((leaving >> 8) & 0xFF);
+                b += (entering & 0xFF) - (leaving & 0xFF);
+            }
+        }
+    }
+
+    private static int clamp(int index, int length) {
+        return index < 0 ? 0 : index >= length ? length - 1 : index;
     }
 
     @Override
