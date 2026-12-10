@@ -140,10 +140,16 @@ object TitleLookup {
         var nameOnly: JSONObject? = null
         var nameOnlyCount = 0
         var sameYearPrefix: JSONObject? = null
+        // Results whose catalogue name is another one (anime and foreign shows are often listed under
+        // their original name, "Fûru Naito" for "Fool Night"): their own pages give the English name
+        val otherNames = ArrayList<String>()
         for (i in 0 until metas.length()) {
             val meta = metas.optJSONObject(i) ?: continue
             if (!imdbId(meta).startsWith("tt")) continue
             val name = normalize(meta.optString("name"))
+            if (name != wanted && otherNames.size < 3) {
+                otherNames.add(imdbId(meta))
+            }
             val released = meta.optString("releaseInfo").ifEmpty { meta.optString("year") }
             val releasedYear = Regex("^(\\d{4})").find(released)?.groupValues?.get(1)?.toIntOrNull()
             val sameYear = wantedYear != null && releasedYear != null && kotlin.math.abs(releasedYear - wantedYear) <= 1
@@ -167,7 +173,35 @@ object TitleLookup {
         }
         sameYearPrefix?.let { return toMeta(it) }
         // Only if there's no doubt about which one
-        return if (nameOnlyCount == 1) toMeta(nameOnly!!) else null
+        if (nameOnlyCount == 1) return toMeta(nameOnly!!)
+        if (nameOnlyCount == 0) {
+            for (id in otherNames) {
+                val meta = fullMeta(type, id) ?: continue
+                if (normalize(meta.optString("name")) != wanted) continue
+                val released = meta.optString("releaseInfo").ifEmpty { meta.optString("year") }
+                val releasedYear = Regex("^(\\d{4})").find(released)?.groupValues?.get(1)?.toIntOrNull()
+                if (wantedYear == null || releasedYear == null || series
+                    || kotlin.math.abs(releasedYear - wantedYear) <= 1
+                ) {
+                    return toMeta(meta)
+                }
+            }
+        }
+        return null
+    }
+
+    /** The catalogue's page for one title (with its English name). */
+    private fun fullMeta(type: String, id: String): JSONObject? {
+        val body = try {
+            get("$CINEMETA/meta/$type/$id.json")
+        } catch (_: java.io.IOException) {
+            null
+        } ?: return null
+        return try {
+            JSONObject(body).optJSONObject("meta")
+        } catch (_: org.json.JSONException) {
+            null
+        }
     }
 
     private fun imdbId(meta: JSONObject): String = meta.optString("imdb_id").ifEmpty { meta.optString("id") }

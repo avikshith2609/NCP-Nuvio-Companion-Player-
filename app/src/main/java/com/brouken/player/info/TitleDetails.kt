@@ -233,7 +233,12 @@ object TitleDetails {
         return list
     }
 
-    private fun text(value: String?): String? = value?.trim()?.takeIf { it.isNotEmpty() && it != "null" }
+    private fun text(value: String?): String? = value?.let(::unescape)?.trim()?.takeIf { it.isNotEmpty() && it != "null" }
+
+    /** The catalogue sends some names HTML-escaped ("Jun&apos;ya Enoki"). */
+    private fun unescape(value: String): String =
+        if (!value.contains('&')) value
+        else android.text.Html.fromHtml(value.replace("&apos;", "&#39;"), android.text.Html.FROM_HTML_MODE_LEGACY).toString()
 
     private fun imdbText(value: Double?): String? =
         if (value == null || value <= 0 || value > 10) null else String.format(Locale.US, "%.1f", value)
