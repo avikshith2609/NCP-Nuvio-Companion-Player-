@@ -565,6 +565,12 @@ public class PlayerActivity extends Activity {
         mediaInfoView.setLineSpacing(Utils.dpToPx(3), 1f);
         mediaInfoView.setPadding(Utils.dpToPx(10), Utils.dpToPx(7), Utils.dpToPx(12), Utils.dpToPx(7));
         mediaInfoView.setVisibility(View.GONE);
+        // Keeps the content warnings below the stats panel as it appears or changes size
+        mediaInfoView.addOnLayoutChangeListener((v, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) -> {
+            if (parentalGuideView != null && (top != oldTop || bottom != oldBottom)) {
+                placeParentalGuide();
+            }
+        });
         centerView.addView(mediaInfoView, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT,
                 FrameLayout.LayoutParams.WRAP_CONTENT, android.view.Gravity.TOP | android.view.Gravity.START));
         titleView.addOnLayoutChangeListener((v, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) ->
@@ -800,10 +806,9 @@ public class PlayerActivity extends Activity {
                 // (any touch shows the controls: the pause screen waits again)
                 if (visibility == View.VISIBLE) {
                     schedulePauseScreen();
-                    hideParentalGuide();
-                } else {
-                    maybeShowParentalGuide();
                 }
+                // (the warnings stay: below the stats panel while the controls show, top left otherwise)
+                playerView.post(PlayerActivity.this::placeParentalGuide);
                 // (again once the dock is laid out, the first time the controls show)
                 playerView.post(PlayerActivity.this::applySubtitlePosition);
 
@@ -3889,9 +3894,9 @@ public class PlayerActivity extends Activity {
     private List<com.brouken.player.info.ParentalGuide.Warning> pendingWarnings;
     private long parentalGuideDeadline;
 
-    /** Now, or once the controls hide (within 20 s of the start). */
+    /** As soon as the guide arrives, if that is within 20 s of the start. */
     private void maybeShowParentalGuide() {
-        if (pendingWarnings == null || controllerVisible
+        if (pendingWarnings == null
                 || (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && isInPictureInPictureMode())) {
             return;
         }
@@ -3966,10 +3971,11 @@ public class PlayerActivity extends Activity {
         container.addView(column);
         final FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT, android.view.Gravity.TOP | android.view.Gravity.LEFT);
-        params.leftMargin = dockInsetLeft + Utils.dpToPx(32);
+        params.leftMargin = dockInsetLeft + Utils.dpToPx(24);
         params.topMargin = windowInsetTop + Utils.dpToPx(24);
         ((ViewGroup) findViewById(android.R.id.content)).addView(container, params);
         parentalGuideView = container;
+        container.setTranslationY(parentalGuideOffset());
 
         container.setAlpha(0f);
         container.animate().alpha(1f).setDuration(300).start();
@@ -3980,7 +3986,8 @@ public class PlayerActivity extends Activity {
         for (int i = 0; i < rows.size(); i++) {
             rows.get(i).animate().alpha(1f).setStartDelay(700 + 80L * i).setDuration(200).start();
         }
-        final long shown = 700 + 80L * rows.size() + 5000;
+        // On screen for 10 s
+        final long shown = 700 + 80L * rows.size() + 10_000;
         container.postDelayed(() -> {
             if (parentalGuideView != container) {
                 return;
@@ -3993,6 +4000,41 @@ public class PlayerActivity extends Activity {
             container.animate().alpha(0f).setStartDelay(rowsOut + 600).setDuration(200)
                     .withEndAction(this::hideParentalGuide).start();
         }, shown);
+    }
+
+    /**
+     * How far below the top left corner the warnings go: none while the controls are hidden; below the
+     * back button and the stats panel while they show.
+     */
+    private float parentalGuideOffset() {
+        final View guide = parentalGuideView;
+        if (!controllerVisible || guide == null) {
+            return 0f;
+        }
+        final View root = (View) guide.getParent();
+        if (root == null) {
+            return 0f;
+        }
+        final int[] rootLocation = new int[2];
+        root.getLocationInWindow(rootLocation);
+        int bottom = 0;
+        for (View view : new View[]{backButton, mediaInfoView}) {
+            if (view != null && view.getVisibility() == View.VISIBLE && view.getHeight() > 0) {
+                final int[] location = new int[2];
+                view.getLocationInWindow(location);
+                bottom = Math.max(bottom, location[1] - rootLocation[1] + view.getHeight());
+            }
+        }
+        final int top = ((FrameLayout.LayoutParams) guide.getLayoutParams()).topMargin;
+        return Math.max(0, bottom + Utils.dpToPx(16) - top);
+    }
+
+    /** Moves the warnings out of the way of the controls (or back) as they show or hide. */
+    private void placeParentalGuide() {
+        if (parentalGuideView != null) {
+            parentalGuideView.animate().translationY(parentalGuideOffset()).setStartDelay(0).setDuration(250)
+                    .setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
+        }
     }
 
     private void hideParentalGuide() {
