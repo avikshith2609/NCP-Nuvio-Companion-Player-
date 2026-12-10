@@ -2,11 +2,13 @@
 
 # NCP – Nuvio Companion Player
 
-**Real-time Dolby Vision profile 7 → 8.1 for Android, with Dolby Digital Plus (E-AC-3) and Dolby Atmos audio**
+**Real-time Dolby Vision profile 7 → 8.1 for Android phones, tablets and Android TV, with Dolby Digital Plus (E-AC-3) and Dolby Atmos audio**
+
+> **📱📺 One download for phones, tablets and TVs:** the same APK installs on Android phones and tablets and on Android TV, Google TV and Fire TV. NCP sees which it's running on each time it starts: the touch layout on a phone or tablet, the remote-friendly TV layout on a TV (see [Android TV](#android-tv)).
 
 **NCP** (Nuvio Companion Player) is a fork of [DV Player](https://github.com/imperatore31/JustPlayerDV) by imperatore31, which is an unofficial fork of [Just (Video) Player](https://github.com/moneytoo/Player) by Marcel Dopita. It adds an audio fix: the dialogue of 5.1 and 7.1 tracks (E-AC-3, TrueHD, DTS…) stays in the centre on the device's built-in speakers (see [Audio](#audio-dolby-digital-plus-e-ac-3-dolby-atmos-and-more)).
 
-**[⬇️ Download the latest version](../../releases/latest)** · **[Original DV Player](https://github.com/imperatore31/JustPlayerDV)** · **[Original website](https://imperatore31.github.io/JustPlayerDV/)**
+**[⬇️ Download the latest version](../../releases/latest)** (one APK for phones, tablets and Android TV) · **[Original DV Player](https://github.com/imperatore31/JustPlayerDV)** · **[Original website](https://imperatore31.github.io/JustPlayerDV/)**
 
 > **🆕 What's new – [latest version](../../releases/latest)**
 > - **New controls for tablets:** everything you can tap sits in a floating dock away from the edges where you hold the tablet, and touches that start at the side edges are ignored. Round play and ±10 s buttons, and a clean title ("Dune Part One (2021)").
@@ -111,7 +113,7 @@ Most files (e.g. MKV remuxes) don't state the bitrate of each track, so NCP meas
 
 ## Android TV
 
-The same app installs on Android TV, Google TV and Fire TV. It sees that it's on a TV each time it starts and changes to suit, and on phones and tablets it stays as it is.
+It's the same download as for phones and tablets: the one APK installs on Android TV, Google TV and Fire TV too. It sees that it's on a TV each time it starts and changes to suit, and on phones and tablets it stays as it is.
 
 - **TV layout:** the floating glass dock with the time between the buttons, inside the TV's safe area (5 % from the edges), and centre buttons sized for the sofa.
 - **Remote:** the focused button lifts and glows, as on Apple TV; the dock buttons get a glass ring. OK plays and pauses when the controls are hidden, left and right go back and forward 10 s (also on the focused time bar), any other key brings the controls up, and Back closes them before leaving. The panels (Subtitles, Audio, Speed) work with the arrows and OK.
@@ -126,10 +128,20 @@ The same app installs on Android TV, Google TV and Fire TV. It sees that it's on
 To install: download the APK from the latest release on the TV box (e.g. with the Downloader app), or send it with "Send files to TV", and open it. In NuvioTV, set the player to External and pick NCP.
 
 ## Installation
-1. On your Android device open the **[Releases](../../releases/latest)** page and download `NCP-….apk`.
+There is one APK for every device: the same `NCP-….apk` installs on Android phones and tablets and on Android TV, Google TV and Fire TV.
+
+**Phone or tablet**
+1. Open the **[Releases](../../releases/latest)** page and download `NCP-….apk`.
 2. **If the official DV Player is installed, uninstall it first.** Builds of this fork are signed with a different key, so Android won't install them over the official app (uninstalling erases its settings).
 3. Open the downloaded file. If Android asks, allow installing unknown apps.
-4. Updates of this fork are installed the same way, over the previous version.
+
+**Android TV, Google TV or Fire TV**
+1. Get the same `NCP-….apk` onto the TV: download it with an app such as Downloader (enter the address of the **[Releases](../../releases/latest)** page), or send it from your phone with *Send files to TV*.
+2. Open it. If the TV asks, allow the app you opened it with to install unknown apps.
+
+Updates are installed the same way, over the previous version, on any device.
+
+**With Nuvio:** in Nuvio's player settings (NuvioTV on a TV), set the player to External and pick **NCP**.
 
 NCP installs next to Just Player, it does not replace it. On the home screen and in app lists it shows up as **NCP**.
 
