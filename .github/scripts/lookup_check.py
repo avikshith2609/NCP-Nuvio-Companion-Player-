@@ -17,7 +17,7 @@ def get(url, ua=APP):
 def norm(s):
     s = unicodedata.normalize("NFKD", s.lower())
     s = "".join(c for c in s if not unicodedata.category(c).startswith("M"))
-    s = s.replace("&", " and ")
+    s = s.replace("&", " and ").replace("×", " x ")
     return re.sub(r"[^\w]+|_", " ", s).strip()
 
 def words(s):
@@ -77,13 +77,17 @@ def imdb(title, wy, series, t, ua):
     d = get("https://v3.sg.media-imdb.com/suggestion/x/" + urllib.parse.quote(title.lower()) + ".json", ua)
     if d is None: return "IMDB-BLOCKED", None
     kinds = ("TV series", "TV mini-series") if series else ("feature", "TV movie")
-    cands = [(x["id"], x.get("l") or "", x.get("y")) for x in (d.get("d") or []) if str(x.get("id", "")).startswith("tt") and x.get("q") in kinds]
+    allr = d.get("d") or []
+    first_ok = bool(allr) and str(allr[0].get("id", "")).startswith("tt") and allr[0].get("q") in kinds
+    cands = [(x["id"], x.get("l") or "", x.get("y")) for x in allr if str(x.get("id", "")).startswith("tt") and x.get("q") in kinds]
     want = norm(title); how = "imdb-exact"
     pick = next((c for c in cands if norm(c[1]) == want and fits(c[2], wy, series)), None)
     if not pick:
         pick = close(title, wy, series, cands); how = "imdb-close"
     if not pick and not series and wy is not None and cands and cands[0][2] and abs(cands[0][2] - wy) <= 1:
         pick = cands[0]; how = "imdb-aka"
+    elif not pick and series and first_ok and fits(cands[0][2], wy, True):
+        pick = cands[0]; how = "imdb-aka-show"
     if not pick: return None, None
     f = full(t, pick[0])
     return how, (f if f and (f.get("imdb_id") or f.get("id")) == pick[0] else {"id": pick[0], "name": pick[1], "releaseInfo": pick[2]})
@@ -130,6 +134,13 @@ tests = [
     ("Scam 1992", None, True, None), ("Lupin", None, True, "tt2531336"), ("Kingdom", None, True, "tt6611916"),
     ("Crash Landing on You", None, True, None), ("Queen of Tears", None, True, None), ("Physical: 100", None, True, None),
     ("The Glory", None, True, None), ("Narcos: Mexico", None, True, None), ("Elite", None, True, None),
+    ("Shingeki no Kyojin", None, True, "tt2560140"), ("Kimetsu no Yaiba", None, True, "tt9335498"),
+    ("Sousou no Frieren", None, True, "tt22248376"), ("Ore dake Level Up na Ken", None, True, "tt21209876"),
+    ("Scam 1992", None, True, "tt12392504"), ("Scam", 1992, True, "tt12392504"), ("Ojingeo Geim", None, True, "tt10919420"),
+    ("Sacred Games", None, True, "tt6077448"), ("Fûru Naito", None, True, "tt43613803"),
+    # nothing should be found for these (home videos named like shows or films)
+    ("Our Trip To Grandmas", None, True, None), ("Birthday Party", 2021, False, None), ("Vacation Day", None, True, None),
+    ("Wedding Highlights", 2019, False, None), ("Zxqv Unknown Thing", None, True, None),
 ]
 print("IMDb with the app's user agent:", "ok" if get("https://v3.sg.media-imdb.com/suggestion/x/parasite.json", APP) else "BLOCKED")
 print("IMDb with a browser user agent:", "ok" if get("https://v3.sg.media-imdb.com/suggestion/x/parasite.json", BROWSER) else "BLOCKED")
