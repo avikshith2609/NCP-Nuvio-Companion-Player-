@@ -198,6 +198,8 @@ public class PlayerActivity extends Activity {
     private ImageButton buttonPiP;
     private ImageButton buttonAspectRatio;
     private ImageButton buttonRotation;
+    /** The sun in the dock: picture adjustments and ambient light. */
+    private ImageButton buttonLook;
     private ImageButton exoSettings;
     private ImageButton exoPlayPause;
     private ImageButton buttonVirtualSurround;
@@ -449,6 +451,10 @@ public class PlayerActivity extends Activity {
                 return true;
             });
         }
+        buttonLook = new ImageButton(this, null, 0, R.style.ExoStyledControls_Button_Bottom);
+        buttonLook.setImageResource(R.drawable.ic_look_24dp);
+        buttonLook.setContentDescription(getString(R.string.button_look));
+        buttonLook.setOnClickListener(this::showLookPopup);
         buttonRotation = new ImageButton(this, null, 0, R.style.ExoStyledControls_Button_Bottom);
         buttonRotation.setContentDescription(getString(R.string.button_rotate));
         updateButtonRotation();
@@ -753,6 +759,7 @@ public class PlayerActivity extends Activity {
             controls.addView(buttonAudio);
         }
         controls.addView(buttonVirtualSurround);
+        controls.addView(buttonLook);
         controls.addView(buttonAspectRatio);
         if (Utils.isPiPSupported(this) && buttonPiP != null && !isTvBox) {
             controls.addView(buttonPiP);
@@ -3861,13 +3868,6 @@ public class PlayerActivity extends Activity {
             popup.addLiveOption(PICTURE_SHAPE_LABELS[i], null,
                     pictureMode == PICTURE_FIT && Math.abs(pictureAspect - shape) < 0.001f, () -> pickPicture(PICTURE_FIT, shape));
         }
-        popup.addDivider();
-        final String pictureLabel = getString(R.string.popup_picture);
-        final Runnable picturePanel = () -> showPicturePopup(anchor);
-        popup.addAction(getString(R.string.picture_adjust) + "  \u00b7  " + pictureName(mPrefs.picturePreset),
-                sub(pictureLabel, picturePanel, () -> showPictureAdjustPopup(anchor)));
-        popup.addAction(getString(R.string.ambient_light) + "  \u00b7  " + ambientName(mPrefs.ambientMode),
-                sub(pictureLabel, picturePanel, () -> showAmbientPopup(anchor)));
         popup.addHint(getString(R.string.popup_picture_hint));
         showControlsPopup(popup, anchor);
     }
@@ -7371,16 +7371,7 @@ public class PlayerActivity extends Activity {
 
     private void showPictureAdjustPopup(View anchor) {
         final ControlsPopup popup = new ControlsPopup(this);
-        popup.addHeader(getString(R.string.picture_adjust));
-        final ControlsPopup.Group group = popup.newGroup();
-        for (String preset : com.brouken.player.picture.PictureAdjustments.PRESETS) {
-            popup.addLiveOption(group, pictureName(preset), null, preset.equals(mPrefs.picturePreset), () -> {
-                final int[] values = com.brouken.player.picture.PictureAdjustments.preset(preset);
-                mPrefs.setPicture(preset, values != null ? values : new int[7]);
-                applyPictureChange();
-            });
-        }
-        popup.addDivider();
+        popup.addHeader(getString(R.string.picture_by_hand));
         final int[] labels = {R.string.picture_brightness, R.string.picture_contrast, R.string.picture_saturation,
                 R.string.picture_gamma, R.string.picture_warmth, R.string.picture_shadows, R.string.picture_sharpness};
         for (int i = 0; i < labels.length; i++) {
@@ -7428,10 +7419,36 @@ public class PlayerActivity extends Activity {
         }
     }
 
-    private void showAmbientPopup(View anchor) {
+    /**
+     * The sun in the dock: a look for the picture (Vivid, Cinema…, or by hand) and the ambient light in
+     * the bars, each with its finer settings one step further (and a way back here).
+     */
+    private void showLookPopup(View anchor) {
         final ControlsPopup popup = new ControlsPopup(this);
+        final String lookLabel = getString(R.string.popup_look);
+        final Runnable lookPanel = () -> showLookPopup(anchor);
+
+        popup.addHeader(getString(R.string.picture_adjust));
+        final ControlsPopup.Group looks = popup.newGroup();
+        for (String preset : com.brouken.player.picture.PictureAdjustments.PRESETS) {
+            popup.addLiveOption(looks, pictureName(preset), null, preset.equals(mPrefs.picturePreset), () -> {
+                final int[] values = com.brouken.player.picture.PictureAdjustments.preset(preset);
+                mPrefs.setPicture(preset, values != null ? values : new int[7]);
+                applyPictureChange();
+            });
+        }
+        popup.addAction(getString(R.string.picture_by_hand) + ("custom".equals(mPrefs.picturePreset)
+                        ? "  \u00b7  " + getString(R.string.eq_custom) : ""),
+                sub(lookLabel, lookPanel, () -> showPictureAdjustPopup(anchor)));
+        if (mPrefs.mediaUri != null && mPrefs.mediaUri.equals(effectsBlockedUri)) {
+            popup.addHint(getString(R.string.picture_sdr_only));
+        } else if (mPrefs.tunneling) {
+            popup.addHint(getString(R.string.picture_adjust_tunneling));
+        }
+
+        popup.addDivider();
         popup.addHeader(getString(R.string.ambient_light));
-        final ControlsPopup.Group group = popup.newGroup();
+        final ControlsPopup.Group lights = popup.newGroup();
         final String[] modes = {com.brouken.player.picture.AmbientLightView.OFF, com.brouken.player.picture.AmbientLightView.GLOW,
                 com.brouken.player.picture.AmbientLightView.CINEMA, com.brouken.player.picture.AmbientLightView.ECHO,
                 com.brouken.player.picture.AmbientLightView.MIRROR};
@@ -7439,13 +7456,20 @@ public class PlayerActivity extends Activity {
                 R.string.ambient_mirror_detail};
         for (int i = 0; i < modes.length; i++) {
             final String mode = modes[i];
-            popup.addLiveOption(group, ambientName(mode), details[i] == 0 ? null : getString(details[i]),
+            popup.addLiveOption(lights, ambientName(mode), details[i] == 0 ? null : getString(details[i]),
                     mode.equals(mPrefs.ambientMode), () -> {
                         mPrefs.setAmbient(mode, mPrefs.ambientBrightness, mPrefs.ambientReach, mPrefs.ambientFollow);
                         setupAmbientLight();
                     });
         }
-        popup.addDivider();
+        popup.addAction(getString(R.string.ambient_settings), sub(lookLabel, lookPanel, () -> showAmbientPopup(anchor)));
+        popup.addHint(getString(R.string.ambient_hint));
+        showControlsPopup(popup, anchor);
+    }
+
+    private void showAmbientPopup(View anchor) {
+        final ControlsPopup popup = new ControlsPopup(this);
+        popup.addHeader(getString(R.string.ambient_settings));
         popup.addStepper(getString(R.string.ambient_brightness), mPrefs.ambientBrightness + "%", direction -> {
             final int value = direction == 0 ? 60 : Math.max(10, Math.min(100, mPrefs.ambientBrightness + (Math.abs(direction) >= 10 ? 20 : 10) * Integer.signum(direction)));
             mPrefs.setAmbient(mPrefs.ambientMode, value, mPrefs.ambientReach, mPrefs.ambientFollow);
@@ -9200,6 +9224,9 @@ public class PlayerActivity extends Activity {
             Utils.setButtonEnabled(this, buttonPiP, enable);
         }
         Utils.setButtonEnabled(this, buttonAspectRatio, enable);
+        if (buttonLook != null) {
+            Utils.setButtonEnabled(this, buttonLook, enable);
+        }
         if (isTvBox) {
             Utils.setButtonEnabled(this, exoSettings, true);
         } else {

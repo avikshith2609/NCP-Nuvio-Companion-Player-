@@ -313,6 +313,11 @@
     <string name="pref_resume_start">Start from the beginning</string>
     <string name="sound_volume">Volume</string>
     <string name="picture_adjust">Adjustments</string>
+    <string name="button_look">Adjustments and ambient light</string>
+    <!-- The panel of the sun button in the dock (back row of its sub-panels: "‹ Picture & light") -->
+    <string name="popup_look">Picture &amp; light</string>
+    <string name="picture_by_hand">Adjust by hand</string>
+    <string name="ambient_settings">Brightness, reach and speed</string>
     <string name="picture_vivid">Vivid</string>
     <string name="picture_cinema">Cinema</string>
     <string name="picture_bright">Bright</string>

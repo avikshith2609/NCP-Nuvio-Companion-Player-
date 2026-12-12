@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Adjustments and ambient light: a sun, half filled (Prism Player's own icon set: rounded lines, as the glass controls) -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:pathData="M12,7.6A4.4,4.4 0 1 1 12,16.4A4.4,4.4 0 1 1 12,7.6ZM19.10,12.00L21.30,12.00M17.02,17.02L18.58,18.58M12.00,19.10L12.00,21.30M6.98,17.02L5.42,18.58M4.90,12.00L2.70,12.00M6.98,6.98L5.42,5.42M12.00,4.90L12.00,2.70M17.02,6.98L18.58,5.42"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="1.9"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    <path
+        android:pathData="M12,7.6A4.4,4.4 0 0 1 12,16.4Z"
+        android:fillColor="#FFFFFFFF" />
+</vector>
