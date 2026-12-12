@@ -177,10 +177,12 @@ public final class Playlist {
     public final long reportIntervalMs;
     /** From MX Player's video_list, not the Playlist API: the result is MX Player's too. */
     public final boolean mx;
+    /** A folder opened in Prism Player's own start page: positions are saved as for any file. */
+    public final boolean local;
 
     private Playlist(@Nullable String title, @Nullable String logo, @Nullable String background, List<Item> items,
                      int startIndex, Map<String, String> headers, @Nullable PendingIntent resultCallback,
-                     @Nullable Boolean askResume, long reportIntervalMs, boolean mx) {
+                     @Nullable Boolean askResume, long reportIntervalMs, boolean mx, boolean local) {
         this.title = title;
         this.logo = logo;
         this.background = background;
@@ -191,6 +193,7 @@ public final class Playlist {
         this.askResume = askResume;
         this.reportIntervalMs = reportIntervalMs;
         this.mx = mx;
+        this.local = local;
     }
 
     public int size() {
@@ -258,7 +261,7 @@ public final class Playlist {
         return new Playlist(text(bundle.get("title")), text(bundle.get("logo")), text(bundle.get("background")),
                 Collections.unmodifiableList(items), start, headers,
                 callback instanceof PendingIntent ? (PendingIntent) callback : null,
-                ask instanceof Boolean ? (Boolean) ask : null, interval, false);
+                ask instanceof Boolean ? (Boolean) ask : null, interval, false, bundle.getBoolean("prism_local"));
     }
 
     @Nullable
@@ -415,7 +418,7 @@ public final class Playlist {
             return null;
         }
         return new Playlist(text(extras.get("title")), null, null, Collections.unmodifiableList(items), start, headers,
-                null, null, 0, true);
+                null, null, 0, true, false);
     }
 
     /** One video in several qualities: {@code quality_levels} and {@code quality_urls}, aligned. */
@@ -455,7 +458,7 @@ public final class Playlist {
                 number(extras.get("episode"), -1), new LinkedHashMap<String, String>(), -1, 0, -1,
                 segments(extras), qualities, start, Collections.<Voice>emptyList(), 0, Collections.<Subtitle>emptyList()));
         return new Playlist(text(extras.get("title")), null, null, items, 0, headers(extras.get("headers")), null, null,
-                0, true);
+                0, true, false);
     }
 
     // ---- Lenient readers

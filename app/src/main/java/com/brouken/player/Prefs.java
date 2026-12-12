@@ -635,4 +635,34 @@ class Prefs {
         mSharedPreferences.edit().putString(credits ? PREF_KEY_SKIP_MODE_CREDITS : PREF_KEY_SKIP_MODE, mode).apply();
     }
 
+
+    /** Writes one position into the saved positions (a TorrServer's timecode, read while listing). */
+    @SuppressWarnings("unchecked")
+    static void rememberPosition(final Context context, final Uri uri, final long position) {
+        if (uri == null) {
+            return;
+        }
+        java.util.LinkedHashMap<String, Long> known;
+        try (FileInputStream fis = context.openFileInput("positions");
+             java.io.ObjectInputStream is = new java.io.ObjectInputStream(fis)) {
+            known = (java.util.LinkedHashMap<String, Long>) is.readObject();
+        } catch (Exception e) {
+            known = new java.util.LinkedHashMap<>(10);
+        }
+        final Long had = known.get(uri.toString());
+        if (had != null && had == position) {
+            return;
+        }
+        while (known.size() > 100) {
+            known.remove(known.keySet().toArray()[0]);
+        }
+        known.put(uri.toString(), position);
+        try (FileOutputStream fos = context.openFileOutput("positions", Context.MODE_PRIVATE);
+             java.io.ObjectOutputStream os = new java.io.ObjectOutputStream(fos)) {
+            os.writeObject(known);
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+    }
+
 }

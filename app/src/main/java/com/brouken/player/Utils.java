@@ -452,7 +452,7 @@ class Utils {
         final String scheme = uri.getScheme();
         if (scheme == null)
             return false;
-        return scheme.startsWith("http") || scheme.equals("rtsp");
+        return scheme.startsWith("http") || scheme.equals("rtsp") || NetworkFiles.isNetwork(uri);
     }
 
     /** Tablets and TVs: the floating dock with the time between the buttons, bigger centre buttons. */

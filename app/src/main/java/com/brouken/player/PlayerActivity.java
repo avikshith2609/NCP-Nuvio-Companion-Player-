@@ -1113,7 +1113,7 @@ public class PlayerActivity extends Activity {
 
     @Override
     public void finish() {
-        if (playlist != null && !playlist.mx) {
+        if (playlist != null && !playlist.mx && !playlist.local) {
             notePlaylistPosition();
             final String endBy = playlistEndBy();
             setResult(Activity.RESULT_OK, playlistResult(endBy));
@@ -1844,9 +1844,27 @@ public class PlayerActivity extends Activity {
             }
         });
         // (external subtitles can be sped up or slowed down, see SubtitleSpeed)
+        // Network folders (Just+ Player): dlna://, dav(s):// and torr(s):// are http underneath,
+        // rewritten on the way out with the saved place's password; smb:// is read by SmbDataSource
+        final androidx.media3.datasource.DataSource.Factory resolvedUpstream =
+                new androidx.media3.datasource.ResolvingDataSource.Factory(
+                        new DefaultDataSource.Factory(this, httpDataSourceFactory), dataSpec -> {
+                            if (DlnaFiles.speaks(dataSpec.uri)) {
+                                return dataSpec.buildUpon().setUri(DlnaFiles.media(dataSpec.uri)).build();
+                            }
+                            final Uri http = TorrFiles.speaks(dataSpec.uri) ? TorrFiles.stream(dataSpec.uri)
+                                    : DavFiles.speaks(dataSpec.uri) ? DavFiles.http(dataSpec.uri) : null;
+                            if (http == null) {
+                                return dataSpec;
+                            }
+                            final String authorization = NetworkFiles.authorization(this, dataSpec.uri);
+                            final androidx.media3.datasource.DataSpec asHttp = dataSpec.buildUpon().setUri(http).build();
+                            return authorization == null ? asHttp : asHttp.withAdditionalHeaders(
+                                    Collections.singletonMap("Authorization", authorization));
+                        });
         final com.brouken.player.subtitle.SubtitleMediaSourceFactory mediaSourceFactory =
                 new com.brouken.player.subtitle.SubtitleMediaSourceFactory(
-                        new DefaultDataSource.Factory(this, httpDataSourceFactory), extractorsFactory);
+                        new SmbDataSource.Factory(this, resolvedUpstream), extractorsFactory);
         // A dropped piece of a stream is fetched again more times before giving up (3 by default)
         mediaSourceFactory.setLoadErrorHandlingPolicy(
                 new androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy(8));
@@ -6528,9 +6546,17 @@ public class PlayerActivity extends Activity {
 
     private void startPlaylist(com.brouken.player.playlist.Playlist launched, long sentPositionMs) {
         playlist = launched;
-        apiAccess = true;
-        mPrefs.setPersistent(false);
-        intentReturnResult = true;
+        if (launched.local) {
+            // A folder from the start page: positions saved and resumed as for any file
+            apiAccess = false;
+            apiAccessPartial = false;
+            mPrefs.setPersistent(true);
+            intentReturnResult = false;
+        } else {
+            apiAccess = true;
+            mPrefs.setPersistent(false);
+            intentReturnResult = true;
+        }
         playlistPositions = new long[launched.size()];
         playlistDurations = new long[launched.size()];
         java.util.Arrays.fill(playlistPositions, -1);
@@ -6631,7 +6657,9 @@ public class PlayerActivity extends Activity {
             apiSubs.add(builder.build());
         }
         mPrefs.updateMedia(this, uri, null);
-        mPrefs.updatePosition(positionMs);
+        if (!playlist.local) {
+            mPrefs.updatePosition(positionMs);
+        }
         // Segments and ids, as for one video
         final Bundle extras = new Bundle();
         if (item.segments != null) {
@@ -6735,6 +6763,9 @@ public class PlayerActivity extends Activity {
         notePlaylistPosition();
         if (playlistHasNext() && mPrefs.playNext) {
             playPlaylistItem(playlistIndex + 1, false);
+        } else if (playlist != null && playlist.local) {
+            // (the end of a folder: the player stays, as with any file)
+            playbackFinished = true;
         } else {
             if (!playlistHasNext()) {
                 playlistCompleted = true;

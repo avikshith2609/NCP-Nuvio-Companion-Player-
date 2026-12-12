@@ -28,6 +28,7 @@
 # CustomDefaultTimeBar
 -keepclassmembers class androidx.media3.ui.DefaultTimeBar {
     private android.graphics.Rect scrubberBar;
+    private android.graphics.Rect progressBar;
     private void startScrubbing(long);
 }
 # PlayerActivity
@@ -38,3 +39,20 @@
 # Keep class and method names readable (the code is open source anyway): the error details shown
 # in the player then say exactly where a problem happened, without a mapping file
 -dontobfuscate
+
+# Network folders: smbj (SMB 2/3) and dcerpc (a host's shares). smbj routes its events through
+# mbassador, which finds its handlers by reflection; Kerberos (javax.security.auth.kerberos,
+# org.ietf.jgss) and slf4j bindings are not on Android and are never used here.
+-keep class com.hierynomus.** { *; }
+-keep class net.engio.mbassy.** { *; }
+-keep class com.rapid7.client.dcerpc.** { *; }
+-keepattributes *Annotation*,Signature,InnerClasses,EnclosingMethod
+-dontwarn com.hierynomus.**
+-dontwarn net.engio.mbassy.**
+-dontwarn com.rapid7.**
+-dontwarn org.bouncycastle.**
+-dontwarn javax.security.auth.kerberos.**
+-dontwarn org.ietf.jgss.**
+-dontwarn javax.el.**
+-dontwarn org.slf4j.**
+-dontwarn java.beans.**
