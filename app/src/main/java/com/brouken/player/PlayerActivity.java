@@ -6654,6 +6654,10 @@ public class PlayerActivity extends Activity {
     }
 
     private void startSkipButtonUpdates() {
+        // (the launch's extras are read before the views exist)
+        if (playerView == null) {
+            return;
+        }
         playerView.removeCallbacks(skipTick);
         if (player != null && (skipManager.hasSegments() || pillState != PILL_NONE)) {
             playerView.post(skipTick);
