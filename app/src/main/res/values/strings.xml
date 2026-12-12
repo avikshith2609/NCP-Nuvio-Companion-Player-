@@ -222,6 +222,8 @@
     <string name="home_open_link">Open a link</string>
     <string name="home_link_hint">https://… or smb://…</string>
     <string name="home_play">Play</string>
+    <string name="home_join_room">Watch together</string>
+    <string name="home_join_room_detail">Join a room by its code</string>
     <string name="home_favorites">Favorites</string>
     <string name="home_favorite_add">Add to Favorites</string>
     <string name="home_favorite_remove">Remove from Favorites</string>
@@ -254,6 +256,47 @@
         <item quantity="one">%d item</item>
         <item quantity="other">%d items</item>
     </plurals>
+    <string name="together_panel">Watch together</string>
+    <string name="together_off">off</string>
+    <string name="together_create">Create a room</string>
+    <string name="together_join_code">Join with a code</string>
+    <string name="together_find">Find a room</string>
+    <string name="together_share">Share the invite</string>
+    <string name="together_leave">Leave the room</string>
+    <string name="together_not_shareable">A room plays an internet link on every device: this video is on this device only.</string>
+    <string name="together_room_name">Room name</string>
+    <string name="together_room_default_name">Room %1$s</string>
+    <string name="together_password">Password (optional)</string>
+    <string name="together_public">List the room publicly (needs a password)</string>
+    <string name="together_code">Room code (6 characters)</string>
+    <string name="together_code_invalid">A room code has 6 letters or digits</string>
+    <string name="together_created">Room %1$s: the invite link is copied</string>
+    <string name="together_joining">Joining room %1$s…</string>
+    <string name="together_no_room">No room with that code, or it needs a password</string>
+    <string name="together_searching">Looking for rooms…</string>
+    <string name="together_none_found">No public rooms right now</string>
+    <!-- "Ana · 3 watching" -->
+    <string name="together_room_summary">%1$s · %2$d watching</string>
+    <!-- "Room ABC234 · 3 watching" -->
+    <string name="together_badge">Room %1$s  ·  %2$s</string>
+    <plurals name="together_watching">
+        <item quantity="one">%d watching</item>
+        <item quantity="other">%d watching</item>
+    </plurals>
+    <string name="together_reconnecting">reconnecting</string>
+    <string name="together_waiting">waiting for %1$s</string>
+    <string name="together_hold_lifted">Going on without waiting</string>
+    <string name="together_somebody">Somebody</string>
+    <string name="together_paused">%1$s paused</string>
+    <string name="together_resumed">%1$s played</string>
+    <string name="together_seeked">%1$s jumped</string>
+    <string name="together_left">%1$s left</string>
+    <string name="together_scan">scan to join</string>
+    <string name="pref_category_together">Watch together</string>
+    <string name="pref_together_nick">Your name in rooms</string>
+    <string name="pref_together_password">Default room password</string>
+    <string name="pref_together_relay">Relay address</string>
+    <string name="pref_together_relay_summary">Leave empty. Everyone in a room must use the same one (wss://…)</string>
     <string name="pref_category_skipping">Skipping intros and credits</string>
     <string name="pref_skip_mode">Intros and recaps</string>
     <string name="pref_skip_mode_credits">End credits</string>

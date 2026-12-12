@@ -71,6 +71,10 @@ class Prefs {
     private static final String PREF_KEY_SKIP_UNDO = "skipUndo";
     private static final String PREF_KEY_SKIP_MARKS = "skipMarks";
     private static final String PREF_KEY_PLAY_NEXT = "playNext";
+    private static final String PREF_KEY_TOGETHER_NICK = "togetherNick";
+    private static final String PREF_KEY_TOGETHER_PASSWORD = "togetherPassword";
+    private static final String PREF_KEY_TOGETHER_RELAY = "togetherRelay";
+    private static final String PREF_KEY_TOGETHER_PUBLIC = "togetherPublic";
 
     /** A Skip button for a few seconds as the segment starts (and while the controls show). */
     public static final String SKIP_MODE_BRIEF = "brief";
@@ -166,6 +170,11 @@ class Prefs {
     public boolean skipMarks = true;
     /** In a playlist, the next video starts when one ends. */
     public boolean playNext = true;
+    /** Watch together: the name others see, the default room password, a relay of one's own. */
+    public String togetherNick = "";
+    public String togetherPassword = "";
+    public String togetherRelay = "";
+    public boolean togetherPublic = false;
     /** Swipe up/down on the left for brightness, on the right for volume (off: the device's). */
     public boolean swipeBrightnessVolume = false;
     /** Sync subtitles sent by Nuvio to the video's built-in subtitles (Nuvio's AutoSync). */
@@ -319,6 +328,10 @@ class Prefs {
         skipUndo = mSharedPreferences.getString(PREF_KEY_SKIP_UNDO, skipUndo);
         skipMarks = mSharedPreferences.getBoolean(PREF_KEY_SKIP_MARKS, skipMarks);
         playNext = mSharedPreferences.getBoolean(PREF_KEY_PLAY_NEXT, playNext);
+        togetherNick = mSharedPreferences.getString(PREF_KEY_TOGETHER_NICK, "");
+        togetherPassword = mSharedPreferences.getString(PREF_KEY_TOGETHER_PASSWORD, "");
+        togetherRelay = mSharedPreferences.getString(PREF_KEY_TOGETHER_RELAY, "");
+        togetherPublic = mSharedPreferences.getBoolean(PREF_KEY_TOGETHER_PUBLIC, false);
         // Swiping up or down never changes the volume or the brightness (the setting is gone)
         swipeBrightnessVolume = false;
         subtitleAutoSync = mSharedPreferences.getBoolean(PREF_KEY_SUBTITLE_AUTO_SYNC, subtitleAutoSync);
@@ -663,6 +676,17 @@ class Prefs {
         } catch (Exception e) {
             e.printStackTrace();
         }
+    }
+
+
+    public void setTogetherNick(String nick) {
+        togetherNick = nick;
+        mSharedPreferences.edit().putString(PREF_KEY_TOGETHER_NICK, nick).apply();
+    }
+
+    public void setTogetherPublic(boolean listed) {
+        togetherPublic = listed;
+        mSharedPreferences.edit().putBoolean(PREF_KEY_TOGETHER_PUBLIC, listed).apply();
     }
 
 }

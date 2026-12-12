@@ -310,84 +310,20 @@ public class PlayerActivity extends Activity {
                 && launchIntent.getExtras().get("playlist") instanceof Bundle) {
             // Just+ Player's Playlist API, without a data uri (it is optional)
             resetApiAccess();
+            sessionIntent = launchIntent;
             final com.brouken.player.playlist.Playlist launched =
                     com.brouken.player.playlist.Playlist.from(launchIntent.getExtras(), null);
             if (launched != null) {
                 startPlaylist(launched, 0);
                 focusPlay = true;
             }
+        } else if (launchIntent.getData() != null
+                && com.brouken.player.together.Room.inviteFrom(launchIntent.getData()) != null) {
+            // A watch-together invite: what to play comes from the room
+            pendingInvite = com.brouken.player.together.Room.inviteFrom(launchIntent.getData());
+            mPrefs.mediaUri = null;
         } else if (launchIntent.getData() != null) {
-            resetApiAccess();
-            final Uri uri = launchIntent.getData();
-            if (SubtitleUtils.isSubtitle(uri, type)) {
-                handleSubtitles(uri);
-            } else {
-                Bundle bundle = launchIntent.getExtras();
-                if (bundle != null) {
-                    apiAccess = bundle.containsKey(API_POSITION) || bundle.containsKey(API_RETURN_RESULT)
-                            || bundle.containsKey(API_SUBS) || bundle.containsKey(API_SUBS_ENABLE);
-                    if (apiAccess) {
-                        mPrefs.setPersistent(false);
-                    } else if (bundle.containsKey(API_TITLE)) {
-                        apiAccessPartial = true;
-                    }
-                    apiTitle = bundle.getString(API_TITLE);
-                }
-
-                mPrefs.updateMedia(this, uri, type);
-
-                if (bundle != null) {
-                    Uri defaultSub = null;
-                    Parcelable[] subsEnable = bundle.getParcelableArray(API_SUBS_ENABLE);
-                    if (subsEnable != null && subsEnable.length > 0) {
-                        defaultSub = (Uri) subsEnable[0];
-                    }
-
-                    Parcelable[] subs = bundle.getParcelableArray(API_SUBS);
-                    String[] subsName = bundle.getStringArray(API_SUBS_NAME);
-                    if (subs != null && subs.length > 0) {
-                        for (int i = 0; i < subs.length; i++) {
-                            Uri sub = (Uri) subs[i];
-                            String name = null;
-                            if (subsName != null && subsName.length > i) {
-                                name = subsName[i];
-                            }
-                            apiSubs.add(SubtitleUtils.buildSubtitle(this, sub, name, sub.equals(defaultSub))
-                                    .buildUpon().setId(API_SUB_ID_PREFIX + i).build());
-                        }
-                    }
-                }
-
-                if (apiSubs.isEmpty()) {
-                    searchSubtitles();
-                }
-
-                readSkipExtras(bundle);
-
-                if (bundle != null) {
-                    intentReturnResult = bundle.getBoolean(API_RETURN_RESULT);
-
-                    if (bundle.containsKey(API_POSITION)) {
-                        mPrefs.updatePosition((long) bundle.getInt(API_POSITION));
-                    }
-                    readApiStreamExtras(bundle);
-                    // A list of videos (Just+ Player's playlist, MX Player's video_list) or one video in
-                    // several qualities: played item by item
-                    final com.brouken.player.playlist.Playlist launched =
-                            com.brouken.player.playlist.Playlist.from(bundle, uri);
-                    if (launched != null) {
-                        final List<MediaItem.SubtitleConfiguration> sentSubs = new ArrayList<>(apiSubs);
-                        final boolean returnResult = intentReturnResult;
-                        startPlaylist(launched, bundle.containsKey(API_POSITION) ? bundle.getInt(API_POSITION) : 0);
-                        if (launched.mx) {
-                            intentReturnResult = returnResult;
-                            if (apiSubs.isEmpty() && uri.equals(mPrefs.mediaUri)) {
-                                apiSubs.addAll(sentSubs);
-                            }
-                        }
-                    }
-                }
-            }
+            handleViewIntent(launchIntent);
             focusPlay = true;
         }
 
@@ -957,6 +893,14 @@ public class PlayerActivity extends Activity {
         initializePlayer();
         showResumeStill();
         updateButtonRotation();
+        if (together != null) {
+            together.resume();
+        }
+        if (pendingInvite != null) {
+            final com.brouken.player.together.Room.Invite invite = pendingInvite;
+            pendingInvite = null;
+            joinRoom(invite.code, invite.password);
+        }
     }
 
     @Override
@@ -1092,6 +1036,9 @@ public class PlayerActivity extends Activity {
         if (playlist != null && !isChangingConfigurations()) {
             sendPlaylistReport(playlistEndBy());
         }
+        if (together != null) {
+            together.suspend();
+        }
         if (Build.VERSION.SDK_INT >= 31) {
             playerView.removeCallbacks(barsHider);
         }
@@ -1155,41 +1102,37 @@ public class PlayerActivity extends Activity {
             final String type = intent.getType();
             final Uri uri = intent.getData();
 
-            final com.brouken.player.playlist.Playlist launched = Intent.ACTION_VIEW.equals(action)
-                    && (uri == null || !SubtitleUtils.isSubtitle(uri, type))
-                    ? com.brouken.player.playlist.Playlist.from(intent.getExtras(), uri) : null;
-            if (launched != null) {
-                // A new session replaces this one: the old one's report goes to the old callback
+            // A watch-together invite: join, and the room says what to play
+            final com.brouken.player.together.Room.Invite invite = Intent.ACTION_VIEW.equals(action)
+                    ? com.brouken.player.together.Room.inviteFrom(uri) : null;
+            final boolean playlistOnly = uri == null && intent.getExtras() != null
+                    && intent.getExtras().get("playlist") instanceof Bundle;
+            if (invite != null) {
+                joinRoom(invite.code, invite.password);
+            } else if (Intent.ACTION_VIEW.equals(action) && uri != null && SubtitleUtils.isSubtitle(uri, type)) {
+                handleSubtitles(uri);
+                focusPlay = true;
+                initializePlayer();
+            } else if (Intent.ACTION_VIEW.equals(action) && (uri != null || playlistOnly)) {
+                // A new video (or list) replaces this one: the old session's report goes to the old
+                // callback, and a room this device was in is left unless the room itself sent it
                 if (playlist != null) {
                     sendPlaylistReport(playlistEndBy());
                 }
+                if (!applyingRoomMedia && together != null && together.isActive()) {
+                    together.leave();
+                }
                 releasePlayer();
-                resetApiAccess();
-                if (intent.getExtras() != null) {
-                    readApiStreamExtras(intent.getExtras());
-                }
-                startPlaylist(launched, 0);
-                if (launched.mx) {
-                    intentReturnResult = intent.getBooleanExtra(API_RETURN_RESULT, false);
-                }
-                focusPlay = true;
-                initializePlayer();
-                return;
-            }
-            if (Intent.ACTION_VIEW.equals(action) && uri != null) {
-                if (playlist != null && !SubtitleUtils.isSubtitle(uri, type)) {
-                    sendPlaylistReport(playlistEndBy());
-                    playlist = null;
-                }
-                if (SubtitleUtils.isSubtitle(uri, type)) {
-                    handleSubtitles(uri);
+                if (uri != null) {
+                    handleViewIntent(intent);
                 } else {
-                    mPrefs.updateMedia(this, uri, type);
-                    if (intent.getExtras() != null) {
-                        readApiStreamExtras(intent.getExtras());
+                    resetApiAccess();
+                    sessionIntent = intent;
+                    final com.brouken.player.playlist.Playlist launched =
+                            com.brouken.player.playlist.Playlist.from(intent.getExtras(), null);
+                    if (launched != null) {
+                        startPlaylist(launched, 0);
                     }
-                    readSkipExtras(intent.getExtras());
-                    searchSubtitles();
                 }
                 focusPlay = true;
                 initializePlayer();
@@ -3541,6 +3484,9 @@ public class PlayerActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        if (together != null) {
+            together.leave();
+        }
         GlassBackdrop.detach();
         super.onDestroy();
     }
@@ -3980,6 +3926,7 @@ public class PlayerActivity extends Activity {
         popup.addAction(getString(R.string.sleep_timer) + "  \u00b7  " + sleepTimerState(),
                 () -> showSleepPopup(anchor));
         popup.addAction(getString(R.string.skip_panel) + "  \u00b7  " + skipState(), () -> showSkipPopup(anchor));
+        popup.addAction(getString(R.string.together_panel) + "  \u00b7  " + togetherState(), () -> showTogetherPopup(anchor));
         if (playlist != null && playlist.size() > 1) {
             popup.addAction(getString(R.string.playlist_panel) + "  \u00b7  " + playlistState(), () -> showPlaylistPopup(anchor));
         }
@@ -6740,6 +6687,14 @@ public class PlayerActivity extends Activity {
         playbackFinished = false;
         focusPlay = true;
         initializePlayer();
+        if (together != null && together.isActive()) {
+            if (together.isOwner()) {
+                together.mediaStepped(sessionDescription());
+            } else {
+                together.leave();
+                updateRoomBadge();
+            }
+        }
     }
 
     /** Another quality or voice of the same item, at the same moment. */
@@ -6970,6 +6925,501 @@ public class PlayerActivity extends Activity {
         return null;
     }
 
+    // ---- Watch together (Just+ Player's, on LAMPA's lparty rooms: the same room as LAMPA's web player)
+    //
+    // Everyone plays the same link on their own device; play, pause, seek and speed are shared. A room
+    // has a six-character code (and a password if wanted); an invite is a link with the room in it.
+
+    @Nullable
+    private com.brouken.player.together.TogetherManager together;
+    /** The intent the playing video came with: what a room carries to the others. */
+    @Nullable
+    private Intent sessionIntent;
+    /** An invite that opened the player: joined once the player is up. */
+    @Nullable
+    private com.brouken.player.together.Room.Invite pendingInvite;
+    /** The room itself is opening this video (it is not this device changing it). */
+    private boolean applyingRoomMedia;
+    @Nullable
+    private TextView roomBadge;
+
+    private void ensureTogether() {
+        com.brouken.player.together.Relay.setBase(mPrefs.togetherRelay);
+        if (together == null) {
+            together = new com.brouken.player.together.TogetherManager(togetherHost());
+        }
+    }
+
+    private void joinRoom(String code, String password) {
+        ensureTogether();
+        together.join(code, password, roomNick());
+        showNotice(getString(R.string.together_joining, code));
+    }
+
+    private String roomNick() {
+        if (mPrefs.togetherNick.isEmpty()) {
+            mPrefs.setTogetherNick(com.brouken.player.together.AliasGenerator.random());
+        }
+        return mPrefs.togetherNick;
+    }
+
+    /** Only a link the others can open too: http(s) or rtsp, not a file or a share of this device. */
+    private boolean shareable(@Nullable Uri uri) {
+        final String scheme = uri != null && uri.getScheme() != null ? uri.getScheme().toLowerCase(Locale.ROOT) : "";
+        return scheme.equals("http") || scheme.equals("https") || scheme.equals("rtsp");
+    }
+
+    /** The launch payload of this video, as the room carries it (Just+ Player's session description). */
+    @Nullable
+    private org.json.JSONObject sessionDescription() {
+        final Uri uri = mPrefs.mediaUri;
+        if (!shareable(uri)) {
+            return null;
+        }
+        try {
+            final org.json.JSONObject session = new org.json.JSONObject().put("uri", uri.toString());
+            final Intent intent = sessionIntent;
+            if (intent != null && uri.equals(intent.getData())) {
+                if (intent.getType() != null) {
+                    session.put("type", intent.getType());
+                }
+                final Bundle extras = intent.getExtras();
+                if (extras != null) {
+                    final Bundle copy = new Bundle(extras);
+                    // Not the guest's to honour: it would report to an app on their device that never asked
+                    copy.remove(API_RETURN_RESULT);
+                    copy.remove("playlist");
+                    if (copy.containsKey(API_POSITION) && player != null) {
+                        copy.putInt(API_POSITION, (int) Math.max(0, player.getCurrentPosition()));
+                    }
+                    session.put("extras", com.brouken.player.together.SessionCodec.toJson(copy));
+                }
+            } else if (apiTitle != null) {
+                session.put("title", apiTitle);
+            }
+            return session;
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    /** The thin card a LAMPA web player understands. */
+    @Nullable
+    private org.json.JSONObject roomCard() {
+        final Uri uri = mPrefs.mediaUri;
+        if (!shareable(uri)) {
+            return null;
+        }
+        int tmdb = 0;
+        try {
+            tmdb = apiTmdbId != null ? Integer.parseInt(apiTmdbId) : 0;
+        } catch (NumberFormatException ignored) {
+        }
+        try {
+            return new org.json.JSONObject()
+                    .put("url", uri.toString())
+                    .put("title", displayTitle != null ? displayTitle : "")
+                    .put("poster", apiBackgroundUrl != null ? apiBackgroundUrl : "")
+                    .put("tmdb", tmdb)
+                    .put("source", "tmdb")
+                    .put("type", apiSeason > 0 ? "tv" : "movie");
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    /** Plays what the room plays, through the same path an app's intent takes. */
+    private void openSession(org.json.JSONObject session) {
+        final String uriText = session == null ? null : session.optString("uri", null);
+        if (uriText == null) {
+            return;
+        }
+        final Uri uri = Uri.parse(uriText);
+        if (!shareable(uri)) {
+            return;
+        }
+        final Intent intent = new Intent(Intent.ACTION_VIEW);
+        intent.setDataAndType(uri, session.optString("type", null));
+        final org.json.JSONObject extras = session.optJSONObject("extras");
+        if (extras != null) {
+            intent.putExtras(com.brouken.player.together.SessionCodec.toBundle(extras));
+        }
+        final String title = session.optString("title", null);
+        if (extras == null && title != null && !title.isEmpty()) {
+            intent.putExtra(API_TITLE, title);
+        }
+        applyingRoomMedia = true;
+        try {
+            releasePlayer();
+            handleViewIntent(intent);
+            // Start where the room is, not where this device last left this video
+            final long roomPosition = together == null ? -1 : together.roomPositionMs();
+            if (roomPosition >= 0) {
+                mPrefs.updatePosition(roomPosition);
+            }
+            focusPlay = true;
+            initializePlayer();
+        } finally {
+            applyingRoomMedia = false;
+        }
+    }
+
+    private com.brouken.player.together.TogetherManager.Host togetherHost() {
+        return new com.brouken.player.together.TogetherManager.Host() {
+            @Override
+            public boolean ready() {
+                return player != null && haveMedia;
+            }
+
+            @Override
+            public boolean scrubbing() {
+                return isScrubbing || playerView.isGestureSeeking();
+            }
+
+            @Override
+            public long positionMs() {
+                return player == null ? 0 : Math.max(0, player.getCurrentPosition());
+            }
+
+            @Override
+            public boolean playWhenReady() {
+                return player != null && player.getPlayWhenReady() && player.getPlaybackState() != Player.STATE_ENDED;
+            }
+
+            @Override
+            public float speed() {
+                return player == null ? 1f : player.getPlaybackParameters().speed;
+            }
+
+            @Override
+            public boolean buffering() {
+                return player != null && player.getPlaybackState() == Player.STATE_BUFFERING;
+            }
+
+            @Override
+            public boolean ended() {
+                return player != null && player.getPlaybackState() == Player.STATE_ENDED;
+            }
+
+            @Override
+            public long durationMs() {
+                if (player == null) {
+                    return 0;
+                }
+                final long duration = player.getDuration();
+                return duration == C.TIME_UNSET ? 0 : duration;
+            }
+
+            @Override
+            public String playingUri() {
+                return mPrefs.mediaUri == null ? null : mPrefs.mediaUri.toString();
+            }
+
+            @Override
+            public long bufferedAheadMs() {
+                return player == null ? 0 : Math.max(0, player.getTotalBufferedDuration());
+            }
+
+            @Override
+            public void applyPlay(boolean play) {
+                if (player != null) {
+                    player.setPlayWhenReady(play);
+                }
+            }
+
+            @Override
+            public void applySeek(long positionMs) {
+                if (player != null) {
+                    // Exactly where the room asked, not the nearest key frame
+                    player.setSeekParameters(androidx.media3.exoplayer.SeekParameters.EXACT);
+                    player.seekTo(positionMs);
+                }
+            }
+
+            @Override
+            public void applySpeed(float speed) {
+                if (player != null) {
+                    player.setPlaybackSpeed(speed);
+                }
+            }
+
+            @Override
+            public void onRoomChanged() {
+                updateRoomBadge();
+            }
+
+            @Override
+            public void onRoomAction(String nick, com.brouken.player.together.TogetherManager.Act act) {
+                final String who = nick == null || nick.isEmpty() ? getString(R.string.together_somebody) : nick;
+                final int verb;
+                switch (act) {
+                    case PAUSED:
+                        verb = R.string.together_paused;
+                        break;
+                    case RESUMED:
+                        verb = R.string.together_resumed;
+                        break;
+                    case SEEKED:
+                        verb = R.string.together_seeked;
+                        break;
+                    default:
+                        verb = R.string.together_left;
+                        break;
+                }
+                showNotice(getString(verb, who));
+            }
+
+            @Override
+            public org.json.JSONObject sessionDescription() {
+                return PlayerActivity.this.sessionDescription();
+            }
+
+            @Override
+            public org.json.JSONObject roomCard() {
+                return PlayerActivity.this.roomCard();
+            }
+
+            @Override
+            public void openSession(org.json.JSONObject session) {
+                PlayerActivity.this.openSession(session);
+            }
+
+            @Override
+            public void onJoinFailed() {
+                showNotice(getString(R.string.together_no_room));
+                updateRoomBadge();
+            }
+
+            @Override
+            public void onHoldLifted() {
+                showNotice(getString(R.string.together_hold_lifted));
+            }
+        };
+    }
+
+    /** A glass badge at the top while in a room: its code, how many watch, and what it waits for. */
+    private void updateRoomBadge() {
+        final boolean inRoom = together != null && together.isActive();
+        if (!inRoom || (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && isInPictureInPictureMode())) {
+            if (roomBadge != null) {
+                roomBadge.setVisibility(View.GONE);
+            }
+            return;
+        }
+        if (roomBadge == null) {
+            final TextView badge = new TextView(this);
+            badge.setTextColor(Color.WHITE);
+            badge.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+            badge.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+            badge.setPadding(Utils.dpToPx(14), Utils.dpToPx(6), Utils.dpToPx(14), Utils.dpToPx(6));
+            badge.setBackground(LiquidGlassDrawable.regular(this, GlassDrawable.SHAPE_CAPSULE, 0));
+            final FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT, android.view.Gravity.TOP | android.view.Gravity.CENTER_HORIZONTAL);
+            params.topMargin = Utils.dpToPx(isTvBox ? 24 : 12);
+            ((ViewGroup) findViewById(android.R.id.content)).addView(badge, params);
+            roomBadge = badge;
+        }
+        String text = getString(R.string.together_badge, together.code(),
+                getResources().getQuantityString(R.plurals.together_watching, together.peers(), together.peers()));
+        if (!together.connected()) {
+            text += "  ·  " + getString(R.string.together_reconnecting);
+        } else if (together.waitingFor() != null) {
+            text += "  ·  " + getString(R.string.together_waiting, together.waitingFor());
+        }
+        roomBadge.setText(text);
+        roomBadge.setVisibility(View.VISIBLE);
+    }
+
+    private String togetherState() {
+        return together != null && together.isActive() ? together.code() : getString(R.string.together_off);
+    }
+
+    private void showTogetherPopup(View anchor) {
+        final ControlsPopup popup = new ControlsPopup(this);
+        popup.addHeader(getString(R.string.together_panel));
+        if (together != null && together.isActive()) {
+            popup.addHint(getString(R.string.together_badge, together.code(),
+                    getResources().getQuantityString(R.plurals.together_watching, together.peers(), together.peers())));
+            popup.addAction(getString(R.string.together_share), this::shareInvite);
+            popup.addAction(getString(R.string.together_leave), () -> {
+                together.leave();
+                updateRoomBadge();
+            });
+        } else {
+            if (sessionDescription() != null) {
+                popup.addAction(getString(R.string.together_create), this::askCreateRoom);
+            }
+            popup.addAction(getString(R.string.together_join_code), this::askRoomCode);
+            popup.addAction(getString(R.string.together_find), this::findRooms);
+            if (sessionDescription() == null && haveMedia) {
+                popup.addHint(getString(R.string.together_not_shareable));
+            }
+        }
+        showControlsPopup(popup, anchor);
+    }
+
+    private android.widget.EditText dialogField(LinearLayout form, String hint, int inputType) {
+        final android.widget.EditText field = new android.widget.EditText(this);
+        field.setHint(hint);
+        field.setSingleLine(true);
+        field.setInputType(inputType);
+        form.addView(field);
+        return field;
+    }
+
+    private LinearLayout dialogForm() {
+        final LinearLayout form = new LinearLayout(this);
+        form.setOrientation(LinearLayout.VERTICAL);
+        form.setPadding(Utils.dpToPx(20), Utils.dpToPx(8), Utils.dpToPx(20), 0);
+        return form;
+    }
+
+    private void askCreateRoom() {
+        final org.json.JSONObject session = sessionDescription();
+        if (session == null) {
+            return;
+        }
+        final String code = com.brouken.player.together.Room.newCode();
+        final LinearLayout form = dialogForm();
+        final android.widget.EditText name = dialogField(form, getString(R.string.together_room_name),
+                android.text.InputType.TYPE_CLASS_TEXT);
+        name.setText(displayTitle != null ? displayTitle : getString(R.string.together_room_default_name, code));
+        final android.widget.EditText password = dialogField(form, getString(R.string.together_password),
+                android.text.InputType.TYPE_CLASS_TEXT);
+        password.setText(mPrefs.togetherPassword);
+        final android.widget.CheckBox listed = new android.widget.CheckBox(this);
+        listed.setText(R.string.together_public);
+        listed.setChecked(mPrefs.togetherPublic);
+        form.addView(listed);
+        new AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
+                .setTitle(R.string.together_create)
+                .setView(form)
+                .setPositiveButton(android.R.string.ok, (dialog, which) -> {
+                    final String pass = password.getText().toString();
+                    // A listed room needs a password: it is open to whoever reads the list
+                    final boolean isListed = listed.isChecked() && !pass.isEmpty();
+                    mPrefs.setTogetherPublic(listed.isChecked());
+                    ensureTogether();
+                    together.create(code, pass, isListed, name.getText().toString().trim(), session, roomNick());
+                    copyInvite();
+                    showNotice(getString(R.string.together_created, code));
+                    updateRoomBadge();
+                })
+                .setNegativeButton(android.R.string.cancel, null)
+                .show();
+    }
+
+    private void askRoomCode() {
+        final LinearLayout form = dialogForm();
+        final android.widget.EditText code = dialogField(form, getString(R.string.together_code),
+                android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS);
+        final android.widget.EditText password = dialogField(form, getString(R.string.together_password),
+                android.text.InputType.TYPE_CLASS_TEXT);
+        new AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
+                .setTitle(R.string.together_join_code)
+                .setView(form)
+                .setPositiveButton(android.R.string.ok, (dialog, which) -> {
+                    final String entered = code.getText().toString().trim().toUpperCase(Locale.US);
+                    if (com.brouken.player.together.Room.isCode(entered)) {
+                        joinRoom(entered, password.getText().toString());
+                    } else {
+                        showNotice(getString(R.string.together_code_invalid));
+                    }
+                })
+                .setNegativeButton(android.R.string.cancel, null)
+                .show();
+    }
+
+    private void findRooms() {
+        com.brouken.player.together.Relay.setBase(mPrefs.togetherRelay);
+        showNotice(getString(R.string.together_searching));
+        com.brouken.player.together.TogetherManager.discover(rooms -> {
+            if (isFinishing()) {
+                return;
+            }
+            if (rooms.isEmpty()) {
+                showNotice(getString(R.string.together_none_found));
+                return;
+            }
+            final ControlsPopup popup = new ControlsPopup(this);
+            popup.addHeader(getString(R.string.together_find));
+            for (org.json.JSONObject ad : rooms) {
+                final String id = ad.optString("id");
+                final boolean locked = ad.optInt("pwd") == 1;
+                final String title = ad.optString("title", "").isEmpty() ? ad.optString("name", id) : ad.optString("title");
+                popup.addOption((locked ? "🔒 " : "") + title, getString(R.string.together_room_summary,
+                        ad.optString("owner", ""), ad.optInt("members")), false, () -> {
+                    if (locked) {
+                        final LinearLayout form = dialogForm();
+                        final android.widget.EditText password = dialogField(form, getString(R.string.together_password),
+                                android.text.InputType.TYPE_CLASS_TEXT);
+                        password.setText(mPrefs.togetherPassword);
+                        new AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
+                                .setTitle(id)
+                                .setView(form)
+                                .setPositiveButton(android.R.string.ok, (d, w) -> joinRoom(id, password.getText().toString()))
+                                .setNegativeButton(android.R.string.cancel, null)
+                                .show();
+                    } else {
+                        joinRoom(id, "");
+                    }
+                });
+            }
+            showControlsPopup(popup, findViewById(R.id.exo_settings));
+        });
+    }
+
+    private void copyInvite() {
+        if (together == null || together.invite() == null) {
+            return;
+        }
+        final android.content.ClipboardManager clipboard =
+                (android.content.ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+        if (clipboard != null) {
+            clipboard.setPrimaryClip(android.content.ClipData.newPlainText(getString(R.string.together_panel), together.invite()));
+        }
+    }
+
+    /** Phone: the share sheet. TV: a QR code to scan with a phone. */
+    private void shareInvite() {
+        if (together == null || together.invite() == null) {
+            return;
+        }
+        final String invite = together.invite();
+        if (!isTvBox) {
+            final Intent send = new Intent(Intent.ACTION_SEND);
+            send.setType("text/plain");
+            send.putExtra(Intent.EXTRA_TEXT, invite);
+            try {
+                startActivity(Intent.createChooser(send, getString(R.string.together_share)));
+                return;
+            } catch (android.content.ActivityNotFoundException ignored) {
+            }
+        }
+        try {
+            final int size = Utils.dpToPx(240);
+            final com.google.zxing.common.BitMatrix matrix = new com.google.zxing.qrcode.QRCodeWriter()
+                    .encode(invite, com.google.zxing.BarcodeFormat.QR_CODE, size, size);
+            final android.graphics.Bitmap bitmap = android.graphics.Bitmap.createBitmap(size, size, android.graphics.Bitmap.Config.ARGB_8888);
+            for (int y = 0; y < size; y++) {
+                for (int x = 0; x < size; x++) {
+                    bitmap.setPixel(x, y, matrix.get(x, y) ? Color.BLACK : Color.WHITE);
+                }
+            }
+            final android.widget.ImageView image = new android.widget.ImageView(this);
+            image.setImageBitmap(bitmap);
+            image.setPadding(Utils.dpToPx(16), Utils.dpToPx(16), Utils.dpToPx(16), Utils.dpToPx(16));
+            new AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
+                    .setTitle(getString(R.string.together_badge, together.code(),
+                            getString(R.string.together_scan)))
+                    .setView(image)
+                    .setPositiveButton(android.R.string.ok, null)
+                    .show();
+        } catch (Exception e) {
+            showNotice(invite);
+        }
+    }
+
     // ---- Skip intros, recaps and credits
     //
     // From Just+ Player (public domain): its online lookup with cross-source voting (skip/SegmentFinder),
@@ -7072,6 +7522,87 @@ public class PlayerActivity extends Activity {
 
     /** {@link #titleBackdrop} came from the app: the lookup's doesn't replace it. */
     private boolean titleBackdropSent;
+
+    /**
+     * A video sent to the player (ACTION_VIEW): its title, subtitles, position, segments, ids,
+     * headers and playlist, at launch and when a second one arrives while the player runs (as Just+
+     * Player does: the new extras replace the old).
+     */
+    private void handleViewIntent(Intent intent) {
+        final String type = intent.getType();
+        sessionIntent = intent;
+        resetApiAccess();
+        final Uri uri = intent.getData();
+        if (SubtitleUtils.isSubtitle(uri, type)) {
+            handleSubtitles(uri);
+        } else {
+            Bundle bundle = intent.getExtras();
+            if (bundle != null) {
+                apiAccess = bundle.containsKey(API_POSITION) || bundle.containsKey(API_RETURN_RESULT)
+                        || bundle.containsKey(API_SUBS) || bundle.containsKey(API_SUBS_ENABLE);
+                if (apiAccess) {
+                    mPrefs.setPersistent(false);
+                } else if (bundle.containsKey(API_TITLE)) {
+                    apiAccessPartial = true;
+                }
+                apiTitle = bundle.getString(API_TITLE);
+            }
+
+            mPrefs.updateMedia(this, uri, type);
+
+            if (bundle != null) {
+                Uri defaultSub = null;
+                Parcelable[] subsEnable = bundle.getParcelableArray(API_SUBS_ENABLE);
+                if (subsEnable != null && subsEnable.length > 0) {
+                    defaultSub = (Uri) subsEnable[0];
+                }
+
+                Parcelable[] subs = bundle.getParcelableArray(API_SUBS);
+                String[] subsName = bundle.getStringArray(API_SUBS_NAME);
+                if (subs != null && subs.length > 0) {
+                    for (int i = 0; i < subs.length; i++) {
+                        Uri sub = (Uri) subs[i];
+                        String name = null;
+                        if (subsName != null && subsName.length > i) {
+                            name = subsName[i];
+                        }
+                        apiSubs.add(SubtitleUtils.buildSubtitle(this, sub, name, sub.equals(defaultSub))
+                                .buildUpon().setId(API_SUB_ID_PREFIX + i).build());
+                    }
+                }
+            }
+
+            if (apiSubs.isEmpty()) {
+                searchSubtitles();
+            }
+
+            readSkipExtras(bundle);
+
+            if (bundle != null) {
+                intentReturnResult = bundle.getBoolean(API_RETURN_RESULT);
+
+                if (bundle.containsKey(API_POSITION)) {
+                    mPrefs.updatePosition((long) bundle.getInt(API_POSITION));
+                }
+                readApiStreamExtras(bundle);
+                // A list of videos (Just+ Player's playlist, MX Player's video_list) or one video in
+                // several qualities: played item by item
+                final com.brouken.player.playlist.Playlist launched =
+                        com.brouken.player.playlist.Playlist.from(bundle, uri);
+                if (launched != null) {
+                    final List<MediaItem.SubtitleConfiguration> sentSubs = new ArrayList<>(apiSubs);
+                    final boolean returnResult = intentReturnResult;
+                    startPlaylist(launched, bundle.containsKey(API_POSITION) ? bundle.getInt(API_POSITION) : 0);
+                    if (launched.mx) {
+                        intentReturnResult = returnResult;
+                        if (apiSubs.isEmpty() && uri.equals(mPrefs.mediaUri)) {
+                            apiSubs.addAll(sentSubs);
+                        }
+                    }
+                }
+            }
+        }
+    }
 
     /** One video's headers, logo and backdrop (MX Player style launch). */
     private void readApiStreamExtras(Bundle bundle) {

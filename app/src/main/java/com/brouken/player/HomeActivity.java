@@ -233,6 +233,10 @@ public class HomeActivity extends Activity {
         final Entry link = new Entry(getString(R.string.home_open_link), null, R.drawable.ncp_home_link, null, false);
         link.open = this::askLink;
         open.add(link);
+        final Entry room = new Entry(getString(R.string.home_join_room), getString(R.string.home_join_room_detail),
+                R.drawable.ncp_home_link, null, false);
+        room.open = this::askRoom;
+        open.add(room);
         final List<Favorites.Favorite> favorites = Favorites.all(this);
         if (!favorites.isEmpty()) {
             final Entry stars = new Entry(getString(R.string.home_favorites),
@@ -631,6 +635,31 @@ public class HomeActivity extends Activity {
                         final Uri uri = Uri.parse(text.contains("://") ? text : "https://" + text);
                         startActivity(new Intent(Intent.ACTION_VIEW, uri, this, PlayerActivity.class));
                     }
+                })
+                .setNegativeButton(android.R.string.cancel, null)
+                .show();
+    }
+
+    /** Watch together: a room's code (and password); the player joins and plays what the room plays. */
+    private void askRoom() {
+        final LinearLayout form = new LinearLayout(this);
+        form.setOrientation(LinearLayout.VERTICAL);
+        final EditText code = field(getString(R.string.together_code),
+                InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS);
+        final EditText password = field(getString(R.string.together_password), InputType.TYPE_CLASS_TEXT);
+        form.addView(code);
+        form.addView(password);
+        new AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
+                .setTitle(R.string.home_join_room)
+                .setView(padded(form))
+                .setPositiveButton(android.R.string.ok, (dialog, which) -> {
+                    final String entered = code.getText().toString().trim().toUpperCase(Locale.US);
+                    if (!com.brouken.player.together.Room.isCode(entered)) {
+                        android.widget.Toast.makeText(this, R.string.together_code_invalid, android.widget.Toast.LENGTH_SHORT).show();
+                        return;
+                    }
+                    final String invite = new com.brouken.player.together.Room(entered, password.getText().toString()).invite();
+                    startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(invite), this, PlayerActivity.class));
                 })
                 .setNegativeButton(android.R.string.cancel, null)
                 .show();

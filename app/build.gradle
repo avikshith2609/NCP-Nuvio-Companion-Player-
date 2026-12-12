@@ -125,6 +125,8 @@ dependencies {
     implementation 'com.squareup.okhttp3:okhttp:5.5.0'
     // On-device translation of subtitles (phones and tablets only, see SubtitleTranslator)
     implementation 'com.google.mlkit:translate:17.0.3'
+    // Watch together: the invite as a QR code on a TV (pure Java, no dependencies)
+    implementation 'com.google.zxing:core:3.5.4'
     // Network folders (from Just+ Player): SMB 2/3, and the list of a host's shares over DCERPC
     implementation 'com.hierynomus:smbj:0.14.0'
     implementation('com.rapid7.client:dcerpc:0.12.0') {
