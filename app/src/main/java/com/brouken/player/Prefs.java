@@ -65,6 +65,24 @@ class Prefs {
     private static final String PREF_KEY_SUBTITLE_AUTO_ENGLISH = "subtitleAutoEnglish";
     private static final String PREF_KEY_SUBTITLE_ONLINE = "subtitleOnline";
     private static final String PREF_KEY_SKIP_SEGMENTS_AUTO = "skipSegmentsAuto";
+    private static final String PREF_KEY_SKIP_MODE = "skipMode";
+    private static final String PREF_KEY_SKIP_MODE_CREDITS = "skipModeCredits";
+    private static final String PREF_KEY_SKIP_ONLINE = "skipOnline";
+    private static final String PREF_KEY_SKIP_UNDO = "skipUndo";
+    private static final String PREF_KEY_SKIP_MARKS = "skipMarks";
+
+    /** A Skip button for a few seconds as the segment starts (and while the controls show). */
+    public static final String SKIP_MODE_BRIEF = "brief";
+    /** A Skip button for the whole segment. */
+    public static final String SKIP_MODE_BUTTON = "button";
+    /** Skipped without asking, announced a few seconds before and undoable after. */
+    public static final String SKIP_MODE_AUTO = "auto";
+    /** Neither: the segment is only marked on the time bar. */
+    public static final String SKIP_MODE_OFF = "off";
+    public static final String SKIP_UNDO_ALL = "all";
+    public static final String SKIP_UNDO_AUTO = "auto";
+    public static final String SKIP_UNDO_MANUAL = "manual";
+    public static final String SKIP_UNDO_OFF = "off";
     private static final String PREF_KEY_SWIPE_BRIGHTNESS_VOLUME = "swipeBrightnessVolume";
     private static final String PREF_KEY_SUBTITLE_AUTO_SYNC = "subtitleAutoSync";
     private static final String PREF_KEY_PARENTAL_GUIDE = "parentalGuide";
@@ -136,8 +154,15 @@ class Prefs {
     public boolean subtitleAutoEnglish = true;
     /** English subtitles from the internet when a video has none in text. */
     public boolean subtitleOnline = true;
-    /** Skip intros, recaps and credits sent by Nuvio without asking. */
-    public boolean skipSegmentsAuto = false;
+    /** How intros and recaps are offered, and end credits (SKIP_MODE_*). */
+    public String skipMode = SKIP_MODE_BUTTON;
+    public String skipModeCredits = SKIP_MODE_BUTTON;
+    /** Look the skip times up online (IntroDB, TheIntroDB, SkipDB, AniSkip…) when the app sent none. */
+    public boolean skipOnline = true;
+    /** Which skips offer "Undo" afterwards (SKIP_UNDO_*). */
+    public String skipUndo = SKIP_UNDO_ALL;
+    /** Intros, recaps and credits drawn on the time bar. */
+    public boolean skipMarks = true;
     /** Swipe up/down on the left for brightness, on the right for volume (off: the device's). */
     public boolean swipeBrightnessVolume = false;
     /** Sync subtitles sent by Nuvio to the video's built-in subtitles (Nuvio's AutoSync). */
@@ -277,7 +302,19 @@ class Prefs {
         subtitlePosition = Math.max(SUBTITLE_POSITION_MIN, Math.min(SUBTITLE_POSITION_MAX, subtitlePosition));
         subtitleAutoEnglish = mSharedPreferences.getBoolean(PREF_KEY_SUBTITLE_AUTO_ENGLISH, subtitleAutoEnglish);
         subtitleOnline = mSharedPreferences.getBoolean(PREF_KEY_SUBTITLE_ONLINE, subtitleOnline);
-        skipSegmentsAuto = mSharedPreferences.getBoolean(PREF_KEY_SKIP_SEGMENTS_AUTO, skipSegmentsAuto);
+        // (the old "skip automatically" switch becomes the automatic mode for both)
+        final String oldSkipMode = mSharedPreferences.getBoolean(PREF_KEY_SKIP_SEGMENTS_AUTO, false)
+                ? SKIP_MODE_AUTO : SKIP_MODE_BUTTON;
+        if (!mSharedPreferences.contains(PREF_KEY_SKIP_MODE)) {
+            // (written, so the settings screen shows what is used)
+            mSharedPreferences.edit().putString(PREF_KEY_SKIP_MODE, oldSkipMode)
+                    .putString(PREF_KEY_SKIP_MODE_CREDITS, oldSkipMode).apply();
+        }
+        skipMode = mSharedPreferences.getString(PREF_KEY_SKIP_MODE, oldSkipMode);
+        skipModeCredits = mSharedPreferences.getString(PREF_KEY_SKIP_MODE_CREDITS, oldSkipMode);
+        skipOnline = mSharedPreferences.getBoolean(PREF_KEY_SKIP_ONLINE, skipOnline);
+        skipUndo = mSharedPreferences.getString(PREF_KEY_SKIP_UNDO, skipUndo);
+        skipMarks = mSharedPreferences.getBoolean(PREF_KEY_SKIP_MARKS, skipMarks);
         // Swiping up or down never changes the volume or the brightness (the setting is gone)
         swipeBrightnessVolume = false;
         subtitleAutoSync = mSharedPreferences.getBoolean(PREF_KEY_SUBTITLE_AUTO_SYNC, subtitleAutoSync);
@@ -584,4 +621,14 @@ class Prefs {
     public void putInt(String key, int value) {
         mSharedPreferences.edit().putInt(key, value).apply();
     }
+
+    public void setSkipMode(boolean credits, String mode) {
+        if (credits) {
+            skipModeCredits = mode;
+        } else {
+            skipMode = mode;
+        }
+        mSharedPreferences.edit().putString(credits ? PREF_KEY_SKIP_MODE_CREDITS : PREF_KEY_SKIP_MODE, mode).apply();
+    }
+
 }

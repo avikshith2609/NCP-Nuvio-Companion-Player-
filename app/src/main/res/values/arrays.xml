@@ -38,4 +38,32 @@
     <item>3</item>
     <item>6</item>
   </string-array>
+  <string-array name="skip_mode_entries">
+    <item>@string/skip_mode_brief</item>
+    <item>@string/skip_mode_button</item>
+    <item>@string/skip_mode_auto</item>
+    <item>@string/skip_mode_off</item>
+  </string-array>
+
+  <string-array name="skip_mode_values">
+    <item>brief</item>
+    <item>button</item>
+    <item>auto</item>
+    <item>off</item>
+  </string-array>
+
+  <string-array name="skip_undo_entries">
+    <item>@string/pref_skip_undo_all</item>
+    <item>@string/pref_skip_undo_auto</item>
+    <item>@string/pref_skip_undo_manual</item>
+    <item>@string/pref_skip_undo_off</item>
+  </string-array>
+
+  <string-array name="skip_undo_values">
+    <item>all</item>
+    <item>auto</item>
+    <item>manual</item>
+    <item>off</item>
+  </string-array>
+
 </resources>

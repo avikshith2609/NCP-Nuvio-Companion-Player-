@@ -79,12 +79,6 @@
             app:title="@string/pref_parental_guide" />
 
         <SwitchPreferenceCompat
-            app:key="skipSegmentsAuto"
-            app:defaultValue="false"
-            app:summary="@string/pref_skip_segments_auto_summary"
-            app:title="@string/pref_skip_segments_auto" />
-
-        <SwitchPreferenceCompat
             app:key="clock"
             app:defaultValue="true"
             app:summary="@string/pref_clock_summary"
@@ -95,6 +89,46 @@
             app:defaultValue="true"
             app:summary="@string/pref_back_twice_summary"
             app:title="@string/pref_back_twice" />
+
+    </PreferenceCategory>
+
+    <PreferenceCategory app:title="@string/pref_category_skipping">
+
+        <ListPreference
+            app:key="skipMode"
+            app:defaultValue="button"
+            app:entries="@array/skip_mode_entries"
+            app:entryValues="@array/skip_mode_values"
+            app:title="@string/pref_skip_mode"
+            app:useSimpleSummaryProvider="true" />
+
+        <ListPreference
+            app:key="skipModeCredits"
+            app:defaultValue="button"
+            app:entries="@array/skip_mode_entries"
+            app:entryValues="@array/skip_mode_values"
+            app:title="@string/pref_skip_mode_credits"
+            app:useSimpleSummaryProvider="true" />
+
+        <ListPreference
+            app:key="skipUndo"
+            app:defaultValue="all"
+            app:entries="@array/skip_undo_entries"
+            app:entryValues="@array/skip_undo_values"
+            app:title="@string/pref_skip_undo"
+            app:useSimpleSummaryProvider="true" />
+
+        <SwitchPreferenceCompat
+            app:key="skipOnline"
+            app:defaultValue="true"
+            app:summary="@string/pref_skip_online_summary"
+            app:title="@string/pref_skip_online" />
+
+        <SwitchPreferenceCompat
+            app:key="skipMarks"
+            app:defaultValue="true"
+            app:summary="@string/pref_skip_marks_summary"
+            app:title="@string/pref_skip_marks" />
 
     </PreferenceCategory>
 

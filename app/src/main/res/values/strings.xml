@@ -171,8 +171,44 @@
     <string name="skipped_preview">Preview skipped</string>
     <string name="pref_swipe_brightness_volume">Swipe for brightness and volume</string>
     <string name="pref_swipe_brightness_volume_summary">Swipe up or down on the left side for brightness, on the right side for volume. When off, the device\'s own brightness and volume are used.</string>
-    <string name="pref_skip_segments_auto">Skip intros and credits automatically</string>
-    <string name="pref_skip_segments_auto_summary">With the intro and credits times sent by the app that opened the video (in Nuvio: Send Intro and Outro Timestamps, in its external player settings). When off, a Skip button shows during the intro, recap and credits.</string>
+    <string name="skipping_intro">Skipping intro</string>
+    <string name="skipping_recap">Skipping recap</string>
+    <string name="skipping_credits">Skipping credits</string>
+    <string name="skipping_preview">Skipping preview</string>
+    <!-- On the pill after a skip: "Intro skipped · Undo" -->
+    <string name="skip_undo_label">%1$s  ·  Undo</string>
+    <!-- On the pill before an automatic skip: "Skipping intro · Cancel" -->
+    <string name="skip_cancel_label">%1$s  ·  Cancel</string>
+    <string name="skip_panel">Skipping</string>
+    <string name="skip_panel_intros">Intros and recaps</string>
+    <string name="skip_panel_credits">End credits</string>
+    <string name="skip_mode_brief">Skip button for 5 seconds</string>
+    <string name="skip_mode_button">Skip button for the whole part</string>
+    <string name="skip_mode_auto">Skip automatically</string>
+    <string name="skip_mode_off">Only marked on the time bar</string>
+    <string name="skip_off_video">Don\'t skip in this video</string>
+    <string name="skip_offset">Move the marks</string>
+    <string name="skip_offset_none">0 s</string>
+    <string name="skip_none_found">No intro or credits times found for this video (yet)</string>
+    <string name="skip_none_sent">No intro or credits times for this video. Looking them up online is off in the settings.</string>
+    <string name="skip_state_off">off for this video</string>
+    <string name="skip_state_none">nothing found</string>
+    <plurals name="skip_state_found">
+        <item quantity="one">%d found</item>
+        <item quantity="other">%d found</item>
+    </plurals>
+    <string name="pref_category_skipping">Skipping intros and credits</string>
+    <string name="pref_skip_mode">Intros and recaps</string>
+    <string name="pref_skip_mode_credits">End credits</string>
+    <string name="pref_skip_online">Find intro and credits times online</string>
+    <string name="pref_skip_online_summary">By the title\'s IMDb id (sent by the app that opened the video, or found from its name) in IntroDB, TheIntroDB, SkipDB, AniSkip, Anime Skip and more, which vote on the times. The video\'s own chapters (\"Intro\", \"Credits\") and the times sent by the app (in Nuvio: Send Intro and Outro Timestamps) come first.</string>
+    <string name="pref_skip_undo">Offer Undo after a skip</string>
+    <string name="pref_skip_undo_all">After every skip</string>
+    <string name="pref_skip_undo_auto">After automatic skips</string>
+    <string name="pref_skip_undo_manual">After skips you made</string>
+    <string name="pref_skip_undo_off">Never</string>
+    <string name="pref_skip_marks">Mark them on the time bar</string>
+    <string name="pref_skip_marks_summary">Intros and recaps in blue, credits in amber</string>
     <string name="popup_subtitle_made_for">Made for</string>
     <string name="popup_subtitle_made_for_video">As video</string>
     <string name="popup_subtitle_made_for_hint">Subtitles drifting further off as the video goes on? They were made for a release with another frame rate. This video is %1$s: pick the frame rate the subtitles were made for with − and + (most often %2$s), then fine-tune the delay. The video reloads for a moment after a change.</string>

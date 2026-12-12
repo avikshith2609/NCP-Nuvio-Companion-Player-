@@ -234,7 +234,7 @@ public class PlayerActivity extends Activity {
     static final String API_RETURN_RESULT = "return_result";
     static final String API_SUBS = "subs";
     static final String API_SUBS_ENABLE = "subs.enable";
-    /** Intro, recap and credits times from Nuvio, see SkipSegments. */
+    /** Intro, recap and credits times from Nuvio, see skip/IntentSegmentsSource. */
     static final String API_SKIP_SEGMENTS = "skip_segments";
     /** Format id of the n-th subtitle sent by the app: "sub:3". */
     static final String API_SUB_ID_PREFIX = "sub:";
@@ -352,11 +352,7 @@ public class PlayerActivity extends Activity {
                     searchSubtitles();
                 }
 
-                if (bundle != null) {
-                    final Object segments = bundle.get(API_SKIP_SEGMENTS);
-                    skipSegments = com.brouken.player.info.SkipSegments.parse(segments instanceof String ? (String) segments : null);
-                    skipAutoDone.clear();
-                }
+                readSkipExtras(bundle);
 
                 if (bundle != null) {
                     intentReturnResult = bundle.getBoolean(API_RETURN_RESULT);
@@ -1125,6 +1121,7 @@ public class PlayerActivity extends Activity {
                     handleSubtitles(uri);
                 } else {
                     mPrefs.updateMedia(this, uri, type);
+                    readSkipExtras(intent.getExtras());
                     searchSubtitles();
                 }
                 focusPlay = true;
@@ -1163,10 +1160,10 @@ public class PlayerActivity extends Activity {
             }
             return true;
         }
-        // Remote: OK while "Skip intro" shows (controls hidden) skips
+        // Remote: OK while the skip pill shows (controls hidden) does what it says: skip, undo, cancel
         if (isOkKey(keyCode) && skipButton != null && skipButton.getVisibility() == View.VISIBLE
-                && skipButtonSegment != null && !controllerVisibleFully) {
-            skipSegment(skipButtonSegment);
+                && pillState != PILL_NONE && !controllerVisibleFully) {
+            onSkipPillClick();
             return true;
         }
         // Remote on the pause screen: OK plays (below), Back or the arrows bring the controls back
@@ -1473,8 +1470,11 @@ public class PlayerActivity extends Activity {
         apiAccessPartial = false;
         apiTitle = null;
         apiSubs.clear();
-        skipSegments = Collections.emptyList();
-        skipAutoDone.clear();
+        apiImdbId = null;
+        apiTmdbId = null;
+        apiSeason = -1;
+        apiEpisode = -1;
+        skipIntentSource = null;
         mPrefs.setPersistent(true);
     }
 
@@ -1571,6 +1571,13 @@ public class PlayerActivity extends Activity {
             updateSubtitleStyle(this);
             // (night mode and dialogue boost can also be set in the settings)
             AudioEffects.set(mPrefs.nightMode, mPrefs.dialogueBoost);
+            // Skipping: marks on or off, the online lookup now allowed
+            updateSkipMarks();
+            if (mPrefs.skipOnline && titleImdbId == null && mediaTitle != null) {
+                titleLookupUri = null;
+                startTitleLookup();
+            }
+            maybeFetchSegmentsOnline();
             if (mPrefs.glassEffects != oldGlass) {
                 LiquidGlassDrawable.setEnabled(mPrefs.glassEffects);
                 playerView.invalidate();
@@ -1992,6 +1999,9 @@ public class PlayerActivity extends Activity {
         }
         playerView.removeCallbacks(skipTick);
         hideSkipButton();
+        // (asked again when it plays again; what was found is kept for the same video)
+        cancelSegmentFinder();
+        segmentLookupKey = null;
         hidePauseScreen();
         hideParentalGuide();
         playerView.removeCallbacks(loadingScreenShow);
@@ -3855,6 +3865,7 @@ public class PlayerActivity extends Activity {
         // Sleep timer
         popup.addAction(getString(R.string.sleep_timer) + "  \u00b7  " + sleepTimerState(),
                 () -> showSleepPopup(anchor));
+        popup.addAction(getString(R.string.skip_panel) + "  \u00b7  " + skipState(), () -> showSkipPopup(anchor));
         // Lock: long press anywhere to unlock (a long press otherwise plays at 2x while held)
         if (!isTvBox) {
             popup.addAction(getString(R.string.popup_lock), () -> playerView.setLocked(true));
@@ -4573,7 +4584,10 @@ public class PlayerActivity extends Activity {
 
             if (state == Player.STATE_READY) {
                 frameRendered = true;
-                startSkipButtonUpdates();
+                // The length is known now: the segments in it, the lookup's second wave, the chapters
+                rebuildSkip();
+                maybeFetchSegmentsOnline();
+                startChapterLookup();
 
                 if (videoLoading) {
                     videoLoading = false;
@@ -5435,6 +5449,7 @@ public class PlayerActivity extends Activity {
             return;
         }
         titleLookupUri = mPrefs.mediaUri;
+        skipVideoChanged();
         titleLogo = null;
         titleLogoLocal = false;
         titleBackdrop = null;
@@ -5442,7 +5457,8 @@ public class PlayerActivity extends Activity {
         if (titleLookupHandle != null) {
             titleLookupHandle.cancel();
         }
-        if ((!mPrefs.loadingLogo && !mPrefs.pauseRatings) || mediaTitle == null || mediaTitle.title.isEmpty()) {
+        if ((!mPrefs.loadingLogo && !mPrefs.pauseRatings && !mPrefs.skipOnline) || mediaTitle == null
+                || mediaTitle.title.isEmpty()) {
             return;
         }
         final Uri video = mPrefs.mediaUri;
@@ -5452,6 +5468,8 @@ public class PlayerActivity extends Activity {
                     if (meta == null || !video.equals(mPrefs.mediaUri)) {
                         return;
                     }
+                    // Its IMDb id, for the intro and credits times
+                    onTitleIdFound(meta.imdbId);
                     if (mPrefs.pauseRatings) {
                         int season = 0;
                         int episode = 0;
@@ -6348,100 +6366,539 @@ public class PlayerActivity extends Activity {
         }
     }
 
-    // ---- Skip intro, recap and credits, with the times sent by Nuvio
+    // ---- Skip intros, recaps and credits
+    //
+    // From Just+ Player (public domain): its online lookup with cross-source voting (skip/SegmentFinder),
+    // its four ways to offer a segment, the announcement before an automatic skip, Undo after any skip,
+    // and the session offset. Sources, best first: the file's own chapters, the app that opened the
+    // video (Nuvio's skip_segments, LAMPA's segments), and the online lookup by IMDb/TMDB id, the ids
+    // sent by the app or, when it sent none (Nuvio sends none: Just+ issue 261), found from the title.
 
-    private List<com.brouken.player.info.SkipSegments.Segment> skipSegments = Collections.emptyList();
-    /** Segments skipped automatically once: if the user goes back into one, the button shows instead. */
-    private final java.util.Set<com.brouken.player.info.SkipSegments.Segment> skipAutoDone = new java.util.HashSet<>();
+    /** Before an automatic skip, how long it is announced (and can be cancelled). */
+    private static final long SKIP_LEAD_MS = 3000;
+    /** How long a brief Skip button and the Undo button stay. */
+    private static final long SKIP_NOTICE_MS = 5000;
+    private static final int PILL_NONE = 0;
+    private static final int PILL_OFFER = 1;
+    private static final int PILL_HEADS_UP = 2;
+    private static final int PILL_UNDO = 3;
+
+    private final com.brouken.player.skip.SkipManager skipManager = new com.brouken.player.skip.SkipManager();
+    @Nullable
+    private com.brouken.player.skip.IntentSegmentsSource skipIntentSource;
+    private List<com.brouken.player.skip.SkipSegment> skipOnlineSegments = Collections.emptyList();
+    @Nullable
+    private com.brouken.player.skip.ChapterSegments skipChapters;
+    @Nullable
+    private Thread segmentFinderThread;
+    private int segmentFetchGeneration;
+    @Nullable
+    private String segmentLookupKey;
+    @Nullable
+    private Uri skipVideoUri;
+    // The title's ids: from the app that opened it, else from the title lookup
+    @Nullable
+    private String apiImdbId;
+    @Nullable
+    private String apiTmdbId;
+    private int apiSeason = -1;
+    private int apiEpisode = -1;
+    @Nullable
+    private String titleImdbId;
+    private int titleSeason = -1;
+    private int titleEpisode = -1;
+    // This video only
+    private double skipOffsetSec;
+    private boolean skipOffThisVideo;
+    private long skipUndoFromMs = C.TIME_UNSET;
+    private long skipUndoToMs = C.TIME_UNSET;
+    /** After Undo (or a cancelled announcement), nothing is skipped automatically before this position. */
+    private long skipUndoneUntilMs = C.TIME_UNSET;
+    private long skipUndoHideAt;
+    @Nullable
+    private com.brouken.player.skip.SkipSegment skipBriefSegment;
+    private long skipBriefHideAt;
+    // The pill
     @Nullable
     private TextView skipButton;
     @Nullable
-    private com.brouken.player.info.SkipSegments.Segment skipButtonSegment;
+    private PillFill skipButtonFill;
+    @Nullable
+    private android.animation.ValueAnimator skipFillAnimator;
+    private int pillState = PILL_NONE;
+    @Nullable
+    private com.brouken.player.skip.SkipSegment pillSegment;
     private int dockSide;
 
     private final Runnable skipTick = new Runnable() {
         @Override
         public void run() {
             updateSkipButton();
-            if (player != null && !skipSegments.isEmpty()) {
-                playerView.postDelayed(this, 400);
+            if (player != null && (skipManager.hasSegments() || pillState != PILL_NONE)) {
+                playerView.postDelayed(this, 250);
             }
         }
     };
 
+    /** The extras the app sent with the video: segments, and the title's ids for the online lookup. */
+    private void readSkipExtras(@Nullable Bundle bundle) {
+        skipVideoChanged();
+        apiImdbId = null;
+        apiTmdbId = null;
+        apiSeason = -1;
+        apiEpisode = -1;
+        skipIntentSource = null;
+        if (bundle != null) {
+            Object segments = bundle.get("segments");
+            if (!(segments instanceof String)) {
+                segments = bundle.get(API_SKIP_SEGMENTS);
+            }
+            if (segments instanceof String) {
+                final com.brouken.player.skip.IntentSegmentsSource source =
+                        new com.brouken.player.skip.IntentSegmentsSource((String) segments);
+                skipIntentSource = source.hasSegments() ? source : null;
+            }
+            apiImdbId = imdbIdOf(bundle.get("imdb_id"));
+            if (apiImdbId == null) {
+                apiImdbId = imdbIdOf(bundle.get("imdb"));
+            }
+            for (String key : new String[]{"tmdb_id", "tmdb", "id"}) {
+                final Object value = bundle.get(key);
+                if (value == null) {
+                    continue;
+                }
+                if (apiImdbId == null && imdbIdOf(value) != null) {
+                    apiImdbId = imdbIdOf(value);
+                } else if (apiTmdbId == null && wholeNumber(value) > 0) {
+                    apiTmdbId = String.valueOf(wholeNumber(value));
+                }
+            }
+            // Ints or strings, both are sent (Just+ issue 223)
+            apiSeason = wholeNumber(bundle.get("season"));
+            apiEpisode = wholeNumber(bundle.get("episode"));
+        }
+        rebuildSkip();
+        maybeFetchSegmentsOnline();
+    }
+
+    @Nullable
+    private static String imdbIdOf(@Nullable Object value) {
+        if (value == null) {
+            return null;
+        }
+        final String text = String.valueOf(value).trim();
+        return text.matches("tt\\d{5,}") ? text : null;
+    }
+
+    /** An int, long or string extra as a whole number, -1 when there is none. */
+    private static int wholeNumber(@Nullable Object value) {
+        if (value instanceof Number) {
+            return ((Number) value).intValue();
+        }
+        if (value instanceof String) {
+            try {
+                return Integer.parseInt(((String) value).trim());
+            } catch (NumberFormatException e) {
+                return -1;
+            }
+        }
+        return -1;
+    }
+
+    /** A different video: what was found or chosen for the last one goes. */
+    private void skipVideoChanged() {
+        if (Objects.equals(mPrefs.mediaUri, skipVideoUri)) {
+            return;
+        }
+        skipVideoUri = mPrefs.mediaUri;
+        cancelSegmentFinder();
+        segmentLookupKey = null;
+        skipOnlineSegments = Collections.emptyList();
+        skipChapters = null;
+        titleImdbId = null;
+        titleSeason = -1;
+        titleEpisode = -1;
+        skipOffsetSec = 0;
+        skipOffThisVideo = false;
+        clearSkipUndo();
+        skipBriefSegment = null;
+        if (skipManager.hasSegments() || skipIntentSource != null) {
+            rebuildSkip();
+        }
+    }
+
+    /** The title lookup found the title: its id, for the online lookup. */
+    private void onTitleIdFound(@Nullable String imdbId) {
+        titleImdbId = imdbId;
+        titleSeason = -1;
+        titleEpisode = -1;
+        if (mediaTitle != null && mediaTitle.episode != null) {
+            final java.util.regex.Matcher matcher = java.util.regex.Pattern.compile("(?i)S(\\d+)\\s*E(\\d+)")
+                    .matcher(mediaTitle.episode);
+            if (matcher.find()) {
+                titleSeason = Integer.parseInt(matcher.group(1));
+                titleEpisode = Integer.parseInt(matcher.group(2));
+            }
+        }
+        maybeFetchSegmentsOnline();
+    }
+
+    private double currentDurationSec() {
+        if (player == null) {
+            return 0;
+        }
+        final long durationMs = player.getDuration();
+        return durationMs != C.TIME_UNSET && durationMs > 0 ? durationMs / 1000.0 : 0;
+    }
+
+    /**
+     * Asks the online sources, once without the length (as soon as the ids are known) and once more with
+     * it (when the video is ready): the second wave adds the sources that answer in this file's cut.
+     */
+    private void maybeFetchSegmentsOnline() {
+        if (player == null || !mPrefs.skipOnline) {
+            return;
+        }
+        final String imdb = apiImdbId != null ? apiImdbId : (apiTmdbId == null ? titleImdbId : null);
+        final String tmdb = apiTmdbId;
+        if (imdb == null && tmdb == null) {
+            return;
+        }
+        final boolean fromApi = apiImdbId != null || apiTmdbId != null;
+        int season = fromApi ? apiSeason : titleSeason;
+        int episode = fromApi ? apiEpisode : titleEpisode;
+        if (fromApi && season < 1 && titleSeason > 0 && titleImdbId != null && titleImdbId.equals(apiImdbId)) {
+            season = titleSeason;
+            episode = titleEpisode;
+        }
+        final double durationSec = currentDurationSec();
+        final String key = imdb + "|" + tmdb + "|" + season + "|" + episode + "|" + Math.round(durationSec);
+        if (key.equals(segmentLookupKey)) {
+            return;
+        }
+        segmentLookupKey = key;
+        cancelSegmentFinder();
+        final int generation = segmentFetchGeneration;
+        final Uri video = mPrefs.mediaUri;
+        com.brouken.player.skip.SegmentFinder.setCacheDir(getCacheDir());
+        segmentFinderThread = com.brouken.player.skip.SegmentFinder.find(imdb, tmdb, season, episode, durationSec,
+                segments -> runOnUiThread(() -> {
+                    if (generation != segmentFetchGeneration || !Objects.equals(video, mPrefs.mediaUri)) {
+                        return;
+                    }
+                    if (player == null) {
+                        segmentLookupKey = null;
+                        return;
+                    }
+                    try {
+                        skipOnlineSegments = segments;
+                        rebuildSkip();
+                    } catch (RuntimeException e) {
+                        android.util.Log.w("Segments", "applying failed", e);
+                    }
+                }));
+    }
+
+    private void cancelSegmentFinder() {
+        segmentFetchGeneration++;
+        if (segmentFinderThread != null) {
+            segmentFinderThread.interrupt();
+            segmentFinderThread = null;
+        }
+    }
+
+    /** Puts the sources together for the current length and offset, and marks them on the time bar. */
+    private void rebuildSkip() {
+        final List<com.brouken.player.skip.SkipSegment> online = skipOnlineSegments;
+        if (skipChapters != null) {
+            skipManager.setSource(skipChapters.over(skipIntentSource, online));
+        } else if (skipIntentSource == null && online.isEmpty()) {
+            skipManager.clear();
+        } else {
+            skipManager.setSource(new com.brouken.player.skip.MergedSegmentsSource(skipIntentSource, online));
+        }
+        skipManager.setOffsetSec(skipOffsetSec);
+        skipManager.rebuild(currentDurationSec());
+        updateSkipMarks();
+        startSkipButtonUpdates();
+    }
+
+    /** Intros and recaps in a cool tint, credits in a warm one; ads (always skipped) in grey. */
+    private void updateSkipMarks() {
+        if (timeBar == null) {
+            return;
+        }
+        final long durationMs = player != null ? player.getDuration() : C.TIME_UNSET;
+        final List<com.brouken.player.skip.SkipSegment> segments = skipManager.getSegments();
+        if (!mPrefs.skipMarks || segments.isEmpty() || durationMs == C.TIME_UNSET || durationMs <= 0) {
+            timeBar.clearSkipMarks();
+            return;
+        }
+        final int n = segments.size();
+        final long[] starts = new long[n];
+        final long[] ends = new long[n];
+        final int[] colors = new int[n];
+        for (int i = 0; i < n; i++) {
+            final com.brouken.player.skip.SkipSegment segment = segments.get(i);
+            starts[i] = segment.startMs();
+            ends[i] = segment.endMs();
+            colors[i] = segment.type == com.brouken.player.skip.SkipSegment.Type.AD ? 0xCC9E9E9E
+                    : isCredits(segment) ? 0xF2FFC48A : 0xF28FD8FF;
+        }
+        timeBar.setSkipMarks(starts, ends, colors, durationMs);
+    }
+
+    private static boolean isCredits(com.brouken.player.skip.SkipSegment segment) {
+        return segment.category == com.brouken.player.skip.SkipSegment.Category.CREDITS
+                || (segment.category == com.brouken.player.skip.SkipSegment.Category.UNKNOWN && segment.credits);
+    }
+
     private void startSkipButtonUpdates() {
         playerView.removeCallbacks(skipTick);
-        if (!skipSegments.isEmpty()) {
+        if (player != null && (skipManager.hasSegments() || pillState != PILL_NONE)) {
             playerView.post(skipTick);
         }
     }
 
-    private void updateSkipButton() {
-        if (player == null || skipSegments.isEmpty()
-                || (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && isInPictureInPictureMode())) {
-            hideSkipButton();
-            return;
+    /** How segments of this kind are offered now: nothing for this video if asked, else the setting. */
+    private String skipModeFor(com.brouken.player.skip.SkipSegment segment) {
+        if (segment.type == com.brouken.player.skip.SkipSegment.Type.AD) {
+            return Prefs.SKIP_MODE_AUTO;
         }
-        final com.brouken.player.info.SkipSegments.Segment segment =
-                com.brouken.player.info.SkipSegments.at(skipSegments, player.getCurrentPosition());
-        if (segment == null) {
-            hideSkipButton();
-            return;
+        if (skipOffThisVideo) {
+            return Prefs.SKIP_MODE_OFF;
         }
-        if (mPrefs.skipSegmentsAuto && player.isPlaying() && !skipAutoDone.contains(segment)) {
-            skipAutoDone.add(segment);
-            skipSegment(segment);
-            Toast.makeText(this, skippedText(segment.kind), Toast.LENGTH_SHORT).show();
-            return;
-        }
-        showSkipButton(segment);
+        return isCredits(segment) ? mPrefs.skipModeCredits : mPrefs.skipMode;
     }
 
-    /** Seeks to the end of the segment; credits that run to the end end the video (back to Nuvio). */
-    private void skipSegment(com.brouken.player.info.SkipSegments.Segment segment) {
+    /** True while playback is inside a stretch that was given back with Undo or Cancel. */
+    private boolean autoSkipUndone(long positionMs) {
+        if (skipUndoneUntilMs == C.TIME_UNSET) {
+            return false;
+        }
+        if (positionMs >= skipUndoneUntilMs) {
+            skipUndoneUntilMs = C.TIME_UNSET;
+            return false;
+        }
+        return true;
+    }
+
+    private void updateSkipButton() {
+        if (player == null || (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && isInPictureInPictureMode())) {
+            hideSkipButton();
+            return;
+        }
+        final long now = android.os.SystemClock.uptimeMillis();
+        final long positionMs = player.getCurrentPosition();
+        final double positionSec = positionMs / 1000.0;
+        // Undo stays its five seconds whatever plays
+        if (pillState == PILL_UNDO) {
+            if (now < skipUndoHideAt) {
+                return;
+            }
+            clearSkipUndo();
+            hideSkipButton();
+        }
+        final com.brouken.player.skip.SkipSegment segment = skipManager.activeSegment(positionSec);
+        if (segment == null) {
+            skipBriefSegment = null;
+            // A segment about to start is announced when it will be skipped automatically
+            final com.brouken.player.skip.SkipSegment upcoming = skipManager.upcomingSegment(positionSec, SKIP_LEAD_MS / 1000.0);
+            if (upcoming != null && player.isPlaying() && !autoSkipUndone(upcoming.startMs())
+                    && Prefs.SKIP_MODE_AUTO.equals(skipModeFor(upcoming))
+                    && upcoming.type != com.brouken.player.skip.SkipSegment.Type.AD) {
+                showPill(PILL_HEADS_UP, upcoming);
+                setPillFill((upcoming.startMs() - positionMs) / (float) SKIP_LEAD_MS, upcoming.startMs() - positionMs);
+            } else if (upcoming != null && Prefs.SKIP_MODE_BUTTON.equals(skipModeFor(upcoming))) {
+                // The button a moment early, so the start of the intro can be skipped too
+                showPill(PILL_OFFER, upcoming);
+                setPillFill(0, 0);
+            } else {
+                hideSkipButton();
+            }
+            return;
+        }
+        final String mode = skipModeFor(segment);
+        if (Prefs.SKIP_MODE_OFF.equals(mode)) {
+            hideSkipButton();
+            return;
+        }
+        if (Prefs.SKIP_MODE_AUTO.equals(mode)) {
+            if (!autoSkipUndone(positionMs) && player.isPlaying()) {
+                segment.skipped = true;
+                skipSegment(segment, true);
+            } else {
+                // Given back with Undo or Cancel: offered as a button instead
+                showPill(PILL_OFFER, segment);
+                setPillFill(0, 0);
+            }
+            return;
+        }
+        if (Prefs.SKIP_MODE_BRIEF.equals(mode)) {
+            if (skipBriefSegment == null || skipBriefSegment.startSec != segment.startSec) {
+                skipBriefSegment = segment;
+                skipBriefHideAt = now + SKIP_NOTICE_MS;
+            }
+            if (now < skipBriefHideAt) {
+                showPill(PILL_OFFER, segment);
+                setPillFill((skipBriefHideAt - now) / (float) SKIP_NOTICE_MS, skipBriefHideAt - now);
+            } else if (controllerVisible) {
+                // Brief over, but the controls are up: the button is there with them
+                showPill(PILL_OFFER, segment);
+                setPillFill(0, 0);
+            } else {
+                hideSkipButton();
+            }
+            return;
+        }
+        // Button for the whole segment, its fill showing how much of it is left
+        showPill(PILL_OFFER, segment);
+        final long left = segment.endMs() - positionMs;
+        final long length = Math.max(1, segment.endMs() - segment.startMs());
+        setPillFill(left / (float) length, player.isPlaying() ? left : 0);
+    }
+
+    /** Seeks past the segment; credits that run to the end end the video. */
+    private void skipSegment(com.brouken.player.skip.SkipSegment segment, boolean automatic) {
         if (player == null) {
             return;
         }
-        hideSkipButton();
         final long duration = player.getDuration();
-        long target = segment.endMs;
-        if (duration != C.TIME_UNSET && target >= duration - 2000) {
+        long target = segment.endMs();
+        if (segment.reachesEnd || (duration != C.TIME_UNSET && target >= duration - 2000)) {
             target = duration;
         }
-        // (exactly: the nearest key frame could be back inside the segment)
+        skipUndoFromMs = player.getCurrentPosition();
+        skipUndoToMs = target;
+        // Exactly: the nearest key frame could be back inside the segment
         final androidx.media3.exoplayer.SeekParameters previous = player.getSeekParameters();
         player.setSeekParameters(androidx.media3.exoplayer.SeekParameters.EXACT);
         player.seekTo(target);
         player.setSeekParameters(previous);
+        if (segment.type == com.brouken.player.skip.SkipSegment.Type.AD || target == duration || !undoOffered(automatic)) {
+            clearSkipUndo();
+            hideSkipButton();
+            if (automatic && segment.type != com.brouken.player.skip.SkipSegment.Type.AD && target != duration) {
+                showNotice(skippedText(segment));
+            }
+            return;
+        }
+        skipUndoHideAt = android.os.SystemClock.uptimeMillis() + SKIP_NOTICE_MS;
+        showPill(PILL_UNDO, segment);
+        setPillFill(1f, 0);
+        setPillFill(0f, SKIP_NOTICE_MS);
+        startSkipButtonUpdates();
     }
 
-    private String skipButtonText(int kind) {
-        switch (kind) {
-            case com.brouken.player.info.SkipSegments.RECAP:
+    private boolean undoOffered(boolean automatic) {
+        switch (mPrefs.skipUndo) {
+            case Prefs.SKIP_UNDO_ALL:
+                return true;
+            case Prefs.SKIP_UNDO_AUTO:
+                return automatic;
+            case Prefs.SKIP_UNDO_MANUAL:
+                return !automatic;
+            default:
+                return false;
+        }
+    }
+
+    /** Back to where the skip was made; nothing there is skipped automatically again. */
+    private void undoSkip() {
+        if (player == null || skipUndoFromMs == C.TIME_UNSET) {
+            return;
+        }
+        final long back = skipUndoFromMs;
+        skipUndoneUntilMs = skipUndoToMs;
+        skipUndoFromMs = C.TIME_UNSET;
+        skipUndoToMs = C.TIME_UNSET;
+        hideSkipButton();
+        player.seekTo(back);
+    }
+
+    private void clearSkipUndo() {
+        skipUndoFromMs = C.TIME_UNSET;
+        skipUndoToMs = C.TIME_UNSET;
+        skipUndoneUntilMs = C.TIME_UNSET;
+        skipUndoHideAt = 0;
+    }
+
+    /** The pill tapped (or OK on the remote): what it offers. */
+    private void onSkipPillClick() {
+        final com.brouken.player.skip.SkipSegment segment = pillSegment;
+        switch (pillState) {
+            case PILL_UNDO:
+                undoSkip();
+                break;
+            case PILL_HEADS_UP:
+                // Not skipped after all: watch it (the Skip button is still offered inside it)
+                if (segment != null) {
+                    skipUndoneUntilMs = segment.endMs();
+                }
+                showPill(PILL_OFFER, segment);
+                setPillFill(0, 0);
+                break;
+            case PILL_OFFER:
+                if (segment != null) {
+                    segment.skipped = true;
+                    skipSegment(segment, false);
+                }
+                break;
+            default:
+                break;
+        }
+    }
+
+    private String skipButtonText(com.brouken.player.skip.SkipSegment segment) {
+        switch (segment.category) {
+            case RECAP:
                 return getString(R.string.skip_recap);
-            case com.brouken.player.info.SkipSegments.CREDITS:
+            case CREDITS:
                 return getString(R.string.skip_credits);
-            case com.brouken.player.info.SkipSegments.PREVIEW:
+            case PREVIEW:
                 return getString(R.string.skip_preview);
-            default:
+            case INTRO:
                 return getString(R.string.skip_intro);
-        }
-    }
-
-    private String skippedText(int kind) {
-        switch (kind) {
-            case com.brouken.player.info.SkipSegments.RECAP:
-                return getString(R.string.skipped_recap);
-            case com.brouken.player.info.SkipSegments.CREDITS:
-                return getString(R.string.skipped_credits);
-            case com.brouken.player.info.SkipSegments.PREVIEW:
-                return getString(R.string.skipped_preview);
             default:
-                return getString(R.string.skipped_intro);
+                return getString(segment.credits ? R.string.skip_credits : R.string.skip_intro);
         }
     }
 
-    private void showSkipButton(com.brouken.player.info.SkipSegments.Segment segment) {
+    private String skippedText(com.brouken.player.skip.SkipSegment segment) {
+        switch (segment.category) {
+            case RECAP:
+                return getString(R.string.skipped_recap);
+            case CREDITS:
+                return getString(R.string.skipped_credits);
+            case PREVIEW:
+                return getString(R.string.skipped_preview);
+            case INTRO:
+                return getString(R.string.skipped_intro);
+            default:
+                return getString(segment.credits ? R.string.skipped_credits : R.string.skipped_intro);
+        }
+    }
+
+    private String skippingText(com.brouken.player.skip.SkipSegment segment) {
+        switch (segment.category) {
+            case RECAP:
+                return getString(R.string.skipping_recap);
+            case CREDITS:
+                return getString(R.string.skipping_credits);
+            case PREVIEW:
+                return getString(R.string.skipping_preview);
+            case INTRO:
+                return getString(R.string.skipping_intro);
+            default:
+                return getString(segment.credits ? R.string.skipping_credits : R.string.skipping_intro);
+        }
+    }
+
+    private void showPill(int state, @Nullable com.brouken.player.skip.SkipSegment segment) {
+        if (segment == null) {
+            hideSkipButton();
+            return;
+        }
         if (skipButton == null) {
             final float density = getResources().getDisplayMetrics().density;
             final TextView button = new TextView(this);
@@ -6449,14 +6906,18 @@ public class PlayerActivity extends Activity {
             button.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
             button.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
             button.setGravity(android.view.Gravity.CENTER);
+            button.setSingleLine(true);
             button.setPadding(Math.round(22 * density), Math.round(12 * density), Math.round(22 * density), Math.round(12 * density));
-            button.setBackground(LiquidGlassDrawable.regular(this, GlassDrawable.SHAPE_CAPSULE, 0));
+            skipButtonFill = new PillFill();
+            button.setBackground(new android.graphics.drawable.LayerDrawable(new android.graphics.drawable.Drawable[]{
+                    LiquidGlassDrawable.regular(this, GlassDrawable.SHAPE_CAPSULE, 0), skipButtonFill}));
             GlassDrawable.makePressable(button);
             button.setElevation(6 * density);
-            button.setOnClickListener(view -> {
-                if (skipButtonSegment != null) {
-                    skipSegment(skipButtonSegment);
-                }
+            button.setOnClickListener(view -> onSkipPillClick());
+            // Long press: how skipping works (modes, offset)
+            button.setOnLongClickListener(view -> {
+                showSkipPopup(view);
+                return true;
             });
             button.setVisibility(View.GONE);
             final ViewGroup root = findViewById(android.R.id.content);
@@ -6465,28 +6926,224 @@ public class PlayerActivity extends Activity {
             skipButton = button;
             layoutSkipButton();
         }
-        skipButtonSegment = segment;
-        skipButton.setText(skipButtonText(segment.kind));
+        final boolean changed = state != pillState || segment != pillSegment;
+        pillState = state;
+        pillSegment = segment;
+        final String text;
+        if (state == PILL_UNDO) {
+            text = getString(R.string.skip_undo_label, skippedText(segment));
+        } else if (state == PILL_HEADS_UP) {
+            text = getString(R.string.skip_cancel_label, skippingText(segment));
+        } else {
+            text = skipButtonText(segment);
+        }
+        if (!text.contentEquals(skipButton.getText())) {
+            skipButton.setText(text);
+        }
         if (skipButton.getVisibility() != View.VISIBLE) {
             skipButton.setAlpha(0f);
             skipButton.setVisibility(View.VISIBLE);
             skipButton.animate().alpha(1f).setDuration(200).start();
             skipButton.post(this::applySubtitlePosition);
-            if (isTvBox) {
-                // Focused (lit), so OK on the remote skips, as on streaming apps' TV players
-                skipButton.setFocusable(true);
-                skipButton.requestFocus();
-            }
+        }
+        if (changed && isTvBox && !controllerVisibleFully) {
+            // Focused (lit), so OK on the remote does what it says, as on streaming apps' TV players
+            skipButton.setFocusable(true);
+            skipButton.requestFocus();
         }
     }
 
+    /** Fills the pill to {@code fraction} at once, then runs it down to empty over {@code durationMs}. */
+    private void setPillFill(float fraction, long durationMs) {
+        if (skipButtonFill == null) {
+            return;
+        }
+        if (skipFillAnimator != null) {
+            skipFillAnimator.cancel();
+            skipFillAnimator = null;
+        }
+        fraction = Math.max(0f, Math.min(1f, fraction));
+        if (durationMs <= 0 || fraction == 0f) {
+            skipButtonFill.setFraction(fraction);
+            return;
+        }
+        if (Math.abs(skipButtonFill.fraction - fraction) > 0.08f) {
+            skipButtonFill.setFraction(fraction);
+        }
+        skipFillAnimator = android.animation.ValueAnimator.ofFloat(skipButtonFill.fraction, 0f);
+        skipFillAnimator.setDuration(durationMs);
+        skipFillAnimator.setInterpolator(new android.view.animation.LinearInterpolator());
+        skipFillAnimator.addUpdateListener(animation -> {
+            if (skipButtonFill != null) {
+                skipButtonFill.setFraction((float) animation.getAnimatedValue());
+            }
+        });
+        skipFillAnimator.start();
+    }
+
     private void hideSkipButton() {
-        skipButtonSegment = null;
+        pillState = PILL_NONE;
+        pillSegment = null;
+        if (skipFillAnimator != null) {
+            skipFillAnimator.cancel();
+            skipFillAnimator = null;
+        }
         if (skipButton != null && skipButton.getVisibility() == View.VISIBLE) {
             skipButton.animate().cancel();
             skipButton.setVisibility(View.GONE);
             applySubtitlePosition();
         }
+    }
+
+    /** The countdown inside the pill: a light wash from the left, as long as what is left. */
+    private static final class PillFill extends android.graphics.drawable.Drawable {
+        private final android.graphics.Paint paint = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        private final android.graphics.Path clip = new android.graphics.Path();
+        private final android.graphics.RectF rect = new android.graphics.RectF();
+        float fraction;
+
+        PillFill() {
+            paint.setColor(0x33FFFFFF);
+        }
+
+        void setFraction(float value) {
+            if (value != fraction) {
+                fraction = value;
+                invalidateSelf();
+            }
+        }
+
+        @Override
+        protected void onBoundsChange(@NonNull android.graphics.Rect bounds) {
+            super.onBoundsChange(bounds);
+            clip.reset();
+            rect.set(bounds);
+            final float r = bounds.height() / 2f;
+            clip.addRoundRect(rect, r, r, android.graphics.Path.Direction.CW);
+        }
+
+        @Override
+        public void draw(@NonNull android.graphics.Canvas canvas) {
+            if (fraction <= 0f) {
+                return;
+            }
+            final android.graphics.Rect b = getBounds();
+            canvas.save();
+            canvas.clipPath(clip);
+            canvas.drawRect(b.left, b.top, b.left + b.width() * fraction, b.bottom, paint);
+            canvas.restore();
+        }
+
+        @Override
+        public void setAlpha(int alpha) {
+            paint.setAlpha(alpha);
+        }
+
+        @Override
+        public void setColorFilter(@Nullable android.graphics.ColorFilter colorFilter) {
+            paint.setColorFilter(colorFilter);
+        }
+
+        @Override
+        public int getOpacity() {
+            return android.graphics.PixelFormat.TRANSLUCENT;
+        }
+    }
+
+    /** Skipping, for this video: how each kind is offered (saved), off for this video, the offset. */
+    private void showSkipPopup(View anchor) {
+        final ControlsPopup popup = new ControlsPopup(this);
+        popup.addHeader(getString(R.string.skip_panel));
+        final String[] modes = {Prefs.SKIP_MODE_BRIEF, Prefs.SKIP_MODE_BUTTON, Prefs.SKIP_MODE_AUTO};
+        final String[] labels = {getString(R.string.skip_mode_brief), getString(R.string.skip_mode_button),
+                getString(R.string.skip_mode_auto)};
+        for (int kind = 0; kind < 2; kind++) {
+            final boolean credits = kind == 1;
+            popup.addHeader(getString(credits ? R.string.skip_panel_credits : R.string.skip_panel_intros));
+            final ControlsPopup.Group group = popup.newGroup();
+            final String current = credits ? mPrefs.skipModeCredits : mPrefs.skipMode;
+            for (int i = 0; i < modes.length; i++) {
+                final String mode = modes[i];
+                popup.addLiveOption(group, labels[i], null, mode.equals(current), () -> {
+                    mPrefs.setSkipMode(credits, mode);
+                    updateSkipButton();
+                });
+            }
+        }
+        popup.addDivider();
+        popup.addToggle(getString(R.string.skip_off_video), null, skipOffThisVideo, on -> {
+            skipOffThisVideo = on;
+            updateSkipButton();
+        });
+        // Shifts every mark, for a cut that is longer or shorter at the start (0.5 s steps, held: 5 s)
+        popup.addStepper(getString(R.string.skip_offset), skipOffsetText(), direction -> {
+            if (direction == 0) {
+                skipOffsetSec = 0;
+            } else {
+                skipOffsetSec += (Math.abs(direction) >= 10 ? 5 : 0.5) * Integer.signum(direction);
+                skipOffsetSec = Math.max(-120, Math.min(120, Math.round(skipOffsetSec * 2) / 2.0));
+            }
+            rebuildSkip();
+            return skipOffsetText();
+        });
+        if (!skipManager.hasSegments()) {
+            popup.addHint(getString(mPrefs.skipOnline ? R.string.skip_none_found : R.string.skip_none_sent));
+        }
+        popup.addAction(getString(R.string.popup_all_settings), () ->
+                startActivityForResult(new Intent(this, SettingsActivity.class), REQUEST_SETTINGS));
+        showControlsPopup(popup, anchor);
+    }
+
+    private String skipOffsetText() {
+        if (skipOffsetSec == 0) {
+            return getString(R.string.skip_offset_none);
+        }
+        final String number = skipOffsetSec == Math.rint(skipOffsetSec)
+                ? String.valueOf((long) skipOffsetSec) : String.format(Locale.US, "%.1f", skipOffsetSec);
+        return (skipOffsetSec > 0 ? "+" : "") + number + " s";
+    }
+
+    /** For the controls panel: how skipping is set, in a word. */
+    private String skipState() {
+        if (skipOffThisVideo) {
+            return getString(R.string.skip_state_off);
+        }
+        if (!skipManager.hasSegments()) {
+            return getString(R.string.skip_state_none);
+        }
+        int count = 0;
+        for (com.brouken.player.skip.SkipSegment segment : skipManager.getSegments()) {
+            if (segment.type == com.brouken.player.skip.SkipSegment.Type.SKIP) {
+                count++;
+            }
+        }
+        return getResources().getQuantityString(R.plurals.skip_state_found, count, count);
+    }
+
+    // ---- The file's own chapters (MKV): an "Intro" or "Credits" chapter is skipped like a segment
+
+    @Nullable
+    private Uri chapterLookupUri;
+
+    private void startChapterLookup() {
+        final Uri video = mPrefs.mediaUri;
+        if (video == null || video.equals(chapterLookupUri)) {
+            return;
+        }
+        chapterLookupUri = video;
+        new Thread(() -> {
+            final com.brouken.player.skip.ChapterSegments found =
+                    com.brouken.player.skip.ChapterSegments.read(getApplicationContext(), video);
+            if (found == null) {
+                return;
+            }
+            runOnUiThread(() -> {
+                if (player != null && video.equals(mPrefs.mediaUri)) {
+                    skipChapters = found;
+                    rebuildSkip();
+                }
+            });
+        }, "Chapters").start();
     }
 
     /**
