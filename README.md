@@ -95,6 +95,12 @@ Automatic subtitle sync (matching the subtitles to the speech, as in Nuvio) is n
 ## The start page and network folders
 Opened from the launcher (phone, tablet or TV), Prism Player shows a start page: **Continue** (the last video), **Videos on this device** by folder, **Open a file**, **Open a link**, **Favorites** and the **network places**: SMB 2/3 shares, WebDAV, DLNA/UPnP media servers and TorrServer, found with **Find on this network** or added by address (with a user name and password when needed). A folder's videos play as a playlist, each resuming where it was left. Long-press a row (Menu on a remote) for Favorites, Sign in and Remove. The network code is Just+ Player's (`SmbFiles`, `DavFiles`, `DlnaFiles`, `TorrFiles` and their discovery). Apps that open a video still go straight to the player.
 
+## Equalizer, language, updates
+- **Equalizer** (Audio panel): 10 bands with Just+ Player's presets (Film, Voice, Bass, Treble, TV speakers) or your own, on decoded sound, with night mode and the dialogue boost.
+- **App language** in the settings, on any Android version.
+- **Updates**: *Check for updates* in the settings, and the start page checks by itself at most twice a day; the new release's notes, then Android's installer.
+- **Errors** say what happened in plain words; *Details* can be copied or shared (on phones).
+
 ## Watch together
 Play the same internet video in step with others, each on their own device: *Watch together* in the speed panel (⋯) creates a room (a six-character code, an optional password, an invite link; a QR code on a TV), joins one by code or from the public list, or opens an invite link. Play, pause, seek and speed are shared; audio and subtitles are not. Rooms use [LAMPA](https://github.com/lampa-app/LAMPA)'s `lparty` protocol over a WebSocket relay, so viewers in LAMPA's web player can join (Just+ Player's code, `together/`). Settings: your name in rooms, a default password, the relay address.
 
