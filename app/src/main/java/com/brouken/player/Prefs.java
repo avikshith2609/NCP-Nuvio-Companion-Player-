@@ -76,6 +76,10 @@ class Prefs {
     public static final String PREF_KEY_PASSTHROUGH_DELAY = "passthroughDelayMs";
     public static final String PREF_KEY_CLOCK = "clock";
     public static final String PREF_KEY_BACK_TWICE = "backTwice";
+    public static final String PREF_KEY_SUBTITLE_COLOR = "subtitleColor";
+    public static final String PREF_KEY_SUBTITLE_BACKGROUND = "subtitleBackground";
+    public static final String PREF_KEY_SUBTITLE_EDGE = "subtitleEdge";
+    public static final String PREF_KEY_SECOND_SUBTITLE_PAUSED = "secondSubtitlePaused";
     private static final String PREF_KEY_GLASS_EFFECTS = "glassEffects";
     public static final String PREF_KEY_MDBLIST_KEY = "mdblistKey";
     public static final String PREF_KEY_TMDB_KEY = "tmdbKey";
@@ -155,6 +159,14 @@ class Prefs {
     public boolean clock = true;
     /** TV: Back has to be pressed twice to leave the player (once: the controls). */
     public boolean backTwice = true;
+    /** Subtitle text colour, or 0 for the system's captions style. */
+    public int subtitleColor = 0;
+    /** Subtitle background: 0 the system's, 1 none, 2 a translucent box, 3 a black box. */
+    public int subtitleBackground = 0;
+    /** Subtitle edge: 0 the system's, 1 shadow, 2 outline, 3 none. */
+    public int subtitleEdge = 0;
+    /** The second subtitle line only shows while paused. */
+    public boolean secondSubtitlePaused = false;
     /** Liquid Glass that bends the picture (Android 13+); off: drawn glass. */
     public boolean glassEffects = true;
     /** The user's MDBList API key, for the Rotten Tomatoes scores (empty: IMDb only). */
@@ -277,6 +289,10 @@ class Prefs {
         passthroughDelayMs = mSharedPreferences.getInt(PREF_KEY_PASSTHROUGH_DELAY, passthroughDelayMs);
         clock = mSharedPreferences.getBoolean(PREF_KEY_CLOCK, clock);
         backTwice = mSharedPreferences.getBoolean(PREF_KEY_BACK_TWICE, backTwice);
+        subtitleColor = mSharedPreferences.getInt(PREF_KEY_SUBTITLE_COLOR, subtitleColor);
+        subtitleBackground = mSharedPreferences.getInt(PREF_KEY_SUBTITLE_BACKGROUND, subtitleBackground);
+        subtitleEdge = mSharedPreferences.getInt(PREF_KEY_SUBTITLE_EDGE, subtitleEdge);
+        secondSubtitlePaused = mSharedPreferences.getBoolean(PREF_KEY_SECOND_SUBTITLE_PAUSED, secondSubtitlePaused);
         glassEffects = mSharedPreferences.getBoolean(PREF_KEY_GLASS_EFFECTS, glassEffects);
         tmdbKey = mSharedPreferences.getString(PREF_KEY_TMDB_KEY, "");
         if (tmdbKey == null) {

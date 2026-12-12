@@ -123,6 +123,8 @@ dependencies {
     implementation 'androidx.appcompat:appcompat:1.8.0'
     implementation 'androidx.preference:preference:1.2.1'
     implementation 'com.squareup.okhttp3:okhttp:5.5.0'
+    // On-device translation of subtitles (phones and tablets only, see SubtitleTranslator)
+    implementation 'com.google.mlkit:translate:17.0.3'
     implementation 'com.sigpwned:chardet4j:78.1.0'
     implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2'
     implementation 'org.jetbrains.kotlinx:atomicfu:0.32.1'

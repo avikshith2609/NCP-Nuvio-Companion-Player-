@@ -765,9 +765,9 @@ public class PlayerActivity extends Activity {
             return true;
         });
 
+        // Long press: the subtitle style panel (size, colour, background, edge, bold; seen live)
         exoSubtitle.setOnLongClickListener(v -> {
-            enableRotation();
-            safelyStartActivityForResult(new Intent(Settings.ACTION_CAPTIONING_SETTINGS), REQUEST_SYSTEM_CAPTIONS);
+            showSubtitleStylePopup(v);
             return true;
         });
 
@@ -2540,11 +2540,435 @@ public class PlayerActivity extends Activity {
             }
         });
         popup.addAction(getString(R.string.popup_open_subtitle), () -> buttonOpen.performLongClick());
+        // Online, in any language; a second line; a translation; the style
+        popup.addAction(getString(R.string.subtitle_find_online), () -> findSubtitlesOnline(anchor, false));
+        popup.addAction(getString(R.string.subtitle_second) + "  \u00b7  " + (secondSubtitle != null
+                ? secondSubtitleName : getString(R.string.sleep_timer_off)), () -> showSecondSubtitlePopup(anchor));
+        final String translateTo = translationTarget(selectedSubtitleId);
+        if (translateTo != null) {
+            popup.addAction(getString(R.string.subtitle_translate,
+                    com.brouken.player.info.OnlineSubtitles.languageName(translateTo)), () -> translateSubtitle(selectedSubtitleId, translateTo));
+        }
+        popup.addAction(getString(R.string.subtitle_style), () -> showSubtitleStylePopup(anchor));
         english.addAll(others);
         for (Object[] row : english) {
             popup.addOption((String) row[0], (String) row[1], (Boolean) row[2], (Runnable) row[3]);
         }
         showControlsPopup(popup, anchor);
+    }
+
+    // ---- Subtitle style panel: size, position, colour, background, edge, bold, seen live (a sample line
+    // while no subtitle shows)
+
+    private static final int[] SUBTITLE_COLORS = {0, Color.WHITE, 0xFFFFEB3B, 0xFF80DEEA, 0xFFA5D6A7, 0xFFF8BBD0};
+    private static final int[] SUBTITLE_COLOR_NAMES = {R.string.subtitle_style_system, R.string.subtitle_color_white,
+            R.string.subtitle_color_yellow, R.string.subtitle_color_cyan, R.string.subtitle_color_green, R.string.subtitle_color_pink};
+
+    private void showSubtitleStylePopup(View anchor) {
+        final ControlsPopup popup = new ControlsPopup(this);
+        popup.addHeader(getString(R.string.subtitle_style));
+        popup.addStepper(getString(R.string.popup_size), subtitleSizeText(), direction -> {
+            final float size = direction == 0 ? 1f
+                    : Math.max(0.5f, Math.min(2.5f, Math.round((mPrefs.subtitleSize + direction * 0.1f) * 10) / 10f));
+            mPrefs.updateSubtitleSize(size);
+            setSubtitleTextSize();
+            showStyleSample();
+            return subtitleSizeText();
+        });
+        popup.addHeader(getString(R.string.subtitle_style_color));
+        for (int i = 0; i < SUBTITLE_COLORS.length; i++) {
+            final int color = SUBTITLE_COLORS[i];
+            popup.addLiveOption(getString(SUBTITLE_COLOR_NAMES[i]), null, mPrefs.subtitleColor == color, () -> {
+                mPrefs.subtitleColor = color;
+                mPrefs.putInt(Prefs.PREF_KEY_SUBTITLE_COLOR, color);
+                updateSubtitleStyle(this);
+                showStyleSample();
+            });
+        }
+        popup.addDivider();
+        popup.addHeader(getString(R.string.subtitle_style_background));
+        final int[] backgrounds = {R.string.subtitle_style_system, R.string.subtitle_background_none,
+                R.string.subtitle_background_translucent, R.string.subtitle_background_solid};
+        final ControlsPopup.Group backgroundGroup = popup.newGroup();
+        for (int i = 0; i < backgrounds.length; i++) {
+            final int value = i;
+            popup.addLiveOption(backgroundGroup, getString(backgrounds[i]), null, mPrefs.subtitleBackground == value, () -> {
+                mPrefs.subtitleBackground = value;
+                mPrefs.putInt(Prefs.PREF_KEY_SUBTITLE_BACKGROUND, value);
+                updateSubtitleStyle(this);
+                showStyleSample();
+            });
+        }
+        popup.addDivider();
+        popup.addHeader(getString(R.string.subtitle_style_edge));
+        final int[] edges = {R.string.subtitle_style_system, R.string.subtitle_edge_shadow,
+                R.string.subtitle_edge_outline, R.string.subtitle_edge_none};
+        final ControlsPopup.Group edgeGroup = popup.newGroup();
+        for (int i = 0; i < edges.length; i++) {
+            final int value = i;
+            popup.addLiveOption(edgeGroup, getString(edges[i]), null, mPrefs.subtitleEdge == value, () -> {
+                mPrefs.subtitleEdge = value;
+                mPrefs.putInt(Prefs.PREF_KEY_SUBTITLE_EDGE, value);
+                updateSubtitleStyle(this);
+                showStyleSample();
+            });
+        }
+        popup.addDivider();
+        popup.addToggle(getString(R.string.subtitle_style_bold), null, mPrefs.subtitleStyleBold, on -> {
+            mPrefs.subtitleStyleBold = on;
+            mPrefs.putBoolean("subtitleStyleBold", on);
+            updateSubtitleStyle(this);
+            showStyleSample();
+        });
+        popup.addAction(getString(R.string.subtitle_style_system_settings), () -> {
+            enableRotation();
+            safelyStartActivityForResult(new Intent(Settings.ACTION_CAPTIONING_SETTINGS), REQUEST_SYSTEM_CAPTIONS);
+        });
+        popup.setOnDismissListener(this::hideStyleSample);
+        showControlsPopup(popup, anchor);
+        showStyleSample();
+    }
+
+    private boolean styleSampleShown;
+
+    /** While no subtitle is on screen, a sample line shows the style being set. */
+    private void showStyleSample() {
+        final SubtitleView subtitleView = playerView.getSubtitleView();
+        if (subtitleView == null || player == null) {
+            return;
+        }
+        if (!player.getCurrentCues().cues.isEmpty() && !styleSampleShown) {
+            return;
+        }
+        styleSampleShown = true;
+        subtitleView.setCues(java.util.Collections.singletonList(new androidx.media3.common.text.Cue.Builder()
+                .setText(getString(R.string.subtitle_style_sample)).build()));
+    }
+
+    private void hideStyleSample() {
+        if (!styleSampleShown) {
+            return;
+        }
+        styleSampleShown = false;
+        final SubtitleView subtitleView = playerView.getSubtitleView();
+        if (subtitleView != null && player != null) {
+            subtitleView.setCues(player.getCurrentCues().cues);
+        }
+    }
+
+    // ---- Subtitles online, in any language: the ones for this exact file first (OpenSubtitles hash)
+
+    @Nullable
+    private com.brouken.player.info.TitleLookup.Handle onlineSearchHandle;
+
+    private void findSubtitlesOnline(View anchor, boolean asSecond) {
+        if (mediaTitle == null || mediaTitle.title.isEmpty() || mPrefs.mediaUri == null) {
+            showNotice(getString(R.string.subtitle_find_no_title));
+            return;
+        }
+        showNotice(getString(R.string.subtitle_find_searching));
+        final Uri video = mPrefs.mediaUri;
+        final String fileName = streamFileName != null ? streamFileName : mediaFileName;
+        final com.brouken.player.info.MediaTitle title = mediaTitle;
+        new Thread(() -> {
+            final com.brouken.player.info.SubtitleHash.Result hash = com.brouken.player.info.SubtitleHash.compute(this, video);
+            runOnUiThread(() -> {
+                if (!video.equals(mPrefs.mediaUri) || isFinishing()) {
+                    return;
+                }
+                if (onlineSearchHandle != null) {
+                    onlineSearchHandle.cancel();
+                }
+                onlineSearchHandle = com.brouken.player.info.OnlineSubtitles.findAll(title.title, title.year, title.episode,
+                        fileName, hash != null ? hash.hash : null, hash != null ? hash.size : 0, found -> {
+                            if (!video.equals(mPrefs.mediaUri) || isFinishing()) {
+                                return;
+                            }
+                            if (found.isEmpty()) {
+                                showNotice(getString(R.string.subtitle_find_none));
+                            } else {
+                                showOnlineResults(anchor, found, asSecond);
+                            }
+                        });
+            });
+        }, "NCP subtitle hash").start();
+    }
+
+    private void showOnlineResults(View anchor, List<com.brouken.player.info.OnlineSubtitles.Found> found, boolean asSecond) {
+        // By language: the device's, English, then the others with the most subtitles
+        final java.util.LinkedHashMap<String, List<com.brouken.player.info.OnlineSubtitles.Found>> byLanguage = new java.util.LinkedHashMap<>();
+        for (com.brouken.player.info.OnlineSubtitles.Found subtitle : found) {
+            final String language = com.brouken.player.info.OnlineSubtitles.iso3(subtitle.language);
+            List<com.brouken.player.info.OnlineSubtitles.Found> list = byLanguage.get(language);
+            if (list == null) {
+                list = new ArrayList<>();
+                byLanguage.put(language, list);
+            }
+            list.add(subtitle);
+        }
+        final List<String> order = new ArrayList<>(byLanguage.keySet());
+        final String device = com.brouken.player.info.OnlineSubtitles.iso3(Locale.getDefault().getLanguage());
+        order.sort((a, b) -> {
+            final int ra = a.equals(device) ? 0 : a.equals("eng") ? 1 : 2;
+            final int rb = b.equals(device) ? 0 : b.equals("eng") ? 1 : 2;
+            if (ra != rb) {
+                return ra - rb;
+            }
+            return byLanguage.get(b).size() - byLanguage.get(a).size();
+        });
+        final ControlsPopup popup = new ControlsPopup(this);
+        popup.addHeader(getString(asSecond ? R.string.subtitle_second : R.string.subtitle_find_online));
+        int rows = 0;
+        for (String language : order) {
+            if (rows >= 60) {
+                break;
+            }
+            final List<com.brouken.player.info.OnlineSubtitles.Found> list = byLanguage.get(language);
+            final String name = com.brouken.player.info.OnlineSubtitles.languageName(list.get(0).language);
+            popup.addHeader(name + "  \u00b7  " + list.size());
+            for (int i = 0; i < list.size() && i < 6 && rows < 60; i++, rows++) {
+                final com.brouken.player.info.OnlineSubtitles.Found subtitle = list.get(i);
+                popup.addOption(name, subtitle.release.isEmpty() ? null : subtitle.release, false, () -> {
+                    if (asSecond) {
+                        setSecondSubtitle(subtitle.url, name);
+                    } else {
+                        addFoundSubtitle(subtitle.url, subtitle.language, name);
+                    }
+                });
+            }
+        }
+        popup.addHint(getString(R.string.subtitle_find_hint));
+        showControlsPopup(popup, anchor);
+    }
+
+    /** A subtitle picked online: timed to the video first when possible, then loaded and turned on. */
+    private void addFoundSubtitle(String url, String language, String name) {
+        final String id = API_SUB_ID_PREFIX + apiSubs.size();
+        apiSubs.add(new MediaItem.SubtitleConfiguration.Builder(Uri.parse(url))
+                .setMimeType(MimeTypes.APPLICATION_SUBRIP)
+                .setLanguage(language)
+                .setLabel(getString(R.string.subtitle_found_label, name))
+                .setId(id)
+                .build());
+        if (autoSyncMediaPossible()) {
+            onlineSyncId = id;
+            startAutoSync(id);
+        } else {
+            reloadWithSubtitles(id, getString(R.string.subtitle_found_added, name));
+        }
+    }
+
+    // ---- Second subtitle line (another language), at the top of the picture, always or only while paused
+
+    @Nullable
+    private com.brouken.player.subtitle.SubtitleFile secondSubtitle;
+    @Nullable
+    private String secondSubtitleName;
+    @Nullable
+    private Uri secondSubtitleUri;
+    @Nullable
+    private TextView secondSubtitleView;
+
+    private final Runnable secondSubtitleTick = new Runnable() {
+        @Override
+        public void run() {
+            updateSecondSubtitle();
+            if (secondSubtitle != null) {
+                playerView.postDelayed(this, 120);
+            }
+        }
+    };
+
+    private void showSecondSubtitlePopup(View anchor) {
+        final ControlsPopup popup = new ControlsPopup(this);
+        popup.addHeader(getString(R.string.subtitle_second));
+        popup.addLiveOption(getString(R.string.sleep_timer_off), null, secondSubtitle == null, () -> setSecondSubtitle(null, null));
+        for (MediaItem.SubtitleConfiguration subtitle : apiSubs) {
+            final String scheme = subtitle.uri.getScheme();
+            if (scheme == null || !(scheme.startsWith("http") || scheme.equals("file"))) {
+                continue;
+            }
+            final String name = subtitle.label != null ? subtitle.label.toString()
+                    : subtitle.language != null ? com.brouken.player.info.OnlineSubtitles.languageName(subtitle.language) : "?";
+            popup.addLiveOption(name, null, name.equals(secondSubtitleName), () -> setSecondSubtitle(subtitle.uri.toString(), name));
+        }
+        popup.addAction(getString(R.string.subtitle_find_online), () -> findSubtitlesOnline(anchor, true));
+        popup.addToggle(getString(R.string.subtitle_second_paused), null, mPrefs.secondSubtitlePaused, on -> {
+            mPrefs.secondSubtitlePaused = on;
+            mPrefs.putBoolean(Prefs.PREF_KEY_SECOND_SUBTITLE_PAUSED, on);
+            updateSecondSubtitle();
+        });
+        popup.addHint(getString(R.string.subtitle_second_hint));
+        showControlsPopup(popup, anchor);
+    }
+
+    private void setSecondSubtitle(@Nullable String url, @Nullable String name) {
+        playerView.removeCallbacks(secondSubtitleTick);
+        secondSubtitle = null;
+        secondSubtitleName = null;
+        secondSubtitleUri = null;
+        if (secondSubtitleView != null) {
+            secondSubtitleView.setVisibility(View.GONE);
+        }
+        if (url == null) {
+            return;
+        }
+        final Uri video = mPrefs.mediaUri;
+        new Thread(() -> {
+            final com.brouken.player.subtitle.SubtitleFile file = url.startsWith("file:")
+                    ? readLocalSubtitle(Uri.parse(url)) : com.brouken.player.subtitle.SubtitleFile.load(url);
+            runOnUiThread(() -> {
+                if (video == null || !video.equals(mPrefs.mediaUri)) {
+                    return;
+                }
+                if (file == null || file.cues.isEmpty()) {
+                    showNotice(getString(R.string.subtitle_second_failed));
+                    return;
+                }
+                secondSubtitle = file;
+                secondSubtitleName = name;
+                secondSubtitleUri = video;
+                playerView.post(secondSubtitleTick);
+            });
+        }, "NCP second subtitle").start();
+    }
+
+    @Nullable
+    private com.brouken.player.subtitle.SubtitleFile readLocalSubtitle(Uri uri) {
+        try (java.io.InputStream input = getContentResolver().openInputStream(uri)) {
+            if (input == null) {
+                return null;
+            }
+            final java.io.ByteArrayOutputStream bytes = new java.io.ByteArrayOutputStream();
+            final byte[] buffer = new byte[16384];
+            int read;
+            while ((read = input.read(buffer)) > 0) {
+                bytes.write(buffer, 0, read);
+            }
+            return com.brouken.player.subtitle.SubtitleFile.parse(bytes.toString("UTF-8"));
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    private void updateSecondSubtitle() {
+        if (secondSubtitle == null || player == null || mPrefs.mediaUri == null || !mPrefs.mediaUri.equals(secondSubtitleUri)) {
+            if (secondSubtitleView != null) {
+                secondSubtitleView.setVisibility(View.GONE);
+            }
+            if (mPrefs.mediaUri != null && !mPrefs.mediaUri.equals(secondSubtitleUri)) {
+                // (another video)
+                secondSubtitle = null;
+            }
+            return;
+        }
+        final SubtitleView subtitleView = playerView.getSubtitleView();
+        if (secondSubtitleView == null && subtitleView != null && subtitleView.getParent() instanceof FrameLayout) {
+            secondSubtitleView = new TextView(this);
+            secondSubtitleView.setGravity(android.view.Gravity.CENTER_HORIZONTAL);
+            secondSubtitleView.setShadowLayer(6f, 0f, 2f, 0xE6000000);
+            secondSubtitleView.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+            final FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT,
+                    FrameLayout.LayoutParams.WRAP_CONTENT, android.view.Gravity.TOP | android.view.Gravity.CENTER_HORIZONTAL);
+            ((FrameLayout) subtitleView.getParent()).addView(secondSubtitleView, params);
+        }
+        if (secondSubtitleView == null) {
+            return;
+        }
+        final View frame = (View) secondSubtitleView.getParent();
+        final int height = frame.getHeight();
+        // A little smaller than the main subtitles, near the top of the picture
+        secondSubtitleView.setTextSize(TypedValue.COMPLEX_UNIT_PX,
+                Math.max(Utils.dpToPx(12), height * SubtitleView.DEFAULT_TEXT_SIZE_FRACTION * subtitlesScale * mPrefs.subtitleSize * 0.85f));
+        secondSubtitleView.setTextColor(mPrefs.subtitleColor != 0 ? mPrefs.subtitleColor : Color.WHITE);
+        ((FrameLayout.LayoutParams) secondSubtitleView.getLayoutParams()).topMargin = Math.round(height * 0.05f);
+        secondSubtitleView.setPadding(Utils.dpToPx(24), 0, Utils.dpToPx(24), 0);
+        final boolean show = !mPrefs.secondSubtitlePaused || !player.isPlaying();
+        final long position = player.getCurrentPosition() - SubtitleDelayRenderer.getDelayUs() / 1000;
+        final String text = show ? secondSubtitle.textAt(position) : null;
+        if (text == null) {
+            secondSubtitleView.setVisibility(View.GONE);
+        } else {
+            if (!text.contentEquals(secondSubtitleView.getText())) {
+                secondSubtitleView.setText(text);
+            }
+            secondSubtitleView.setVisibility(View.VISIBLE);
+        }
+    }
+
+    // ---- Machine translation of a subtitle into the device's language (phones and tablets: ML Kit's
+    // terms don't allow TVs), shown as translated by Google
+
+    @Nullable
+    private com.brouken.player.info.TitleLookup.Handle translationHandle;
+
+    /** The device's language, when the selected subtitle can be translated into it; else null. */
+    @Nullable
+    private String translationTarget(@Nullable String subtitleId) {
+        if (isTvBox || subtitleId == null || !subtitleId.startsWith(API_SUB_ID_PREFIX)) {
+            return null;
+        }
+        final int index = apiSubIndex(subtitleId);
+        if (index < 0) {
+            return null;
+        }
+        final MediaItem.SubtitleConfiguration subtitle = apiSubs.get(index);
+        final String scheme = subtitle.uri.getScheme();
+        if (scheme == null || !scheme.startsWith("http")) {
+            return null;
+        }
+        final String device = Locale.getDefault().getLanguage();
+        final String from = subtitle.language != null && !subtitle.language.isEmpty() ? subtitle.language : "en";
+        if (com.brouken.player.info.OnlineSubtitles.sameLanguage(from, device)) {
+            return null;
+        }
+        try {
+            if (com.brouken.player.subtitle.SubtitleTranslator.languageCode(device) == null
+                    || com.brouken.player.subtitle.SubtitleTranslator.languageCode(from) == null) {
+                return null;
+            }
+        } catch (Throwable e) {
+            return null;
+        }
+        return device;
+    }
+
+    private void translateSubtitle(String subtitleId, String to) {
+        final int index = apiSubIndex(subtitleId);
+        if (index < 0) {
+            return;
+        }
+        final MediaItem.SubtitleConfiguration subtitle = apiSubs.get(index);
+        final String from = subtitle.language != null && !subtitle.language.isEmpty() ? subtitle.language : "en";
+        final String name = com.brouken.player.info.OnlineSubtitles.languageName(to);
+        final Uri video = mPrefs.mediaUri;
+        if (translationHandle != null) {
+            translationHandle.cancel();
+        }
+        translationHandle = com.brouken.player.subtitle.SubtitleTranslator.translate(this, subtitle.uri.toString(), from, to,
+                (stage, percent, file) -> {
+                    if (video == null || !video.equals(mPrefs.mediaUri)) {
+                        return;
+                    }
+                    if (stage == 0) {
+                        showNotice(getString(R.string.subtitle_translate_download, name));
+                    } else if (stage == 1 && percent % 25 == 0) {
+                        showNotice(getString(R.string.subtitle_translate_progress, percent));
+                    } else if (stage == 2 && file != null) {
+                        final String id = API_SUB_ID_PREFIX + apiSubs.size();
+                        apiSubs.add(new MediaItem.SubtitleConfiguration.Builder(Uri.fromFile(file))
+                                .setMimeType(MimeTypes.APPLICATION_SUBRIP)
+                                .setLanguage(to)
+                                .setLabel(getString(R.string.subtitle_translated_label, name))
+                                .setId(id)
+                                .build());
+                        // (already timed if the original was: the translation keeps its times)
+                        autoSyncDone.add(id);
+                        reloadWithSubtitles(id, getString(R.string.subtitle_translated_by_google));
+                    } else if (stage == -1) {
+                        showNotice(getString(R.string.subtitle_translate_failed));
+                    }
+                });
     }
 
     private String subtitleSizeText() {
@@ -4702,12 +5126,23 @@ public class PlayerActivity extends Activity {
         if (subtitleView != null) {
             final CaptioningManager.CaptionStyle userStyle = captioningManager.getUserStyle();
             final CaptionStyleCompat userStyleCompat = CaptionStyleCompat.createFromCaptionStyle(userStyle);
+            // NCP's own style (the subtitle style panel) where set, else the system's captions style
+            final int foreground = mPrefs.subtitleColor != 0 ? mPrefs.subtitleColor
+                    : userStyle.hasForegroundColor() ? userStyleCompat.foregroundColor : Color.WHITE;
+            final int background = mPrefs.subtitleBackground == 1 ? Color.TRANSPARENT
+                    : mPrefs.subtitleBackground == 2 ? 0x99000000 : mPrefs.subtitleBackground == 3 ? Color.BLACK
+                    : userStyle.hasBackgroundColor() ? userStyleCompat.backgroundColor : Color.TRANSPARENT;
+            final int edge = mPrefs.subtitleEdge == 1 ? CaptionStyleCompat.EDGE_TYPE_DROP_SHADOW
+                    : mPrefs.subtitleEdge == 2 ? CaptionStyleCompat.EDGE_TYPE_OUTLINE
+                    : mPrefs.subtitleEdge == 3 ? CaptionStyleCompat.EDGE_TYPE_NONE
+                    : userStyle.hasEdgeType() ? userStyleCompat.edgeType : CaptionStyleCompat.EDGE_TYPE_DROP_SHADOW;
             final CaptionStyleCompat captionStyle = new CaptionStyleCompat(
-                    userStyle.hasForegroundColor() ? userStyleCompat.foregroundColor : Color.WHITE,
-                    userStyle.hasBackgroundColor() ? userStyleCompat.backgroundColor : Color.TRANSPARENT,
-                    userStyle.hasWindowColor() ? userStyleCompat.windowColor : Color.TRANSPARENT,
-                    userStyle.hasEdgeType() ? userStyleCompat.edgeType : CaptionStyleCompat.EDGE_TYPE_DROP_SHADOW,
-                    userStyle.hasEdgeColor() ? userStyleCompat.edgeColor : 0xE6000000,
+                    foreground,
+                    background,
+                    mPrefs.subtitleBackground != 0 ? Color.TRANSPARENT
+                            : userStyle.hasWindowColor() ? userStyleCompat.windowColor : Color.TRANSPARENT,
+                    edge,
+                    mPrefs.subtitleEdge != 0 ? 0xE6000000 : userStyle.hasEdgeColor() ? userStyleCompat.edgeColor : 0xE6000000,
                     Typeface.create(userStyleCompat.typeface != null ? userStyleCompat.typeface
                                     : Typeface.create("sans-serif-medium", Typeface.NORMAL),
                             mPrefs.subtitleStyleBold ? Typeface.BOLD : Typeface.NORMAL));

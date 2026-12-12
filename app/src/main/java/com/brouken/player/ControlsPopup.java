@@ -133,8 +133,47 @@ final class ControlsPopup {
         });
     }
 
-    private final java.util.ArrayList<ImageView> liveChecks = new java.util.ArrayList<>();
-    private final java.util.ArrayList<TextView> liveLabels = new java.util.ArrayList<>();
+    /** Choices of which one is picked, apart from the popup's other choices. */
+    static final class Group {
+        final java.util.ArrayList<ImageView> checks = new java.util.ArrayList<>();
+        final java.util.ArrayList<TextView> labels = new java.util.ArrayList<>();
+    }
+
+    private final Group liveGroup = new Group();
+    private final java.util.ArrayList<ImageView> liveChecks = liveGroup.checks;
+    private final java.util.ArrayList<TextView> liveLabels = liveGroup.labels;
+    @androidx.annotation.Nullable
+    private Runnable extraDismiss;
+
+    Group newGroup() {
+        return new Group();
+    }
+
+    /** Also run when the popup closes. */
+    void setOnDismissListener(Runnable onDismiss) {
+        extraDismiss = onDismiss;
+    }
+
+    /** Like {@link #addLiveOption(String, String, boolean, Runnable)}, within its own group of choices. */
+    void addLiveOption(Group group, String label, String detail, boolean selected, Runnable onClick) {
+        addOption(label, detail, selected, onClick);
+        final LinearLayout row = (LinearLayout) content.getChildAt(content.getChildCount() - 1);
+        final ImageView check = (ImageView) row.getChildAt(0);
+        final TextView main = (TextView) ((LinearLayout) row.getChildAt(1)).getChildAt(0);
+        group.checks.add(check);
+        group.labels.add(main);
+        row.setOnClickListener(view -> {
+            for (ImageView other : group.checks) {
+                other.setVisibility(View.INVISIBLE);
+            }
+            for (TextView other : group.labels) {
+                other.setTypeface(Typeface.DEFAULT);
+            }
+            check.setVisibility(View.VISIBLE);
+            main.setTypeface(Typeface.DEFAULT_BOLD);
+            onClick.run();
+        });
+    }
 
     /** An action (opens something else); the popup closes. */
     void addAction(String label, Runnable onClick) {
@@ -239,6 +278,9 @@ final class ControlsPopup {
         dialog.setContentView(scroll, new ViewGroup.LayoutParams(width, height));
         dialog.setCanceledOnTouchOutside(true);
         dialog.setOnDismissListener(d -> {
+            if (extraDismiss != null) {
+                extraDismiss.run();
+            }
             if (onDismiss != null) {
                 onDismiss.onDismiss();
             }
