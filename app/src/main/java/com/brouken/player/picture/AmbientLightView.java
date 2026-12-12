@@ -11,10 +11,13 @@ import android.graphics.PorterDuffXfermode;
 import android.graphics.Rect;
 import android.graphics.RectF;
 import android.graphics.Region;
+import android.graphics.RenderEffect;
+import android.graphics.BitmapShader;
 import android.graphics.Shader;
 import android.os.Build;
 import android.os.SystemClock;
 import android.view.View;
+import android.widget.FrameLayout;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -38,10 +41,13 @@ import com.brouken.player.GlassBackdrop;
  * time and a little richer than the picture, so it reads as light.
  *
  * <p>It's over the video (to cover bars inside it) and under the subtitles, and never draws on the
- * picture itself. Frames come from {@link GlassBackdrop}'s copies (the same ones the Liquid Glass uses),
- * asked for by this view's own loop (about 15 a second while there are bars, rarely otherwise).
+ * picture itself: the light is drawn by a layer inside this one (under the picture too, so it's
+ * continuous up to its edge), softened there by a real blur (Android 12 and later; a larger softened
+ * copy before), then this view cuts the picture out of it. A faint dither keeps dark gradients from
+ * banding. Frames come from {@link GlassBackdrop}'s copies (the same ones the Liquid Glass uses), asked
+ * for by this view's own loop (about 15 a second while there are bars, rarely otherwise).
  */
-public final class AmbientLightView extends View {
+public final class AmbientLightView extends FrameLayout {
 
     public static final String OFF = "off";
     public static final String GLOW = "glow";
@@ -49,8 +55,11 @@ public final class AmbientLightView extends View {
     public static final String ECHO = "echo";
     public static final String MIRROR = "mirror";
 
-    private static final int SMALL_W = 64;
-    private static final int SMALL_H = 36;
+    private static final int SMALL_W = 96;
+    private static final int SMALL_H = 54;
+    /** Before Android 12 (no real blur): a larger softened copy, so the light isn't blocky. */
+    private static final int MID_W = SMALL_W * 3;
+    private static final int MID_H = SMALL_H * 3;
 
     /** The fade from the outer edge of the light (0) to the picture (1): a gentle ease, full near the picture. */
     private static final float[] FADE_POSITION = {0f, 0.25f, 0.5f, 0.7f, 0.85f, 1f};
@@ -76,6 +85,12 @@ public final class AmbientLightView extends View {
     private final float[] smooth = new float[SMALL_W * SMALL_H * 3];
     private final int[] pixels = new int[SMALL_W * SMALL_H];
     private final int[] work = new int[SMALL_W * SMALL_H];
+    @Nullable
+    private Bitmap mid;
+    @Nullable
+    private Canvas midCanvas;
+    private int[] midPixels;
+    private int[] midWork;
     private boolean haveSmooth;
     /** The latest copy as it is (for the reflection, which should follow the picture exactly). */
     @Nullable
@@ -118,12 +133,35 @@ public final class AmbientLightView extends View {
     private boolean looping;
     private final Runnable onFrame = this::onFrame;
     private final Runnable loop = this::loop;
+    /** Draws the light (softened by its blur); this view cuts the picture out of it. */
+    private final View light;
+    private final Paint dither = new Paint();
+    private final boolean gpuBlur = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S;
 
     public AmbientLightView(Context context) {
         super(context);
-        setWillNotDraw(false);
         mask.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.DST_IN));
-        setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+        setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
+        light = new View(context) {
+            @Override
+            protected void onDraw(@NonNull Canvas canvas) {
+                drawLight(canvas);
+            }
+        };
+        light.setWillNotDraw(false);
+        addView(light, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
+        // A faint noise over the light (only where there's light): breaks up banding in dark gradients
+        final Bitmap noise = Bitmap.createBitmap(64, 64, Bitmap.Config.ARGB_8888);
+        final int[] grain = new int[64 * 64];
+        final java.util.Random random = new java.util.Random(7);
+        for (int i = 0; i < grain.length; i++) {
+            final int g = random.nextInt(256);
+            grain[i] = 0xFF000000 | (g << 16) | (g << 8) | g;
+        }
+        noise.setPixels(grain, 0, 64, 0, 0, 64, 64);
+        dither.setShader(new BitmapShader(noise, Shader.TileMode.REPEAT, Shader.TileMode.REPEAT));
+        dither.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.SRC_ATOP));
+        dither.setAlpha(5);
     }
 
     /** The video's surface: where the picture (with any bars it has) is on screen. */
@@ -141,8 +179,34 @@ public final class AmbientLightView extends View {
             haveSmooth = false;
             sharp = null;
         }
+        updateBlur();
+        light.invalidate();
         invalidate();
         startLoop();
+    }
+
+    @Override
+    protected void onSizeChanged(int w, int h, int oldw, int oldh) {
+        super.onSizeChanged(w, h, oldw, oldh);
+        updateBlur();
+    }
+
+    /**
+     * A real blur over the light: wider than a pixel of the small copy is on screen, so the light is
+     * smooth rather than blocky (a little only for the reflection, which should stay a reflection).
+     */
+    private void updateBlur() {
+        if (!gpuBlur) {
+            return;
+        }
+        if (OFF.equals(mode) || getWidth() <= 0) {
+            light.setRenderEffect(null);
+            return;
+        }
+        // (the reflection is of a copy at a third of the size: softened enough to hide its jagged edges)
+        final float radius = MIRROR.equals(mode) ? getResources().getDisplayMetrics().density * 6f
+                : 1.3f * Math.max(getWidth() / (float) SMALL_W, getHeight() / (float) SMALL_H);
+        light.setRenderEffect(RenderEffect.createBlurEffect(radius, radius, Shader.TileMode.CLAMP));
     }
 
     public boolean isOn() {
@@ -216,6 +280,7 @@ public final class AmbientLightView extends View {
             final int h = frame.getHeight();
             sharpPicture.set(Math.round(w * barH), Math.round(h * barV), w - Math.round(w * barH), h - Math.round(h * barV));
             takeFrame(frame, sharpPicture);
+            light.invalidate();
             invalidate();
         }
     }
@@ -351,11 +416,29 @@ public final class AmbientLightView extends View {
                     | clamp(l + (b - l) * 1.3f);
         }
         haveSmooth = true;
-        // Softened, so the enlarged copy is smooth light rather than big pixels
-        boxBlur(pixels, work, 2);
-        boxBlur(pixels, work, 2);
-        boxBlur(pixels, work, 1);
+        // Softened (the real blur does the rest; before Android 12, a larger softened copy does)
+        boxBlur(pixels, work, SMALL_W, SMALL_H, 2);
+        boxBlur(pixels, work, SMALL_W, SMALL_H, 1);
         soft.setPixels(pixels, 0, SMALL_W, 0, 0, SMALL_W, SMALL_H);
+        if (!gpuBlur) {
+            if (mid == null) {
+                mid = Bitmap.createBitmap(MID_W, MID_H, Bitmap.Config.ARGB_8888);
+                midCanvas = new Canvas(mid);
+                midPixels = new int[MID_W * MID_H];
+                midWork = new int[MID_W * MID_H];
+            }
+            src.set(0, 0, SMALL_W, SMALL_H);
+            midCanvas.drawBitmap(soft, src, new Rect(0, 0, MID_W, MID_H), filter);
+            mid.getPixels(midPixels, 0, MID_W, 0, 0, MID_W, MID_H);
+            boxBlur(midPixels, midWork, MID_W, MID_H, 3);
+            boxBlur(midPixels, midWork, MID_W, MID_H, 3);
+            mid.setPixels(midPixels, 0, MID_W, 0, 0, MID_W, MID_H);
+        }
+    }
+
+    /** The light's picture to draw: the small copy (blurred on screen), or the larger softened one. */
+    private Bitmap lightPicture() {
+        return !gpuBlur && mid != null ? mid : soft;
     }
 
     private static int clamp(float value) {
@@ -363,16 +446,16 @@ public final class AmbientLightView extends View {
     }
 
     /** A box blur of {@code radius} across and then down, in place (edges repeated). */
-    private static void boxBlur(int[] image, int[] temp, int radius) {
+    private static void boxBlur(int[] image, int[] temp, int width, int height, int radius) {
         final int span = radius * 2 + 1;
-        for (int y = 0; y < SMALL_H; y++) {
-            final int row = y * SMALL_W;
-            for (int x = 0; x < SMALL_W; x++) {
+        for (int y = 0; y < height; y++) {
+            final int row = y * width;
+            for (int x = 0; x < width; x++) {
                 int r = 0;
                 int g = 0;
                 int b = 0;
                 for (int d = -radius; d <= radius; d++) {
-                    final int p = image[row + Math.max(0, Math.min(SMALL_W - 1, x + d))];
+                    final int p = image[row + Math.max(0, Math.min(width - 1, x + d))];
                     r += (p >> 16) & 0xFF;
                     g += (p >> 8) & 0xFF;
                     b += p & 0xFF;
@@ -380,18 +463,18 @@ public final class AmbientLightView extends View {
                 temp[row + x] = 0xFF000000 | ((r / span) << 16) | ((g / span) << 8) | (b / span);
             }
         }
-        for (int x = 0; x < SMALL_W; x++) {
-            for (int y = 0; y < SMALL_H; y++) {
+        for (int x = 0; x < width; x++) {
+            for (int y = 0; y < height; y++) {
                 int r = 0;
                 int g = 0;
                 int b = 0;
                 for (int d = -radius; d <= radius; d++) {
-                    final int p = temp[Math.max(0, Math.min(SMALL_H - 1, y + d)) * SMALL_W + x];
+                    final int p = temp[Math.max(0, Math.min(height - 1, y + d)) * width + x];
                     r += (p >> 16) & 0xFF;
                     g += (p >> 8) & 0xFF;
                     b += p & 0xFF;
                 }
-                image[y * SMALL_W + x] = 0xFF000000 | ((r / span) << 16) | ((g / span) << 8) | (b / span);
+                image[y * width + x] = 0xFF000000 | ((r / span) << 16) | ((g / span) << 8) | (b / span);
             }
         }
     }
@@ -437,22 +520,25 @@ public final class AmbientLightView extends View {
         insetY = barV > 0 && frameHeight > 0 ? Math.max(1f, Math.min(6f, surfaceHeight / frameHeight)) : 1f;
     }
 
+    /** The light layer, with the picture cut out of it (after its blur, so none spills onto the picture). */
     @Override
-    protected void onDraw(@NonNull Canvas canvas) {
-        super.onDraw(canvas);
+    protected void dispatchDraw(@NonNull Canvas canvas) {
         bars = false;
         if (!isOn() || !haveSmooth || !findPicture()) {
             return;
         }
-        final int w = getWidth();
-        final int h = getHeight();
-        final float left = Math.max(0, video.left);
-        final float top = Math.max(0, video.top);
-        final float right = Math.max(0, w - video.right);
-        final float bottom = Math.max(0, h - video.bottom);
-        bars = left > 2 || top > 2 || right > 2 || bottom > 2;
+        barLeft = Math.max(0, video.left);
+        barTop = Math.max(0, video.top);
+        barRight = Math.max(0, getWidth() - video.right);
+        barBottom = Math.max(0, getHeight() - video.bottom);
+        bars = barLeft > 2 || barTop > 2 || barRight > 2 || barBottom > 2;
         if (!bars) {
             return;
+        }
+        if (!video.equals(drawnVideo)) {
+            // (the picture moved or changed size: the light follows it)
+            drawnVideo.set(video);
+            light.invalidate();
         }
         // Never on the picture: from its very edge outwards (a little over it, so no dark seam shows)
         final int save = canvas.save();
@@ -462,6 +548,29 @@ public final class AmbientLightView extends View {
         } else {
             canvas.clipRect(clip, Region.Op.DIFFERENCE);
         }
+        final int layer = canvas.saveLayer(0, 0, getWidth(), getHeight(), null);
+        super.dispatchDraw(canvas);
+        canvas.drawRect(0, 0, getWidth(), getHeight(), dither);
+        canvas.restoreToCount(layer);
+        canvas.restoreToCount(save);
+    }
+
+    private final RectF drawnVideo = new RectF();
+    private float barLeft;
+    private float barTop;
+    private float barRight;
+    private float barBottom;
+
+    /** In the light layer: the light, under the picture too (so the blur meets its edge in its colours). */
+    private void drawLight(Canvas canvas) {
+        if (!isOn() || !haveSmooth || !bars) {
+            return;
+        }
+        final float left = barLeft;
+        final float top = barTop;
+        final float right = barRight;
+        final float bottom = barBottom;
+        final int save = canvas.save();
         switch (mode) {
             case CINEMA:
                 drawCinema(canvas);
@@ -489,8 +598,9 @@ public final class AmbientLightView extends View {
                 video.right + (right > 2 ? right * reach : 0), video.bottom + (bottom > 2 ? bottom * reach : 0));
         final int save = canvas.saveLayer(dst, null);
         filter.setAlpha(Math.round(255 * brightness));
-        src.set(0, 0, SMALL_W, SMALL_H);
-        canvas.drawBitmap(soft, src, dst, filter);
+        final Bitmap picture = lightPicture();
+        src.set(0, 0, picture.getWidth(), picture.getHeight());
+        canvas.drawBitmap(picture, src, dst, filter);
         fadeOutside(canvas, dst, video);
         canvas.restoreToCount(save);
     }
@@ -502,15 +612,17 @@ public final class AmbientLightView extends View {
                 video.centerX() + video.width() * scale / 2, video.centerY() + video.height() * scale / 2);
         final int save = canvas.saveLayer(dst, null);
         filter.setAlpha(Math.round(255 * brightness * 0.85f));
-        src.set(0, 0, SMALL_W, SMALL_H);
-        canvas.drawBitmap(soft, src, dst, filter);
+        final Bitmap picture = lightPicture();
+        src.set(0, 0, picture.getWidth(), picture.getHeight());
+        canvas.drawBitmap(picture, src, dst, filter);
         fadeOutside(canvas, dst, video);
         canvas.restoreToCount(save);
     }
 
     /** The picture rippling outwards: larger copies, each fainter. */
     private void drawEcho(Canvas canvas) {
-        src.set(0, 0, SMALL_W, SMALL_H);
+        final Bitmap picture = lightPicture();
+        src.set(0, 0, picture.getWidth(), picture.getHeight());
         final int rings = 4;
         final int base = Math.round(255 * brightness);
         for (int i = rings; i >= 1; i--) {
@@ -518,7 +630,7 @@ public final class AmbientLightView extends View {
             dst.set(video.centerX() - video.width() * s / 2, video.centerY() - video.height() * s / 2,
                     video.centerX() + video.width() * s / 2, video.centerY() + video.height() * s / 2);
             filter.setAlpha(Math.round(base * (1f - (i - 1) / (float) rings) * 0.8f));
-            canvas.drawBitmap(soft, src, dst, filter);
+            canvas.drawBitmap(picture, src, dst, filter);
         }
     }
 
@@ -532,6 +644,10 @@ public final class AmbientLightView extends View {
         } else {
             src.set(0, 0, SMALL_W, SMALL_H);
         }
+        // The picture itself under the picture (cut out after the blur): the reflection's softening
+        // meets the edge in the picture's colours, not in nothing (which showed as a dark line)
+        filter.setAlpha(255);
+        canvas.drawBitmap(picture, src, video, filter);
         filter.setAlpha(Math.round(255 * brightness * 0.8f));
         // side: 0 left, 1 top, 2 right, 3 bottom
         for (int side = 0; side < 4; side++) {
