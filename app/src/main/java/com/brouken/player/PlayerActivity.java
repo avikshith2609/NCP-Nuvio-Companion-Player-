@@ -1543,7 +1543,9 @@ public class PlayerActivity extends Activity {
         apiEpisode = -1;
         skipIntentSource = null;
         playlist = null;
-        playerView.removeCallbacks(playlistReportTick);
+        if (playerView != null) {
+            playerView.removeCallbacks(playlistReportTick);
+        }
         apiHeaders = new HashMap<>();
         apiLogoUrl = null;
         apiBackgroundUrl = null;
@@ -1981,6 +1983,10 @@ public class PlayerActivity extends Activity {
             watchdogReset();
             playerView.removeCallbacks(watchdog);
             playerView.postDelayed(watchdog, 2000);
+            playerView.removeCallbacks(playlistReportTick);
+            if (playlist != null && playlist.reportIntervalMs > 0) {
+                playerView.postDelayed(playlistReportTick, playlist.reportIntervalMs);
+            }
 
             notifyAudioSessionUpdate(true);
 
@@ -6537,9 +6543,12 @@ public class PlayerActivity extends Activity {
         playlistPickedVoice = null;
         final com.brouken.player.playlist.Playlist.Item start = launched.items.get(launched.startIndex);
         preparePlaylistItem(launched.startIndex, start.positionMs >= 0 ? start.positionMs : Math.max(0, sentPositionMs), false);
-        playerView.removeCallbacks(playlistReportTick);
-        if (launched.reportIntervalMs > 0) {
-            playerView.postDelayed(playlistReportTick, launched.reportIntervalMs);
+        // (at launch the views don't exist yet: the reports start with the player, in initializePlayer)
+        if (playerView != null) {
+            playerView.removeCallbacks(playlistReportTick);
+            if (launched.reportIntervalMs > 0) {
+                playerView.postDelayed(playlistReportTick, launched.reportIntervalMs);
+            }
         }
     }
 
