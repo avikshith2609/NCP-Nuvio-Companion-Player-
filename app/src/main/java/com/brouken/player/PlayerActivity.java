@@ -7398,6 +7398,25 @@ public class PlayerActivity extends Activity {
         }
     }
 
+    /** What a look does, in a line. */
+    @Nullable
+    private String pictureDetail(String preset) {
+        switch (preset) {
+            case "vivid":
+                return getString(R.string.picture_vivid_detail);
+            case "cinema":
+                return getString(R.string.picture_cinema_detail);
+            case "bright":
+                return getString(R.string.picture_bright_detail);
+            case "night":
+                return getString(R.string.picture_night_detail);
+            case "off":
+                return getString(R.string.picture_off_detail);
+            default:
+                return null;
+        }
+    }
+
     private void showPictureAdjustPopup(View anchor) {
         final ControlsPopup popup = new ControlsPopup(this);
         popup.addHeader(getString(R.string.picture_by_hand));
@@ -7460,7 +7479,7 @@ public class PlayerActivity extends Activity {
         popup.addHeader(getString(R.string.picture_adjust));
         final ControlsPopup.Group looks = popup.newGroup();
         for (String preset : com.brouken.player.picture.PictureAdjustments.PRESETS) {
-            popup.addLiveOption(looks, pictureName(preset), null, preset.equals(mPrefs.picturePreset), () -> {
+            popup.addLiveOption(looks, pictureName(preset), pictureDetail(preset), preset.equals(mPrefs.picturePreset), () -> {
                 final int[] values = com.brouken.player.picture.PictureAdjustments.preset(preset);
                 mPrefs.setPicture(preset, values != null ? values : new int[7]);
                 applyPictureChange();
@@ -7500,7 +7519,7 @@ public class PlayerActivity extends Activity {
         final ControlsPopup popup = new ControlsPopup(this);
         popup.addHeader(getString(R.string.ambient_settings));
         popup.addStepper(getString(R.string.ambient_brightness), mPrefs.ambientBrightness + "%", direction -> {
-            final int value = direction == 0 ? 60 : Math.max(10, Math.min(100, mPrefs.ambientBrightness + (Math.abs(direction) >= 10 ? 20 : 10) * Integer.signum(direction)));
+            final int value = direction == 0 ? 80 : Math.max(10, Math.min(100, mPrefs.ambientBrightness + (Math.abs(direction) >= 10 ? 20 : 10) * Integer.signum(direction)));
             mPrefs.setAmbient(mPrefs.ambientMode, value, mPrefs.ambientReach, mPrefs.ambientFollow);
             setupAmbientLight();
             return value + "%";

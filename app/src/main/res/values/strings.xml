@@ -319,6 +319,11 @@
     <!-- The panel of the sun button in the dock (back row of its sub-panels: "‹ Picture & light") -->
     <string name="popup_look">Picture &amp; light</string>
     <string name="picture_by_hand">Adjust by hand</string>
+    <string name="picture_off_detail">The video as it was made</string>
+    <string name="picture_vivid_detail">Richer colour and crisper detail</string>
+    <string name="picture_cinema_detail">Warmer and softer, like a film at the cinema</string>
+    <string name="picture_bright_detail">Lifts dark scenes, for a bright room</string>
+    <string name="picture_night_detail">Dimmer and warmer, easy on the eyes in the dark</string>
     <string name="ambient_settings">Brightness, reach and speed</string>
     <string name="picture_vivid">Vivid</string>
     <string name="picture_cinema">Cinema</string>
@@ -331,9 +336,9 @@
     <string name="picture_warmth">Warmth</string>
     <string name="picture_shadows">Shadows</string>
     <string name="picture_sharpness">Sharpness</string>
-    <string name="picture_adjust_hint">For SDR videos (HDR and Dolby Vision play as they are). The first change reloads the video for a moment.</string>
-    <string name="picture_adjust_tunneling">Not with tunneled playback on (Settings).</string>
-    <string name="picture_sdr_only">Picture adjustments are for SDR videos: this one plays as it is</string>
+    <string name="picture_adjust_hint">These change how regular (SDR) videos look. HDR and Dolby Vision videos carry their own colour information, so they always play as they were made. Turning adjustments on restarts the video for a second; after that, every change shows right away.</string>
+    <string name="picture_adjust_tunneling">Picture adjustments are off while Tunneled playback is on (in the settings).</string>
+    <string name="picture_sdr_only">This video is HDR, so it plays with its own colours. Picture adjustments only change regular (SDR) videos.</string>
     <string name="ambient_light">Ambient light</string>
     <string name="ambient_glow">Glow</string>
     <string name="ambient_glow_detail">The bars lit from the picture\'s edges</string>
@@ -349,7 +354,7 @@
     <string name="ambient_follow_slow">Slowly</string>
     <string name="ambient_follow_medium">Gently</string>
     <string name="ambient_follow_quick">Quickly</string>
-    <string name="ambient_hint">Fills the black bars around a picture that doesn\'t fill the screen.</string>
+    <string name="ambient_hint">Lights up the black bars around the picture with its own colours, when the picture doesn\'t fill the screen.</string>
     <string name="pref_resolution_matching">Match the resolution too (TV)</string>
     <string name="pref_resolution_matching_summary">A 1080p video switches a 4K TV to 1080p, so the TV\'s own upscaler does the upscaling. Only resolutions the TV lists are used.</string>
     <string name="eq_panel">Equalizer</string>

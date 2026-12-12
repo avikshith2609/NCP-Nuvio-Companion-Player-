@@ -188,7 +188,7 @@ class Prefs {
     public String picturePreset = "off";
     /** Ambient light around the picture (AmbientLightView modes), and how it looks. */
     public String ambientMode = "off";
-    public int ambientBrightness = 60;
+    public int ambientBrightness = 80;
     public int ambientReach = 70;
     public int ambientFollow = 40;
     /** With frame-rate matching: the TV's resolution matched to the video's too. */
@@ -362,7 +362,7 @@ class Prefs {
         picture = com.brouken.player.picture.PictureAdjustments.parse(mSharedPreferences.getString(PREF_KEY_PICTURE, ""));
         picturePreset = mSharedPreferences.getString(PREF_KEY_PICTURE_PRESET, "off");
         ambientMode = com.brouken.player.picture.AmbientLightView.normalise(mSharedPreferences.getString(PREF_KEY_AMBIENT, "off"));
-        ambientBrightness = mSharedPreferences.getInt(PREF_KEY_AMBIENT_BRIGHTNESS, 60);
+        ambientBrightness = mSharedPreferences.getInt(PREF_KEY_AMBIENT_BRIGHTNESS, 80);
         ambientReach = mSharedPreferences.getInt(PREF_KEY_AMBIENT_REACH, 70);
         ambientFollow = mSharedPreferences.getInt(PREF_KEY_AMBIENT_FOLLOW, 40);
         resolutionMatching = mSharedPreferences.getBoolean(PREF_KEY_RESOLUTION_MATCHING, false);
