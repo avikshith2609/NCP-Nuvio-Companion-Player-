@@ -1,6 +1,6 @@
 name: API check (diagnostics)
 
-# One-off: localized details without a key (Stremio's TMDB addon)
+# One-off: Just Plus Player's issues, to learn from them
 on:
   push:
     branches: [diagnostics]
@@ -9,25 +9,27 @@ jobs:
   check:
     runs-on: ubuntu-latest
     steps:
-      - name: TMDB addon
+      - name: Issues
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          B=https://94c8cb9f702d-tmdb-addon.baby-beamup.club
-          echo "== manifest"; curl -s -m 25 -w '\nHTTP %{http_code}\n' $B/manifest.json | head -c 600; echo
-          for cfg in '%7B%22language%22%3A%22es-ES%22%7D' 'language=es-ES' 'es-ES'; do
-            for path in meta/series/tt5753856.json meta/movie/tt1856101.json; do
-              echo "== $cfg $path"
-              curl -s -m 25 -w '\nHTTP %{http_code}\n' "$B/$cfg/$path" | python3 -c '
-          import sys,json
-          raw=sys.stdin.read(); body,_,code=raw.rpartition("\n")
-          print(code.strip())
-          try:
-              m=json.loads(body.rsplit("\n",1)[0] if not body.strip().startswith("{") else body).get("meta") or {}
-              print("  name:", m.get("name"), "| desc:", (m.get("description") or "")[:120])
-              print("  genres:", m.get("genres") or m.get("genre"), "| logo:", m.get("logo"))
-              v=m.get("videos") or []
-              print("  videos:", len(v), (v[10].get("name"), (v[10].get("overview") or v[10].get("description") or "")[:80]) if len(v)>10 else "")
-          except Exception as e:
-              print("  ", body[:200])
-          '
-            done
-          done
+          python3 - <<'PY'
+          import json, os, urllib.request
+          token = os.environ["GH_TOKEN"]
+          out = []
+          for page in range(1, 8):
+              req = urllib.request.Request(
+                  f"https://api.github.com/repos/just-plus-player/just-plus-player/issues?state=all&per_page=100&page={page}",
+                  headers={"Authorization": f"Bearer {token}", "Accept": "application/vnd.github+json"})
+              items = json.load(urllib.request.urlopen(req))
+              if not items: break
+              out += items
+          print("TOTAL", len(out))
+          for i in out:
+              kind = "PR" if "pull_request" in i else "IS"
+              labels = ",".join(l["name"] for l in i.get("labels", []))
+              body = " ".join((i.get("body") or "").split())[:420]
+              print(f"#{i['number']} {kind} {i['state']} [{labels}] c={i['comments']} :: {i['title']}")
+              if kind == "IS":
+                  print("    ", body)
+          PY
