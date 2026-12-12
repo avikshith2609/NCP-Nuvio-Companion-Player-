@@ -1,6 +1,6 @@
 name: API check (diagnostics)
 
-# One-off: Just Plus Player's issues, to learn from them
+# One-off: are the skip-time sources answering, and how did Just+ settle its skip issues
 on:
   push:
     branches: [diagnostics]
@@ -9,27 +9,50 @@ jobs:
   check:
     runs-on: ubuntu-latest
     steps:
-      - name: Issues
+      - name: Skip sources
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           python3 - <<'PY'
-          import json, os, urllib.request
+          import json, os, urllib.request, urllib.error
+          def get(url, headers=None, data=None):
+              h = {"Accept": "application/json", "User-Agent": "PrismPlayer/1.0"}
+              h.update(headers or {})
+              req = urllib.request.Request(url, headers=h, data=data)
+              try:
+                  with urllib.request.urlopen(req, timeout=15) as r:
+                      return r.status, r.read().decode("utf-8", "replace")
+              except urllib.error.HTTPError as e:
+                  return e.code, e.read().decode("utf-8", "replace")
+              except Exception as e:
+                  return -1, str(e)
+          tests = [
+            ("introdb BB S1E1", "https://api.introdb.app/segments?imdb_id=tt0903747&season=1&episode=1"),
+            ("introdb #223", "https://api.introdb.app/segments?imdb_id=tt36303968&season=1&episode=2"),
+            ("introdb old /intro", "https://api.introdb.app/intro?imdb_id=tt0903747&season=1&episode=1"),
+            ("theintrodb BB", "https://api.theintrodb.org/v3/media?tmdb_id=1396&season=1&episode=1"),
+            ("skipdb BB", "https://api.skipdb.tv/api/segments?imdb_id=tt0903747&season=1&episode=1&duration_ms=3487000"),
+            ("arm frieren", "https://arm.haglund.dev/api/v2/imdb?id=tt22248376"),
+            ("aniskip frieren 0", "https://api.aniskip.com/v2/skip-times/52991/1?types=op&types=ed&types=recap&episodeLength=0"),
+            ("aniskip frieren 1440", "https://api.aniskip.com/v2/skip-times/52991/1?types=op&types=ed&types=recap&episodeLength=1440.0"),
+            ("aniskip summoner 0", "https://api.aniskip.com/v2/skip-times/51064/1?types=op&types=ed&types=recap&episodeLength=0"),
+            ("aniskip summoner 0.0", "https://api.aniskip.com/v2/skip-times/51064/1?types=op&types=ed&types=recap&episodeLength=0.0"),
+            ("aniskip summoner 1420", "https://api.aniskip.com/v2/skip-times/51064/1?types=op&types=ed&types=recap&episodeLength=1420"),
+            ("tmdb find", "https://api.themoviedb.org/3/find/tt0903747?api_key=875965c1ae50e299f1c13c8c00c54af8&external_source=imdb_id"),
+          ]
+          for name, url in tests:
+              code, body = get(url)
+              print(f"== {name}: {code}\n   {' '.join(body.split())[:700]}")
+          code, body = get("https://api.anime-skip.com/graphql", {"X-Client-ID": "ZGfO0sMF3eCwLYf8yMSCJjlynwNGRXWE", "Content-Type": "application/json"},
+                           json.dumps({"query": "{ findShowsByExternalId(service: ANILIST, serviceId: \"154587\") { id name } }"}).encode())
+          print(f"== animeskip: {code}\n   {' '.join(body.split())[:400]}")
           token = os.environ["GH_TOKEN"]
-          out = []
-          for page in range(1, 8):
-              req = urllib.request.Request(
-                  f"https://api.github.com/repos/just-plus-player/just-plus-player/issues?state=all&per_page=100&page={page}",
-                  headers={"Authorization": f"Bearer {token}", "Accept": "application/vnd.github+json"})
-              items = json.load(urllib.request.urlopen(req))
-              if not items: break
-              out += items
-          print("TOTAL", len(out))
-          for i in out:
-              kind = "PR" if "pull_request" in i else "IS"
-              labels = ",".join(l["name"] for l in i.get("labels", []))
-              body = " ".join((i.get("body") or "").split())[:420]
-              print(f"#{i['number']} {kind} {i['state']} [{labels}] c={i['comments']} :: {i['title']}")
-              if kind == "IS":
-                  print("    ", body)
+          for n in (116, 223, 261, 71):
+              code, body = get(f"https://api.github.com/repos/just-plus-player/just-plus-player/issues/{n}/comments",
+                               {"Authorization": f"Bearer {token}", "Accept": "application/vnd.github+json"})
+              try:
+                  for c in json.loads(body):
+                      print(f"#{n} comment: {' '.join((c.get('body') or '').split())[:900]}")
+              except Exception as e:
+                  print(f"#{n}: {code} {body[:200]}")
           PY
