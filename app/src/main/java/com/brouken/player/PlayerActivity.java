@@ -134,6 +134,12 @@ import java.util.concurrent.TimeUnit;
 
 public class PlayerActivity extends Activity {
 
+    @Override
+    protected void attachBaseContext(Context base) {
+        // The language picked in the app's settings
+        super.attachBaseContext(AppLanguage.wrap(base));
+    }
+
     private PlayerListener playerListener;
     private BroadcastReceiver mReceiver;
     private AudioManager mAudioManager;
@@ -1936,6 +1942,7 @@ public class PlayerActivity extends Activity {
             }
             applyAudioDelay();
             AudioEffects.set(mPrefs.nightMode, mPrefs.dialogueBoost);
+            AudioEffects.setEq(mPrefs.activeEq());
             AudioEffects.attach(player.getAudioSessionId());
             // (back after leaving the app: the sleep timer goes on)
             if (sleepAt != 0 || sleepAtEnd) {
@@ -2205,6 +2212,61 @@ public class PlayerActivity extends Activity {
 
     // ---- Sound: night mode, dialogue boost, audio delay (decoded and pass-through apart)
 
+    private String eqName(String preset) {
+        switch (preset) {
+            case "film":
+                return getString(R.string.eq_film);
+            case "voice":
+                return getString(R.string.eq_voice);
+            case "bass":
+                return getString(R.string.eq_bass);
+            case "treble":
+                return getString(R.string.eq_treble);
+            case "tv":
+                return getString(R.string.eq_tv);
+            case "custom":
+                return getString(R.string.eq_custom);
+            default:
+                return getString(R.string.eq_off);
+        }
+    }
+
+    /** Just+ Player's 10-band equalizer, with its presets; any band moved makes it Custom. */
+    private void showEqualizerPopup(View anchor) {
+        final ControlsPopup popup = new ControlsPopup(this);
+        popup.addHeader(getString(R.string.eq_panel));
+        final ControlsPopup.Group group = popup.newGroup();
+        final String[] presets = {"off", "film", "voice", "bass", "treble", "tv"};
+        for (String preset : presets) {
+            popup.addLiveOption(group, eqName(preset), null, preset.equals(mPrefs.eqPreset), () -> {
+                final float[] gains = "off".equals(preset) ? mPrefs.eqGains : AudioEffects.presetGains(preset);
+                mPrefs.setEq(preset, gains != null ? gains : new float[10]);
+                AudioEffects.setEq(mPrefs.activeEq());
+                // (the bands below show the preset's values when the panel is opened again)
+            });
+        }
+        popup.addDivider();
+        for (int i = 0; i < 10; i++) {
+            final int band = i;
+            final float frequency = AudioEffects.EQ_FREQUENCIES[i];
+            final String label = frequency >= 1000 ? Math.round(frequency / 1000) + " kHz" : Math.round(frequency) + " Hz";
+            popup.addStepper(label, gainText(mPrefs.eqGains[i]), direction -> {
+                final float[] gains = mPrefs.eqGains.clone();
+                gains[band] = direction == 0 ? 0 : Math.max(-12, Math.min(12, gains[band] + (Math.abs(direction) >= 10 ? 3 : 1) * Integer.signum(direction)));
+                mPrefs.setEq("custom", gains);
+                AudioEffects.setEq(mPrefs.activeEq());
+                return gainText(gains[band]);
+            });
+        }
+        popup.addHint(getString(R.string.eq_hint));
+        showControlsPopup(popup, anchor);
+    }
+
+    private static String gainText(float gain) {
+        final int value = Math.round(gain);
+        return (value > 0 ? "+" : "") + value + " dB";
+    }
+
     // ---- Watchdogs: a load that stalls, playback that stalls, a picture that freezes
 
     private long watchStallSince;
@@ -2301,6 +2363,8 @@ public class PlayerActivity extends Activity {
         popup.addDivider();
         final boolean passthrough = AudioDelaySink.passthrough;
         if (AudioEffects.supported() && !passthrough) {
+            popup.addAction(getString(R.string.eq_panel) + "  \u00b7  " + eqName(mPrefs.eqPreset),
+                    () -> showEqualizerPopup(findViewById(R.id.exo_settings)));
             popup.addToggle(getString(R.string.sound_night_mode), getString(R.string.sound_night_mode_detail),
                     mPrefs.nightMode, on -> {
                         mPrefs.nightMode = on;
@@ -5145,14 +5209,65 @@ public class PlayerActivity extends Activity {
         updateButtonRotation();
     }
 
-    void showError(ExoPlaybackException error) {
-        String errorGeneral = error.getLocalizedMessage();
-        if (error.type == ExoPlaybackException.TYPE_SOURCE) {
-            errorGeneral = getString(R.string.error_source);
+    /** What went wrong, in a sentence anyone can act on (Just+ Player's plain-language report). */
+    private String errorAdvice(ExoPlaybackException error) {
+        switch (error.errorCode) {
+            case PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED:
+            case PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT:
+                return getString(R.string.error_advice_network);
+            case PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS:
+            case PlaybackException.ERROR_CODE_IO_INVALID_HTTP_CONTENT_TYPE:
+                return getString(R.string.error_advice_server);
+            case PlaybackException.ERROR_CODE_IO_FILE_NOT_FOUND:
+            case PlaybackException.ERROR_CODE_IO_NO_PERMISSION:
+            case PlaybackException.ERROR_CODE_IO_READ_POSITION_OUT_OF_RANGE:
+                return getString(R.string.error_advice_file);
+            case PlaybackException.ERROR_CODE_PARSING_CONTAINER_MALFORMED:
+            case PlaybackException.ERROR_CODE_PARSING_MANIFEST_MALFORMED:
+            case PlaybackException.ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED:
+            case PlaybackException.ERROR_CODE_PARSING_MANIFEST_UNSUPPORTED:
+                return getString(R.string.error_advice_format);
+            case PlaybackException.ERROR_CODE_DECODER_INIT_FAILED:
+            case PlaybackException.ERROR_CODE_DECODER_QUERY_FAILED:
+            case PlaybackException.ERROR_CODE_DECODING_FAILED:
+            case PlaybackException.ERROR_CODE_DECODING_FORMAT_EXCEEDS_CAPABILITIES:
+            case PlaybackException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED:
+                return getString(R.string.error_advice_decoder);
+            case PlaybackException.ERROR_CODE_AUDIO_TRACK_INIT_FAILED:
+            case PlaybackException.ERROR_CODE_AUDIO_TRACK_WRITE_FAILED:
+                return getString(R.string.error_advice_audio);
+            case PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW:
+                return getString(R.string.error_advice_live);
+            case PlaybackException.ERROR_CODE_DRM_UNSPECIFIED:
+            case PlaybackException.ERROR_CODE_DRM_SCHEME_UNSUPPORTED:
+            case PlaybackException.ERROR_CODE_DRM_PROVISIONING_FAILED:
+            case PlaybackException.ERROR_CODE_DRM_CONTENT_ERROR:
+            case PlaybackException.ERROR_CODE_DRM_LICENSE_ACQUISITION_FAILED:
+                return getString(R.string.error_advice_drm);
+            default:
+                return error.type == ExoPlaybackException.TYPE_SOURCE ? getString(R.string.error_source)
+                        : getString(R.string.error_advice_other);
         }
-        // Error code and the chain of causes: enough to tell a network timeout from a server error
-        // or a file that can't be read
-        final StringBuilder errorDetailed = new StringBuilder(error.getErrorCodeName());
+    }
+
+    void showError(ExoPlaybackException error) {
+        String errorGeneral = errorAdvice(error);
+        if (NetworkFiles.needsPassword(error)) {
+            errorGeneral = getString(R.string.error_advice_password);
+        }
+        // The report: what happened in plain words, then the error code and the chain of causes (enough
+        // to tell a network timeout from a server error or a file that can't be read), and what played
+        // on what (nothing private: the address is left out, only its kind)
+        final Format videoFormat = player != null ? player.getVideoFormat() : null;
+        final Format audioFormat = player != null ? player.getAudioFormat() : null;
+        final StringBuilder errorDetailed = new StringBuilder(errorGeneral).append("\n\n")
+                .append("Prism Player ").append(BuildConfig.VERSION_NAME).append(" \u00b7 ")
+                .append(Build.MANUFACTURER).append(' ').append(Build.MODEL).append(" \u00b7 Android ")
+                .append(Build.VERSION.RELEASE).append('\n')
+                .append(mPrefs.mediaUri != null ? mPrefs.mediaUri.getScheme() : "-")
+                .append(videoFormat != null ? " \u00b7 " + videoFormat.sampleMimeType + " " + videoFormat.width + "x" + videoFormat.height : "")
+                .append(audioFormat != null ? " \u00b7 " + audioFormat.sampleMimeType + " " + audioFormat.channelCount + "ch" : "")
+                .append("\n\n").append(error.getErrorCodeName());
         Throwable cause = error.getCause() != null ? error.getCause() : error;
         Throwable rootCause = cause;
         for (int depth = 0; cause != null && depth < 5; depth++, cause = cause.getCause()) {
@@ -5186,6 +5301,26 @@ public class PlayerActivity extends Activity {
                 final AlertDialog.Builder builder = new AlertDialog.Builder(PlayerActivity.this);
                 builder.setMessage(textSecondary);
                 builder.setPositiveButton(android.R.string.ok, (dialogInterface, i) -> dialogInterface.dismiss());
+                // The report to pass on: Copy and Share on phones (a TV has neither a clipboard anyone
+                // reads nor apps to share to: Just+ issue 102)
+                if (!isTvBox) {
+                    builder.setNeutralButton(R.string.error_copy, (dialogInterface, i) -> {
+                        final android.content.ClipboardManager clipboard =
+                                (android.content.ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+                        if (clipboard != null) {
+                            clipboard.setPrimaryClip(android.content.ClipData.newPlainText("Prism Player", textSecondary));
+                        }
+                    });
+                    builder.setNegativeButton(R.string.error_share, (dialogInterface, i) -> {
+                        final Intent send = new Intent(Intent.ACTION_SEND);
+                        send.setType("text/plain");
+                        send.putExtra(Intent.EXTRA_TEXT, textSecondary);
+                        try {
+                            startActivity(Intent.createChooser(send, getString(R.string.error_share)));
+                        } catch (android.content.ActivityNotFoundException ignored) {
+                        }
+                    });
+                }
                 final AlertDialog dialog = builder.create();
                 dialog.show();
             });

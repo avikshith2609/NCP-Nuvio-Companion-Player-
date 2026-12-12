@@ -4,6 +4,12 @@
     <PreferenceCategory app:title="@string/pref_general_header">
 
         <ListPreference
+            app:key="appLanguage"
+            app:defaultValue=""
+            app:title="@string/pref_app_language"
+            app:useSimpleSummaryProvider="true" />
+
+        <ListPreference
             app:defaultValue="auto"
             app:entries="@array/file_access_entries"
             app:entryValues="@array/file_access_values"
@@ -135,6 +141,20 @@
             app:defaultValue="true"
             app:summary="@string/pref_skip_marks_summary"
             app:title="@string/pref_skip_marks" />
+
+    </PreferenceCategory>
+
+    <PreferenceCategory app:title="@string/pref_category_updates">
+
+        <Preference
+            app:key="checkUpdate"
+            app:title="@string/pref_check_update" />
+
+        <SwitchPreferenceCompat
+            app:key="updateAuto"
+            app:defaultValue="true"
+            app:summary="@string/pref_update_auto_summary"
+            app:title="@string/pref_update_auto" />
 
     </PreferenceCategory>
 

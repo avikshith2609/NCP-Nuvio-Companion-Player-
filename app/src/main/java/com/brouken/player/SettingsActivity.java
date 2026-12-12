@@ -29,6 +29,11 @@ import java.util.MissingResourceException;
 
 public class SettingsActivity extends AppCompatActivity {
 
+    @Override
+    protected void attachBaseContext(android.content.Context base) {
+        super.attachBaseContext(AppLanguage.wrap(base));
+    }
+
     static RecyclerView recyclerView;
 
     @Override
@@ -86,6 +91,35 @@ public class SettingsActivity extends AppCompatActivity {
         public void onCreatePreferences(Bundle savedInstanceState, String rootKey) {
             Prefs.initDefaults(getPreferenceManager().getSharedPreferences(), requireContext());
             setPreferencesFromResource(R.xml.root_preferences, rootKey);
+
+            // The app's language: the device's, or one of its translations, each in its own name
+            final ListPreference language = findPreference(AppLanguage.KEY);
+            if (language != null) {
+                final CharSequence[] entries = new CharSequence[AppLanguage.TAGS.length + 1];
+                final CharSequence[] values = new CharSequence[AppLanguage.TAGS.length + 1];
+                entries[0] = getString(R.string.pref_app_language_device);
+                values[0] = "";
+                for (int i = 0; i < AppLanguage.TAGS.length; i++) {
+                    entries[i + 1] = AppLanguage.name(AppLanguage.TAGS[i]);
+                    values[i + 1] = AppLanguage.TAGS[i];
+                }
+                language.setEntries(entries);
+                language.setEntryValues(values);
+                language.setOnPreferenceChangeListener((preference, value) -> {
+                    AppLanguage.set(requireContext(), String.valueOf(value));
+                    requireActivity().recreate();
+                    return true;
+                });
+            }
+            // Updates from GitHub (the release this was built from, and newer ones)
+            final Preference update = findPreference("checkUpdate");
+            if (update != null) {
+                update.setSummary(getString(R.string.pref_check_update_summary, BuildConfig.VERSION_NAME));
+                update.setOnPreferenceClickListener(preference -> {
+                    Updater.check(requireActivity(), true);
+                    return true;
+                });
+            }
 
             Preference preferenceConvertDV7 = findPreference(Prefs.PREF_KEY_CONVERT_DV7);
             if (preferenceConvertDV7 != null) {

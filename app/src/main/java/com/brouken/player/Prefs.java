@@ -71,6 +71,8 @@ class Prefs {
     private static final String PREF_KEY_SKIP_UNDO = "skipUndo";
     private static final String PREF_KEY_SKIP_MARKS = "skipMarks";
     private static final String PREF_KEY_PLAY_NEXT = "playNext";
+    private static final String PREF_KEY_EQ_PRESET = "eqPreset";
+    private static final String PREF_KEY_EQ_GAINS = "eqGains";
     private static final String PREF_KEY_TOGETHER_NICK = "togetherNick";
     private static final String PREF_KEY_TOGETHER_PASSWORD = "togetherPassword";
     private static final String PREF_KEY_TOGETHER_RELAY = "togetherRelay";
@@ -170,6 +172,9 @@ class Prefs {
     public boolean skipMarks = true;
     /** In a playlist, the next video starts when one ends. */
     public boolean playNext = true;
+    /** The equalizer: off, a preset (AudioEffects.EQ_PRESETS) or "custom", and its ten gains in dB. */
+    public String eqPreset = "off";
+    public float[] eqGains = new float[10];
     /** Watch together: the name others see, the default room password, a relay of one's own. */
     public String togetherNick = "";
     public String togetherPassword = "";
@@ -328,6 +333,15 @@ class Prefs {
         skipUndo = mSharedPreferences.getString(PREF_KEY_SKIP_UNDO, skipUndo);
         skipMarks = mSharedPreferences.getBoolean(PREF_KEY_SKIP_MARKS, skipMarks);
         playNext = mSharedPreferences.getBoolean(PREF_KEY_PLAY_NEXT, playNext);
+        eqPreset = mSharedPreferences.getString(PREF_KEY_EQ_PRESET, "off");
+        eqGains = new float[10];
+        final String[] gains = mSharedPreferences.getString(PREF_KEY_EQ_GAINS, "").split(",");
+        for (int i = 0; i < Math.min(10, gains.length); i++) {
+            try {
+                eqGains[i] = Float.parseFloat(gains[i]);
+            } catch (NumberFormatException ignored) {
+            }
+        }
         togetherNick = mSharedPreferences.getString(PREF_KEY_TOGETHER_NICK, "");
         togetherPassword = mSharedPreferences.getString(PREF_KEY_TOGETHER_PASSWORD, "");
         togetherRelay = mSharedPreferences.getString(PREF_KEY_TOGETHER_RELAY, "");
@@ -687,6 +701,25 @@ class Prefs {
     public void setTogetherPublic(boolean listed) {
         togetherPublic = listed;
         mSharedPreferences.edit().putBoolean(PREF_KEY_TOGETHER_PUBLIC, listed).apply();
+    }
+
+
+    /** The gains the equalizer plays with now: none when off. */
+    public float[] activeEq() {
+        return "off".equals(eqPreset) ? new float[10] : eqGains.clone();
+    }
+
+    public void setEq(String preset, float[] gains) {
+        eqPreset = preset;
+        eqGains = gains.clone();
+        final StringBuilder text = new StringBuilder();
+        for (int i = 0; i < gains.length; i++) {
+            if (i > 0) {
+                text.append(',');
+            }
+            text.append(gains[i]);
+        }
+        mSharedPreferences.edit().putString(PREF_KEY_EQ_PRESET, preset).putString(PREF_KEY_EQ_GAINS, text.toString()).apply();
     }
 
 }

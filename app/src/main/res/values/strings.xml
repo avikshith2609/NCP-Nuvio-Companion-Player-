@@ -297,6 +297,44 @@
     <string name="pref_together_password">Default room password</string>
     <string name="pref_together_relay">Relay address</string>
     <string name="pref_together_relay_summary">Leave empty. Everyone in a room must use the same one (wss://…)</string>
+    <string name="eq_panel">Equalizer</string>
+    <string name="eq_off">Off</string>
+    <string name="eq_film">Film</string>
+    <string name="eq_voice">Voice</string>
+    <string name="eq_bass">Bass</string>
+    <string name="eq_treble">Treble</string>
+    <string name="eq_tv">TV speakers</string>
+    <string name="eq_custom">Custom</string>
+    <string name="eq_hint">Moving a band makes it Custom. Decoded sound only (not pass-through to a receiver).</string>
+    <string name="pref_app_language">App language</string>
+    <string name="pref_app_language_device">The device\'s language</string>
+    <string name="pref_category_updates">Updates</string>
+    <string name="pref_check_update">Check for updates</string>
+    <!-- "This is 1.0.70" -->
+    <string name="pref_check_update_summary">This is %1$s</string>
+    <string name="pref_update_auto">Check by itself</string>
+    <string name="pref_update_auto_summary">Twice a day at most, when the start page opens</string>
+    <string name="update_checking">Checking for updates…</string>
+    <string name="update_none">You have the latest version (%1$s)</string>
+    <string name="update_failed">Couldn\'t reach the updates. Try again later.</string>
+    <!-- "Prism Player 1.0.71 is available" -->
+    <string name="update_available">Prism Player %1$s is available</string>
+    <string name="update_install">Update</string>
+    <string name="update_later">Later</string>
+    <!-- "Downloading… 45%" -->
+    <string name="update_downloading">Downloading… %1$d%%</string>
+    <string name="error_advice_network">The server didn\'t answer. Check the internet connection, then try again.</string>
+    <string name="error_advice_server">The server refused the video. The link may have expired: open it again from the app it came from.</string>
+    <string name="error_advice_file">The file isn\'t there any more, or can\'t be read.</string>
+    <string name="error_advice_format">The file is damaged, or not in a format a video player can read.</string>
+    <string name="error_advice_decoder">This device can\'t decode this video (its format or resolution is beyond it). Another release of it may play.</string>
+    <string name="error_advice_audio">The sound couldn\'t start. If the sound goes to a receiver, try turning pass-through off.</string>
+    <string name="error_advice_live">The live stream moved on. Play again to catch up.</string>
+    <string name="error_advice_drm">This video is protected (DRM) in a way this device or app can\'t play.</string>
+    <string name="error_advice_password">This server wants a user name and password: add them on the start page (long-press the server).</string>
+    <string name="error_advice_other">Something went wrong while playing.</string>
+    <string name="error_copy">Copy</string>
+    <string name="error_share">Share</string>
     <string name="pref_category_skipping">Skipping intros and credits</string>
     <string name="pref_skip_mode">Intros and recaps</string>
     <string name="pref_skip_mode_credits">End credits</string>

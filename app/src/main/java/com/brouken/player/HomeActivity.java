@@ -113,6 +113,11 @@ public class HomeActivity extends Activity {
     }
 
     @Override
+    protected void attachBaseContext(android.content.Context base) {
+        super.attachBaseContext(AppLanguage.wrap(base));
+    }
+
+    @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         prefs = new Prefs(this);
@@ -153,6 +158,8 @@ public class HomeActivity extends Activity {
         if (stack.isEmpty()) {
             showHome();
         }
+        // A newer release, at most every 12 hours
+        Updater.checkNow(this);
     }
 
     @Override
