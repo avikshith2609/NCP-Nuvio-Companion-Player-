@@ -92,6 +92,9 @@ The *Subtitles* panel starts with the size, position and sync settings, then *Of
 
 Automatic subtitle sync (matching the subtitles to the speech, as in Nuvio) is not included: it needs speech detection on the audio, which Prism Player doesn't have.
 
+## Playlists, qualities and voices (for apps that open Prism Player)
+Prism Player reads [Just+ Player's Playlist API](https://github.com/just-plus-player/just-plus-player/blob/master/docs/PLAYLIST_API.md) (a `playlist` Bundle of items) and MX Player's `video_list` extras, so an app can send a whole season: each item's stream (or its `qualities` and `voices`), title, episode, ids, subtitles, segments, headers, logo and backdrop, a start position or a clip of a file. The next item starts when one ends (*Play the next video* in the settings), *Episodes*, *Quality* and *Voice* are in the speed panel (⋯), and the result (`index`, `position_sec`, `positions_sec`, `end_by`, `history`…) goes back to the app and to its `result_callback`. One video can also come with `headers`, `logo`, `background` and `quality_levels` / `quality_urls`.
+
 ## Skip intros, recaps and credits
 Prism Player finds the intro, recap, preview and credits times of an episode or film in three places, best first:
 
