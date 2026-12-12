@@ -1,4 +1,8 @@
 ### What's new
+- **The start page in real Liquid Glass, on black:** pure black, with the same glass as the player's controls (the bright rim catching the light, a faint body) instead of flat grey cards.
+- **A way back in every sub-panel:** Sleep timer, Skipping, Watch together, Episodes, Quality, Voice, Equalizer and the subtitle sub-panels have a *‹ back* row at the top, and Back returns to the panel they came from instead of closing everything.
+- **Audio language, set once:** *Always start in …* in the audio panel makes the language playing now the one every video starts in. Settings also has a second choice for videos without the first.
+- **The icon is centred** in One UI's shape (it sat a little low).
 - **Equalizer:** 10 bands (31 Hz to 16 kHz) with Just+ Player's presets, *Film*, *Voice*, *Bass*, *Treble* and *TV speakers*, or your own (*Equalizer* in the Audio panel). Works together with night mode and the dialogue boost.
 - **App language:** pick the app's language in the settings (*App language*), on any Android version.
 - **Updates inside the app:** *Check for updates* in the settings, and the start page checks by itself (twice a day at most): you see what's new, tap *Update*, and Android installs it. (The first time, Android asks to allow installs from Prism Player.)
