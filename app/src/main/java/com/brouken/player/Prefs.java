@@ -278,7 +278,8 @@ class Prefs {
         subtitleAutoEnglish = mSharedPreferences.getBoolean(PREF_KEY_SUBTITLE_AUTO_ENGLISH, subtitleAutoEnglish);
         subtitleOnline = mSharedPreferences.getBoolean(PREF_KEY_SUBTITLE_ONLINE, subtitleOnline);
         skipSegmentsAuto = mSharedPreferences.getBoolean(PREF_KEY_SKIP_SEGMENTS_AUTO, skipSegmentsAuto);
-        swipeBrightnessVolume = mSharedPreferences.getBoolean(PREF_KEY_SWIPE_BRIGHTNESS_VOLUME, swipeBrightnessVolume);
+        // Swiping up or down never changes the volume or the brightness (the setting is gone)
+        swipeBrightnessVolume = false;
         subtitleAutoSync = mSharedPreferences.getBoolean(PREF_KEY_SUBTITLE_AUTO_SYNC, subtitleAutoSync);
         parentalGuide = mSharedPreferences.getBoolean(PREF_KEY_PARENTAL_GUIDE, parentalGuide);
         loadingLogo = mSharedPreferences.getBoolean(PREF_KEY_LOADING_LOGO, loadingLogo);

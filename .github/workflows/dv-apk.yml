@@ -79,14 +79,16 @@ jobs:
       - name: Collect APK
         run: |
           mkdir -p dist
-          cp app/build/outputs/apk/latestUniversal/release/*.apk "dist/NCP-1.0.${{ github.run_number }}.apk"
-          # The same file under a name that never changes, so that
-          # /releases/latest/download/NCP.apk is always the newest (for the Downloader app on TVs)
-          cp "dist/NCP-1.0.${{ github.run_number }}.apk" dist/NCP.apk
+          cp app/build/outputs/apk/latestUniversal/release/*.apk "dist/PrismPlayer-1.0.${{ github.run_number }}.apk"
+          # The same file under names that never change, so that
+          # /releases/latest/download/PrismPlayer.apk is always the newest (for the Downloader app on
+          # TVs); NCP.apk for links shared before the app was renamed
+          cp "dist/PrismPlayer-1.0.${{ github.run_number }}.apk" dist/PrismPlayer.apk
+          cp "dist/PrismPlayer-1.0.${{ github.run_number }}.apk" dist/NCP.apk
 
       - uses: actions/upload-artifact@v4
         with:
-          name: NCP-1.0.${{ github.run_number }}
+          name: PrismPlayer-1.0.${{ github.run_number }}
           path: dist/*.apk
           if-no-files-found: error
 
@@ -103,7 +105,7 @@ jobs:
         with:
           tag_name: v1.0.${{ github.run_number }}
           target_commitish: ${{ github.sha }}
-          name: NCP 1.0.${{ github.run_number }}${{ steps.signing.outputs.official != 'true' && ' (test key)' || '' }}
+          name: Prism Player 1.0.${{ github.run_number }}${{ steps.signing.outputs.official != 'true' && ' (test key)' || '' }}
           make_latest: true
           body_path: ${{ runner.temp }}/release-body.md
           files: dist/*.apk

@@ -1,23 +1,14 @@
-<p align="center"><img src="web_hi_res_512.png" width="128" alt="NCP icon"></p>
+<p align="center"><img src="web_hi_res_512.png" width="128" alt="Prism Player icon"></p>
 
-# NCP – Nuvio Companion Player
+# Prism Player
 
-**Real-time Dolby Vision profile 7 → 8.1 for Android phones, tablets and Android TV, with Dolby Digital Plus (E-AC-3) and Dolby Atmos audio**
+**A video player for Android phones, tablets and Android TV in Apple's Liquid Glass style, with real-time Dolby Vision profile 7 → 8.1, Dolby Atmos, and the details, ratings and skip buttons of a streaming app**
 
-> **📱📺 One download for phones, tablets and TVs:** the same APK installs on Android phones and tablets and on Android TV, Google TV and Fire TV. NCP sees which it's running on each time it starts: the touch layout on a phone or tablet, the remote-friendly TV layout on a TV (see [Android TV](#android-tv)).
+> **📱📺 One download for phones, tablets and TVs:** the same APK installs on Android phones and tablets and on Android TV, Google TV and Fire TV. Prism Player sees which it's running on each time it starts: the touch layout on a phone or tablet, the remote-friendly TV layout on a TV (see [Android TV](#android-tv)).
 
-**NCP** (Nuvio Companion Player) is a fork of [DV Player](https://github.com/imperatore31/JustPlayerDV) by imperatore31, which is an unofficial fork of [Just (Video) Player](https://github.com/moneytoo/Player) by Marcel Dopita. It adds an audio fix: the dialogue of 5.1 and 7.1 tracks (E-AC-3, TrueHD, DTS…) stays in the centre on the device's built-in speakers (see [Audio](#audio-dolby-digital-plus-e-ac-3-dolby-atmos-and-more)).
+**Prism Player** (formerly Prism Player, Nuvio Companion Player) started as an external player for [Nuvio](https://github.com/NuvioMedia/NuvioMobile) and works with any app that opens videos in another player, or on its own. It is a fork of [DV Player](https://github.com/imperatore31/JustPlayerDV) by imperatore31, which is an unofficial fork of [Just (Video) Player](https://github.com/moneytoo/Player) by Marcel Dopita. It keeps everything they do and adds a new look, streaming-app screens, and audio and subtitle tools; see the [release notes](RELEASE_NOTES.md) for everything that changed.
 
-**[⬇️ Download the latest version](../../releases/latest)** (one APK for phones, tablets and Android TV) · **[Original DV Player](https://github.com/imperatore31/JustPlayerDV)** · **[Original website](https://imperatore31.github.io/JustPlayerDV/)**
-
-> **🆕 What's new – [latest version](../../releases/latest)**
-> - **New controls for tablets:** everything you can tap sits in a floating dock away from the edges where you hold the tablet, and touches that start at the side edges are ignored. Round play and ±10 s buttons, and a clean title ("Dune Part One (2021)").
-> - **Media info:** tap the screen to see the resolution, frame rate, codecs, HDR format and bitrates of what's playing, next to the controls.
-> - **New name and icon:** the app shows up as **NCP**, with a new icon.
-> - **Centred dialogue on the built-in speakers:** 5.1 and 7.1 audio (Dolby Digital Plus / E-AC-3, TrueHD, DTS…) no longer leans to the left speakers: it is mixed to stereo before it reaches them. Headphones, HDMI, Bluetooth and USB outputs still get every channel.
-> - **More reliable audio:** when the device audio decoder fails, the video restarts by itself with the app's one.
-> - **Fixed:** Dolby Vision movies whose video track has a name (common in remuxes) did not start. They do now.
-> - When a video can't be read, a message now tells why. More tolerant streaming with slow servers. **7.1 virtual surround for headphones.**
+**[⬇️ Download the latest version](../../releases/latest)** (one APK for phones, tablets and Android TV) · on a TV, in the Downloader app: `https://github.com/avikshith2609/NCP-Nuvio-Companion-Player-/releases/latest/download/PrismPlayer.apk` · **[Original DV Player](https://github.com/imperatore31/JustPlayerDV)**
 
 ---
 
@@ -27,17 +18,17 @@
 UHD Blu-ray remuxes (e.g. MKV files made with MakeMKV) use **Dolby Vision profile 7** (MEL or FEL). Almost all Android phones and tablets with Dolby Vision only support **profile 8.1**: they either fail to play these files or show plain HDR10.
 
 ### The solution
-NCP converts the video **while playing it**, with no temporary files and no re-encoding:
+Prism Player converts the video **while playing it**, with no temporary files and no re-encoding:
 - the enhancement layer (EL) is dropped,
 - every Dolby Vision RPU is rewritten as a profile 8.1 RPU (like `dovi_tool -m 2 convert --discard`: MEL is converted losslessly, FEL loses its enhancement layer),
 - the video is handed to the device decoder as Dolby Vision 8.1.
 
 It also works when streaming, e.g. from **Emby / Jellyfin / Plex** with *Direct Play* (original MKV file, no transcoding) or from **Stremio**, and in general from any app that can open videos in an external player. CPU usage is negligible.
 
-NCP also always uses the **Dolby Vision decoder** for Dolby Vision videos, even when the device declares lower capabilities than it actually has (e.g. "P8 FHD 30" on a tablet that plays 4K just fine). In that case Just Player 0.219 plays 4K Dolby Vision as plain HDR10.
+Prism Player also always uses the **Dolby Vision decoder** for Dolby Vision videos, even when the device declares lower capabilities than it actually has (e.g. "P8 FHD 30" on a tablet that plays 4K just fine). In that case Just Player 0.219 plays 4K Dolby Vision as plain HDR10.
 
 ### Experimental: Dolby Vision → HDR10+
-On devices **without Dolby Vision but with HDR10+** (e.g. Samsung and Google Pixel), NCP can play Dolby Vision videos (profile 7 MEL/FEL and profile 8.1) as HDR10 with **HDR10+ dynamic metadata** derived scene by scene from the Dolby Vision metadata. It is an approximation: better than static HDR10, but not identical to Dolby Vision. If the file already carries HDR10+ metadata, the original metadata is used.
+On devices **without Dolby Vision but with HDR10+** (e.g. Samsung and Google Pixel), Prism Player can play Dolby Vision videos (profile 7 MEL/FEL and profile 8.1) as HDR10 with **HDR10+ dynamic metadata** derived scene by scene from the Dolby Vision metadata. It is an approximation: better than static HDR10, but not identical to Dolby Vision. If the file already carries HDR10+ metadata, the original metadata is used.
 
 ## Audio: Dolby Digital Plus (E-AC-3), Dolby Atmos and more
 
@@ -49,22 +40,22 @@ On devices **without Dolby Vision but with HDR10+** (e.g. Samsung and Google Pix
 ### Centred dialogue on the built-in speakers (this fork)
 The player engine (AndroidX Media3) hands multichannel audio to the system with every channel, and the device then mixes it down for its speakers. On some devices this pulled the dialogue to the left speakers (seen on a Samsung Galaxy Tab S11 Ultra with One UI 9, with E-AC-3 and TrueHD). Other apps usually hand the speakers a stereo mix, with the centre channel in the middle.
 
-NCP now does the same, only on the built-in speakers, which play stereo anyway:
+Prism Player now does the same, only on the built-in speakers, which play stereo anyway:
 - **Dolby Digital Plus (E-AC-3) and Dolby Digital (AC-3):** the device's Dolby decoder makes the stereo mix itself, as it does for other apps.
-- **TrueHD, DTS and other multichannel audio decoded by the app:** NCP mixes it to stereo itself, with the centre channel equally on both sides (standard stereo mix, without the LFE channel) and a limiter against clipping.
+- **TrueHD, DTS and other multichannel audio decoded by the app:** Prism Player mixes it to stereo itself, with the centre channel equally on both sides (standard stereo mix, without the LFE channel) and a limiter against clipping.
 - The device's own sound effects (e.g. Dolby Atmos on Samsung devices) still apply, as for other apps.
 - **Headphones, HDMI (TV or AV receiver), Bluetooth and USB:** unchanged, they still get every channel (5.1, 7.1).
 - The output is checked when a track starts playing: after switching between the speakers and another output, the new setting applies from the next track or video.
 
 ### 7.1 virtual surround for headphones
-With any headphones or earphones (wired, USB-C or Bluetooth) NCP can make the audio sound as if it came from **real speakers around you**: the dialogue from the screen in front, the surrounds at the sides and behind. It works with stereo and with 5.1/7.1 decoded by the player (AC-3, E-AC-3, DTS, TrueHD…) and uses a measured profile built into the app.
+With any headphones or earphones (wired, USB-C or Bluetooth) Prism Player can make the audio sound as if it came from **real speakers around you**: the dialogue from the screen in front, the surrounds at the sides and behind. It works with stereo and with 5.1/7.1 decoded by the player (AC-3, E-AC-3, DTS, TrueHD…) and uses a measured profile built into the app.
 - Enable **Virtual surround for headphones** in the *Headphone virtual surround* section of the settings. There is nothing else to tune.
 - A surround icon appears in the player: **tap** it to compare with the original sound.
 - Turn off the spatial audio of the phone and of the headphones (and the built-in one, if your earphones have it), otherwise the effect is applied twice.
 - Without headphones the audio is the normal one; with HDMI output to a TV or receiver the effect stays off.
 
 ## Controls
-NCP's controls are made for holding a big tablet in your hands:
+Prism Player's controls are made for holding a big tablet in your hands:
 - **Look:** like the players of streaming apps: a back button and the centred title ("Community" over "Season 3 · Episode 16") at the top, plain white play and back/forward 10 s icons in the middle, and the time bar and buttons floating over a dark gradient at the bottom, without a panel.
 - **Time bubble:** dragging the time bar shows the time above the scrubber.
 - **Loading screen:** while the stream loads (at the start, or when it stalls for more than a moment), the show's or film's own logo breathes in the middle, over its artwork at the start and over the paused picture later, as in Nuvio. Without a logo, the title in large type. The logo and artwork come from Stremio's Cinemeta catalogue (Nuvio doesn't send them); turn it off with **Title logo while loading**.
@@ -72,7 +63,7 @@ NCP's controls are made for holding a big tablet in your hands:
 - **Pause screen:** after 7 seconds paused, the controls give way to a "You're watching" screen laid out like a details page, over the show's or film's artwork on the left half, softening and fading into the paused picture: its own logo (its name when there's none), the number of seasons (or the year and running time) with the age rating (*TV-MA*, *PG-13*), the ratings, genres, director or creators, the main cast, the episode and its summary (or the film's), the time left and the source. Tap to bring the controls back.
 - **Picture panel (zoom button):** as in VLC or Kodi. *Zoom* (50% to 300%, in 5% steps) shows the picture a little larger, for smaller black bars without stretching it; then *Fit* (the whole picture), *Fill screen* (no black bars, the edges are cut), *Stretch*, or a shape: 4:3, 16:10, 16:9, 1.85:1, 2:1, 21:10, 21:9, 2.35:1 or 2.39:1. The panel stays open so you can try them one after another; the choice is kept for the video. Pinch to zoom still works.
 - **Details in your language:** with a free TMDB API key (*TMDB API key* in the settings), the summary, episode title, genres and title logo are shown in the device's language when TMDB has them. The details screen, content warnings, Skip buttons and picture panel are translated into Spanish, Portuguese, French, German and Italian.
-- **Ratings:** the IMDb rating, and the Rotten Tomatoes critics and audience scores (with NCP's own tomato and popcorn icons) when an MDBList API key is set in the settings (free at mdblist.com; the same key Nuvio uses for its ratings). For an episode, the show's ratings. Details come from Stremio's Cinemeta catalogue.
+- **Ratings:** the IMDb rating, and the Rotten Tomatoes critics and audience scores (with Prism Player's own tomato and popcorn icons) when an MDBList API key is set in the settings (free at mdblist.com; the same key Nuvio uses for its ratings). For an episode, the show's ratings. Details come from Stremio's Cinemeta catalogue.
 - **Bottom controls:** the time bar, the time and all the buttons, lifted off the bottom edge. On tablets they stay clear of the side edges where your thumbs and palms rest (the grip band plus a margin, up to 1280 dp wide). On phones they fill the width.
 - **Grip guard (tablets):** touches that start at the very left or right edge (about 7% of the width) are ignored when they're a resting thumb (held down) or a palm (a large touch): they don't show or hide the controls, seek or change the brightness or volume. A quick tap with a fingertip there still works. Another finger works as usual at the same time, and the buttons are never affected.
 - **Centre:** round back 10 s, play/pause and forward 10 s buttons. Tapping back/forward spins its arrow and shows the amount (adding up: *+20 s*) just above it.
@@ -87,22 +78,22 @@ NCP's controls are made for holding a big tablet in your hands:
 ## Subtitles
 **Look:** white, medium weight, with a soft drop shadow, as in streaming apps (the system caption settings still apply when set).
 
-**Auto sync (from Nuvio):** when a subtitle sent by Nuvio is turned on, NCP compares its timing with the subtitles built into the video (read from the file's index, or seen as the video plays) and fixes it: the offset, a different frame rate, and even parts cut differently. If that subtitle doesn't match the video, the other subtitles are tried and the best match is used. The fixed copy is loaded in its place (the video reloads for a moment) and a message says so. The *Subtitles* panel shows the result (*Synced*, *Already in sync*, *Doesn't match this video*, *No built-in subtitles*…); tap it to sync again. It needs a video with built-in subtitles (most Blu-ray remuxes have them). Turn it off with **Auto sync subtitles** in the settings. Manual Delay and Made for still work on top.
+**Auto sync (from Nuvio):** when a subtitle sent by Nuvio is turned on, Prism Player compares its timing with the subtitles built into the video (read from the file's index, or seen as the video plays) and fixes it: the offset, a different frame rate, and even parts cut differently. If that subtitle doesn't match the video, the other subtitles are tried and the best match is used. The fixed copy is loaded in its place (the video reloads for a moment) and a message says so. The *Subtitles* panel shows the result (*Synced*, *Already in sync*, *Doesn't match this video*, *No built-in subtitles*…); tap it to sync again. It needs a video with built-in subtitles (most Blu-ray remuxes have them). Turn it off with **Auto sync subtitles** in the settings. Manual Delay and Made for still work on top.
 
-**English subtitles found online:** when a video from Nuvio has no English subtitles in text (only picture-based ones such as a Blu-ray's PGS subtitles, which can't be restyled, or none at all), NCP fetches up to three English subtitles from [OpenSubtitles](https://www.opensubtitles.org) through Stremio's OpenSubtitles add-on (the source Nuvio uses too), preferring ones made for the same release and not SDH or cinema recordings. The best is turned on and timed to the video by Auto sync (the picture-based subtitles serve as its reference); the others are in the Subtitles panel as *English (OpenSubtitles) 2* and *3*. Turn it off with **Find English subtitles online**.
+**English subtitles found online:** when a video from Nuvio has no English subtitles in text (only picture-based ones such as a Blu-ray's PGS subtitles, which can't be restyled, or none at all), Prism Player fetches up to three English subtitles from [OpenSubtitles](https://www.opensubtitles.org) through Stremio's OpenSubtitles add-on (the source Nuvio uses too), preferring ones made for the same release and not SDH or cinema recordings. The best is turned on and timed to the video by Auto sync (the picture-based subtitles serve as its reference); the others are in the Subtitles panel as *English (OpenSubtitles) 2* and *3*. Turn it off with **Find English subtitles online**.
 
-**English subtitles by themselves:** when a video starts, NCP turns on its best English subtitle, so you don't have to pick one: SRT first, then other text formats (ASS, WebVTT…), then image subtitles (PGS); regular subtitles before SDH; forced/"signs & songs" and commentary tracks only if there's nothing else. Tracks without a language code (e.g. those sent by Nuvio add-ons) are recognised by their name. A subtitle you pick (or *Off*) is kept for that video. Turn it off with **Turn on English subtitles** in the settings.
+**English subtitles by themselves:** when a video starts, Prism Player turns on its best English subtitle, so you don't have to pick one: SRT first, then other text formats (ASS, WebVTT…), then image subtitles (PGS); regular subtitles before SDH; forced/"signs & songs" and commentary tracks only if there's nothing else. Tracks without a language code (e.g. those sent by Nuvio add-ons) are recognised by their name. A subtitle you pick (or *Off*) is kept for that video. Turn it off with **Turn on English subtitles** in the settings.
 
 The *Subtitles* panel starts with the size, position and sync settings, then *Off*, *Open a subtitle file…* and the tracks, English ones first. Names like *[AIO Streams] Korean (AIO Streams)* show as **Korean**, with *AIO Streams* below.
 - **Size:** 50% to 250% of the usual size, in 10% steps. Kept for the next videos.
 - **Position:** **↑** moves the subtitles up, **↓** down, by 1% of the screen height (5% when held), from 5% below their usual place to 40% above it. Kept for the next videos.
 - **Delay (sync):** shifts the subtitles against the audio, from −60 s to +60 s. Subtitles come too early: tap **+** to delay them; too late: tap **−**. A tap moves 0.05 s, holding a button moves 1 s, tapping the value resets it. The delay is for the current video and goes back to 0 for the next one.
-- **Made for (frame-rate fix):** for subtitles from add-ons or files. Subtitles made for a release with another frame rate drift further off as the video goes on, e.g. subtitles made for a 23.976 fps web release on a 24 fps Blu-ray. NCP knows the video's frame rate (shown in the media info), so you pick the frame rate the subtitles were made for: *As video*, 23.976, 24 or 25 fps; the timing is stretched to match (24 fps video, 23.976 fps subtitles: 0.1%, about 1.3 s over a 22-minute episode). Then fine-tune with Delay. When the video's frame rate is unknown the row shows a speed in % instead. The video reloads for a moment after a change, so the subtitles are read again with the new timing; seeking stays exact. Goes back to *As video* for the next video.
+- **Made for (frame-rate fix):** for subtitles from add-ons or files. Subtitles made for a release with another frame rate drift further off as the video goes on, e.g. subtitles made for a 23.976 fps web release on a 24 fps Blu-ray. Prism Player knows the video's frame rate (shown in the media info), so you pick the frame rate the subtitles were made for: *As video*, 23.976, 24 or 25 fps; the timing is stretched to match (24 fps video, 23.976 fps subtitles: 0.1%, about 1.3 s over a 22-minute episode). Then fine-tune with Delay. When the video's frame rate is unknown the row shows a speed in % instead. The video reloads for a moment after a change, so the subtitles are read again with the new timing; seeking stays exact. Goes back to *As video* for the next video.
 
-Automatic subtitle sync (matching the subtitles to the speech, as in Nuvio) is not included: it needs speech detection on the audio, which NCP doesn't have.
+Automatic subtitle sync (matching the subtitles to the speech, as in Nuvio) is not included: it needs speech detection on the audio, which Prism Player doesn't have.
 
 ## Skip intro and credits (Nuvio)
-Nuvio can send the intro, recap and credits times of an episode or movie (from AniSkip, IntroDB and others) to the external player: turn on **Send Intro and Outro Timestamps** in Nuvio's external player settings. NCP then shows a **Skip intro**, **Skip recap** or **Skip credits** button on the right, just above the dock and in line with its right edge, while that part plays. Skipping credits that run to the end of the video ends it, so you go back to Nuvio with the episode watched. To skip without a button, turn on **Skip intros and credits automatically** in NCP's settings (a short message says what was skipped; going back into a skipped part shows the button instead).
+Nuvio can send the intro, recap and credits times of an episode or movie (from AniSkip, IntroDB and others) to the external player: turn on **Send Intro and Outro Timestamps** in Nuvio's external player settings. Prism Player then shows a **Skip intro**, **Skip recap** or **Skip credits** button on the right, just above the dock and in line with its right edge, while that part plays. Skipping credits that run to the end of the video ends it, so you go back to Nuvio with the episode watched. To skip without a button, turn on **Skip intros and credits automatically** in Prism Player's settings (a short message says what was skipped; going back into a skipped part shows the button instead).
 
 ## Media info
 Tap the screen: next to the controls, a small panel in the top left corner shows what's playing. It hides with the controls, so nothing is drawn over the video while it plays.
@@ -111,7 +102,7 @@ Tap the screen: next to the controls, a small panel in the top left corner shows
 - **Range:** on the Source line when both fit there. *SDR*, or the HDR format: *Dolby Vision* with its profile, *Dolby Vision 8.1 · converted from profile 7 MEL/FEL*, *HDR10+* (the file's own metadata), *HDR10+ · converted from Dolby Vision*, *HDR10*, *HLG* or *SDR*.
 - **Audio:** codec (Dolby Digital Plus, Dolby TrueHD, DTS…, with *Atmos* when the track carries Dolby Atmos), channels (5.1, 7.1…), sample rate and bitrate. Atmos is read from the first frames of the track (Dolby Digital Plus with joint object coding, TrueHD with a 16-channel presentation), since MKV files don't state it; the *Audio* panel shows it too.
 
-Most files (e.g. MKV remuxes) don't state the bitrate of each track, so NCP measures it from the file as it plays: the values shown are the average of the last few seconds around the playback position. Turn the panel off with **Show media info with the controls** in the settings.
+Most files (e.g. MKV remuxes) don't state the bitrate of each track, so Prism Player measures it from the file as it plays: the values shown are the average of the last few seconds around the playback position. Turn the panel off with **Show media info with the controls** in the settings.
 
 ## Android TV
 
@@ -129,29 +120,29 @@ It's the same download as for phones and tablets: the one APK installs on Androi
 - **Liquid Glass:** needs Android 13 or later; on slower TV boxes it can be turned off in the settings (drawn glass instead).
 - **Touch-only items** (rotation, lock, picture in picture, the grip guard) aren't shown.
 
-To install: download the APK from the latest release on the TV box (e.g. with the Downloader app), or send it with "Send files to TV", and open it. In NuvioTV, set the player to External and pick NCP.
+To install: download the APK from the latest release on the TV box (e.g. with the Downloader app), or send it with "Send files to TV", and open it. In NuvioTV, set the player to External and pick Prism Player.
 
 ## Installation
-There is one APK for every device: the same `NCP-….apk` installs on Android phones and tablets and on Android TV, Google TV and Fire TV.
+There is one APK for every device: the same `PrismPlayer-….apk` installs on Android phones and tablets and on Android TV, Google TV and Fire TV.
 
 **Phone or tablet**
-1. Open the **[Releases](../../releases/latest)** page and download `NCP-….apk`.
+1. Open the **[Releases](../../releases/latest)** page and download `PrismPlayer-….apk`.
 2. **If the official DV Player is installed, uninstall it first.** Builds of this fork are signed with a different key, so Android won't install them over the official app (uninstalling erases its settings).
 3. Open the downloaded file. If Android asks, allow installing unknown apps.
 
 **Android TV, Google TV or Fire TV**
-1. Get the same APK onto the TV: in the **Downloader** app, enter `https://github.com/avikshith2609/NCP-Nuvio-Companion-Player-/releases/latest/download/NCP.apk` (always the newest version), or send it from your phone with *Send files to TV*.
+1. Get the same APK onto the TV: in the **Downloader** app, enter `https://github.com/avikshith2609/NCP-Nuvio-Companion-Player-/releases/latest/download/PrismPlayer.apk` (always the newest version), or send it from your phone with *Send files to TV*.
 2. Open it. If the TV asks, allow the app you opened it with to install unknown apps.
 
 Updates are installed the same way, over the previous version, on any device.
 
-**With Nuvio:** in Nuvio's player settings (NuvioTV on a TV), set the player to External and pick **NCP**.
+**With Nuvio:** in Nuvio's player settings (NuvioTV on a TV), set the player to External and pick **Prism Player**.
 
-NCP installs next to Just Player, it does not replace it. On the home screen and in app lists it shows up as **NCP**.
+Prism Player installs next to Just Player, it does not replace it. On the home screen and in app lists it shows up as **Prism Player**.
 
 ## Usage with Emby, Jellyfin, Plex, Stremio and other apps
 1. In the app settings (Emby, Jellyfin, Plex, Stremio…) choose to play videos with an **external player**. With Emby, Jellyfin and Plex also enable *Direct Play*, so the original file is streamed without transcoding.
-2. When you start a movie, pick **NCP**.
+2. When you start a movie, pick **Prism Player**.
 
 ## Settings
 Start a video, tap the screen and **long press** the ⚙️ gear icon at the bottom right. At the end of the list:
@@ -171,16 +162,16 @@ Start a video, tap the screen and **long press** the ⚙️ gear icon at the bot
 Tested on: Lenovo Tab P12 Pro (Snapdragon 870, Dolby Vision) and Google Pixel 8 Pro (HDR10+). To report how the original DV Player works on your device, use its [device report form](https://github.com/imperatore31/JustPlayerDV/issues/new?template=device_report.yml).
 
 ## Support the original project
-NCP and DV Player are free and ad-free. If you find them useful, you can support the original developer with a donation of any amount on PayPal: **[paypal.me/imperatore31](https://paypal.me/imperatore31)**.
+Prism Player and DV Player are free and ad-free. If you find them useful, you can support the original developer with a donation of any amount on PayPal: **[paypal.me/imperatore31](https://paypal.me/imperatore31)**.
 
 ---
 
 ## Credits & licenses
 
-**NCP is licensed under the [GNU General Public License version 3](LICENSE)** because it includes code from Nuvio (GPL-3.0). The code it is based on (Just Player and DV Player) stays available under its own terms, see below.
+**Prism Player is licensed under the [GNU General Public License version 3](LICENSE)** because it includes code from Nuvio (GPL-3.0). The code it is based on (Just Player and DV Player) stays available under its own terms, see below.
 
-- **[Liquid Glass Android](https://github.com/QWEA0/liquid-glass-android)** by pandadog – MIT. NCP's glass lens shader (`LiquidGlassDrawable`) is adapted from its `GlassLensRenderer`: the rounded box SDF, the refraction profile, the colour dispersion, the vibrancy curve and the rim light. MIT licence: Copyright (c) 2025-2026 pandadog; permission is hereby granted, free of charge, to any person obtaining a copy of this software, to deal in the software without restriction, subject to including this notice; the software is provided "as is", without warranty of any kind.
-- **[Nuvio](https://github.com/NuvioMedia/NuvioMobile)** by the Nuvio authors – GPL-3.0. Subtitle **Auto sync** is Nuvio's AutoSync engine (`app/src/main/java/com/nuvio/`, see the [NOTICE](app/src/main/java/com/nuvio/NOTICE.md) there for the files and the changes made for NCP). The skip intro/recap/credits times and the subtitles come from Nuvio when it opens a video in NCP.
+- **[Liquid Glass Android](https://github.com/QWEA0/liquid-glass-android)** by pandadog – MIT. Prism Player's glass lens shader (`LiquidGlassDrawable`) is adapted from its `GlassLensRenderer`: the rounded box SDF, the refraction profile, the colour dispersion, the vibrancy curve and the rim light. MIT licence: Copyright (c) 2025-2026 pandadog; permission is hereby granted, free of charge, to any person obtaining a copy of this software, to deal in the software without restriction, subject to including this notice; the software is provided "as is", without warranty of any kind.
+- **[Nuvio](https://github.com/NuvioMedia/NuvioMobile)** by the Nuvio authors – GPL-3.0. Subtitle **Auto sync** is Nuvio's AutoSync engine (`app/src/main/java/com/nuvio/`, see the [NOTICE](app/src/main/java/com/nuvio/NOTICE.md) there for the files and the changes made for Prism Player). The skip intro/recap/credits times and the subtitles come from Nuvio when it opens a video in Prism Player.
 - **[DV Player](https://github.com/imperatore31/JustPlayerDV)** by imperatore31 – the base of this fork.
 - **[Just (Video) Player](https://github.com/moneytoo/Player)** by Marcel Dopita – [Unlicense](LICENSE-UNLICENSE-just-player). DV Player is based on Just Player 0.219; see its page for the full list of player features.
 - **[dovi_tool](https://github.com/quietvoid/dovi_tool)** by quietvoid – MIT License. The RPU code in `app/src/main/java/com/brouken/player/dovi/DoviRpu.java` is a Java port of parts of its `dolby_vision` crate and is tested against its reference files (`app/src/test`).
@@ -188,6 +179,6 @@ NCP and DV Player are free and ad-free. If you find them useful, you can support
 - **[AndroidX Media3](https://github.com/androidx/media)** – Apache License 2.0. FFmpeg audio decoders – LGPL.
 - **MIT KEMAR HRTF measurements** by Bill Gardner and Keith Martin, MIT Media Lab, 1994 ("HRTF measurements of a KEMAR", JASA 97 (6), 1995) – free to use with attribution. The headphone virtual surround uses a processed copy (`app/src/main/assets/hrir_kemar.bin`, see [`tools/hrtf`](tools/hrtf)).
 - The measured headphone profile (`app/src/main/assets/virtual_surround/`) was captured by the author of DV Player with the tools in [`tools/capture`](tools/capture).
-- The code added by DV Player is released under the Unlicense, like Just Player, except for the parts derived from dovi_tool and hdr10plus_tool (MIT). The code added by NCP is GPL-3.0.
+- The code added by DV Player is released under the Unlicense, like Just Player, except for the parts derived from dovi_tool and hdr10plus_tool (MIT). The code added by Prism Player is GPL-3.0.
 
-Dolby, Dolby Vision, Dolby Atmos and the double-D symbol are trademarks of Dolby Laboratories. HDR10+ is a trademark of HDR10+ Technologies, LLC. NCP and DV Player are not affiliated with or endorsed by Dolby Laboratories or by the author of Just Player.
+Dolby, Dolby Vision, Dolby Atmos and the double-D symbol are trademarks of Dolby Laboratories. HDR10+ is a trademark of HDR10+ Technologies, LLC. Prism Player and DV Player are not affiliated with or endorsed by Dolby Laboratories or by the author of Just Player.

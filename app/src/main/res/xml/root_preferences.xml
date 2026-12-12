@@ -79,12 +79,6 @@
             app:title="@string/pref_parental_guide" />
 
         <SwitchPreferenceCompat
-            app:key="swipeBrightnessVolume"
-            app:defaultValue="false"
-            app:summary="@string/pref_swipe_brightness_volume_summary"
-            app:title="@string/pref_swipe_brightness_volume" />
-
-        <SwitchPreferenceCompat
             app:key="skipSegmentsAuto"
             app:defaultValue="false"
             app:summary="@string/pref_skip_segments_auto_summary"

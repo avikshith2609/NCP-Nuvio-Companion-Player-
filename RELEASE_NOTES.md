@@ -1,4 +1,10 @@
 ### What's new
+- **New name: Prism Player.** NCP isn't only Nuvio's player anymore, so it's now called Prism Player, with a new Apple-style icon (a clear glass play button on a soft spectrum) and TV banner. It's the same app: it updates over NCP and keeps your settings.
+- **Subtitle style panel:** long-press the subtitle button (or *Subtitle style* in the subtitle panel): size, colour, background (none, translucent or black box), edge (shadow, outline or none) and bold, seen live on the video (a sample line shows while there's no subtitle).
+- **Find subtitles online, in any language:** *Find subtitles online* in the subtitle panel lists what OpenSubtitles has, your language first, then English and the others. The ones made for this exact file (matched by its OpenSubtitles hash, read from just its first and last 64 KB) and release come first. The one you pick is timed to the video by Auto sync when possible.
+- **Second subtitle line:** another language at the top of the picture together with the main subtitles, always or only while paused (*Second subtitle* in the subtitle panel).
+- **Translate subtitles (phones and tablets):** *Translate into …* turns a subtitle into your device's language on the device, with Google's translation models (a language pack of about 30 MB is downloaded once). Not on TVs, which Google's terms don't allow.
+- **No swipe volume or brightness:** the setting is gone; swiping up or down never changes them.
 - **Sleep timer:** in the speed panel (⋯): 15 to 90 minutes, the end of this video, or any time up to 12 hours. The sound fades out over the last 30 seconds, then the video pauses.
 - **Exact speed:** 0.25× to 4× in 0.05 steps (hold − or + for 0.25), plus quick picks up to 3×.
 - **Night mode and dialogue boost** (Audio panel, also in the settings): night mode brings loud and quiet scenes closer together, dialogue boost makes voices clearer and louder (Android 9+, decoded sound).

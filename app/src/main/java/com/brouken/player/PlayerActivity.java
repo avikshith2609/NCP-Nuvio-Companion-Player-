@@ -1303,7 +1303,10 @@ public class PlayerActivity extends Activity {
             return 10_000;
         }
         final long held = event.getEventTime() - event.getDownTime();
-        return held < 2000 ? 2_000 : held < 5000 ? 5_000 : 15_000;
+        final long step = held < 2000 ? 2_000 : held < 5000 ? 5_000 : 15_000;
+        // (a short video isn't crossed in a blink: at most 1/120 of it a repeat)
+        final long duration = player != null ? player.getDuration() : C.TIME_UNSET;
+        return duration == C.TIME_UNSET || duration <= 0 ? step : Math.min(step, Math.max(1_000, duration / 120));
     }
 
     private void keySeek(KeyEvent event, long seekTo, SeekParameters parameters) {
