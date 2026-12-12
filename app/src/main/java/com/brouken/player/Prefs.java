@@ -70,6 +70,7 @@ class Prefs {
     private static final String PREF_KEY_SKIP_ONLINE = "skipOnline";
     private static final String PREF_KEY_SKIP_UNDO = "skipUndo";
     private static final String PREF_KEY_SKIP_MARKS = "skipMarks";
+    private static final String PREF_KEY_PLAY_NEXT = "playNext";
 
     /** A Skip button for a few seconds as the segment starts (and while the controls show). */
     public static final String SKIP_MODE_BRIEF = "brief";
@@ -163,6 +164,8 @@ class Prefs {
     public String skipUndo = SKIP_UNDO_ALL;
     /** Intros, recaps and credits drawn on the time bar. */
     public boolean skipMarks = true;
+    /** In a playlist, the next video starts when one ends. */
+    public boolean playNext = true;
     /** Swipe up/down on the left for brightness, on the right for volume (off: the device's). */
     public boolean swipeBrightnessVolume = false;
     /** Sync subtitles sent by Nuvio to the video's built-in subtitles (Nuvio's AutoSync). */
@@ -315,6 +318,7 @@ class Prefs {
         skipOnline = mSharedPreferences.getBoolean(PREF_KEY_SKIP_ONLINE, skipOnline);
         skipUndo = mSharedPreferences.getString(PREF_KEY_SKIP_UNDO, skipUndo);
         skipMarks = mSharedPreferences.getBoolean(PREF_KEY_SKIP_MARKS, skipMarks);
+        playNext = mSharedPreferences.getBoolean(PREF_KEY_PLAY_NEXT, playNext);
         // Swiping up or down never changes the volume or the brightness (the setting is gone)
         swipeBrightnessVolume = false;
         subtitleAutoSync = mSharedPreferences.getBoolean(PREF_KEY_SUBTITLE_AUTO_SYNC, subtitleAutoSync);

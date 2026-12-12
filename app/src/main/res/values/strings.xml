@@ -197,6 +197,21 @@
         <item quantity="one">%d found</item>
         <item quantity="other">%d found</item>
     </plurals>
+    <string name="playlist_panel">Episodes</string>
+    <!-- In the controls panel: "Episodes · 3 of 10" -->
+    <string name="playlist_state">%1$d of %2$d</string>
+    <string name="playlist_watched">Watched</string>
+    <!-- "12 min left" -->
+    <string name="playlist_left">%1$s left</string>
+    <string name="playlist_play_next">Play the next one when this one ends</string>
+    <plurals name="minutes_short">
+        <item quantity="one">%d min</item>
+        <item quantity="other">%d min</item>
+    </plurals>
+    <string name="quality_panel">Quality</string>
+    <string name="voice_panel">Voice</string>
+    <string name="pref_play_next">Play the next video</string>
+    <string name="pref_play_next_summary">When a list of videos was sent (a season from LAMPA, say), the next one starts when one ends</string>
     <string name="pref_category_skipping">Skipping intros and credits</string>
     <string name="pref_skip_mode">Intros and recaps</string>
     <string name="pref_skip_mode_credits">End credits</string>

@@ -306,6 +306,16 @@ public class PlayerActivity extends Activity {
                     focusPlay = true;
                 }
             }
+        } else if (launchIntent.getData() == null && launchIntent.getExtras() != null
+                && launchIntent.getExtras().get("playlist") instanceof Bundle) {
+            // Just+ Player's Playlist API, without a data uri (it is optional)
+            resetApiAccess();
+            final com.brouken.player.playlist.Playlist launched =
+                    com.brouken.player.playlist.Playlist.from(launchIntent.getExtras(), null);
+            if (launched != null) {
+                startPlaylist(launched, 0);
+                focusPlay = true;
+            }
         } else if (launchIntent.getData() != null) {
             resetApiAccess();
             final Uri uri = launchIntent.getData();
@@ -359,6 +369,22 @@ public class PlayerActivity extends Activity {
 
                     if (bundle.containsKey(API_POSITION)) {
                         mPrefs.updatePosition((long) bundle.getInt(API_POSITION));
+                    }
+                    readApiStreamExtras(bundle);
+                    // A list of videos (Just+ Player's playlist, MX Player's video_list) or one video in
+                    // several qualities: played item by item
+                    final com.brouken.player.playlist.Playlist launched =
+                            com.brouken.player.playlist.Playlist.from(bundle, uri);
+                    if (launched != null) {
+                        final List<MediaItem.SubtitleConfiguration> sentSubs = new ArrayList<>(apiSubs);
+                        final boolean returnResult = intentReturnResult;
+                        startPlaylist(launched, bundle.containsKey(API_POSITION) ? bundle.getInt(API_POSITION) : 0);
+                        if (launched.mx) {
+                            intentReturnResult = returnResult;
+                            if (apiSubs.isEmpty() && uri.equals(mPrefs.mediaUri)) {
+                                apiSubs.addAll(sentSubs);
+                            }
+                        }
                     }
                 }
             }
@@ -1062,6 +1088,10 @@ public class PlayerActivity extends Activity {
     public void onStop() {
         super.onStop();
         alive = false;
+        // The app that opened a playlist hears where things are (Home, screen off), when it asked to
+        if (playlist != null && !isChangingConfigurations()) {
+            sendPlaylistReport(playlistEndBy());
+        }
         if (Build.VERSION.SDK_INT >= 31) {
             playerView.removeCallbacks(barsHider);
         }
@@ -1083,6 +1113,15 @@ public class PlayerActivity extends Activity {
 
     @Override
     public void finish() {
+        if (playlist != null && !playlist.mx) {
+            notePlaylistPosition();
+            final String endBy = playlistEndBy();
+            setResult(Activity.RESULT_OK, playlistResult(endBy));
+            sendPlaylistReport(endBy);
+            playerView.removeCallbacks(playlistReportTick);
+            super.finish();
+            return;
+        }
         if (intentReturnResult) {
             Intent intent = new Intent("com.mxtech.intent.result.VIEW");
             intent.putExtra(API_END_BY, playbackFinished ? "playback_completion" : "user");
@@ -1116,11 +1155,39 @@ public class PlayerActivity extends Activity {
             final String type = intent.getType();
             final Uri uri = intent.getData();
 
+            final com.brouken.player.playlist.Playlist launched = Intent.ACTION_VIEW.equals(action)
+                    && (uri == null || !SubtitleUtils.isSubtitle(uri, type))
+                    ? com.brouken.player.playlist.Playlist.from(intent.getExtras(), uri) : null;
+            if (launched != null) {
+                // A new session replaces this one: the old one's report goes to the old callback
+                if (playlist != null) {
+                    sendPlaylistReport(playlistEndBy());
+                }
+                releasePlayer();
+                resetApiAccess();
+                if (intent.getExtras() != null) {
+                    readApiStreamExtras(intent.getExtras());
+                }
+                startPlaylist(launched, 0);
+                if (launched.mx) {
+                    intentReturnResult = intent.getBooleanExtra(API_RETURN_RESULT, false);
+                }
+                focusPlay = true;
+                initializePlayer();
+                return;
+            }
             if (Intent.ACTION_VIEW.equals(action) && uri != null) {
+                if (playlist != null && !SubtitleUtils.isSubtitle(uri, type)) {
+                    sendPlaylistReport(playlistEndBy());
+                    playlist = null;
+                }
                 if (SubtitleUtils.isSubtitle(uri, type)) {
                     handleSubtitles(uri);
                 } else {
                     mPrefs.updateMedia(this, uri, type);
+                    if (intent.getExtras() != null) {
+                        readApiStreamExtras(intent.getExtras());
+                    }
                     readSkipExtras(intent.getExtras());
                     searchSubtitles();
                 }
@@ -1475,6 +1542,13 @@ public class PlayerActivity extends Activity {
         apiSeason = -1;
         apiEpisode = -1;
         skipIntentSource = null;
+        playlist = null;
+        playerView.removeCallbacks(playlistReportTick);
+        apiHeaders = new HashMap<>();
+        apiLogoUrl = null;
+        apiBackgroundUrl = null;
+        apiClipStartMs = 0;
+        apiClipEndMs = -1;
         mPrefs.setPersistent(true);
     }
 
@@ -1706,10 +1780,19 @@ public class PlayerActivity extends Activity {
                 .setAllowCrossProtocolRedirects(true);
         if (haveMedia && isNetworkUri) {
             if (mPrefs.mediaUri.getScheme().toLowerCase().startsWith("http")) {
-                HashMap<String, String> headers = new HashMap<>();
+                // The headers the app sent (Referer, cookies, a User-Agent of its own…)
+                HashMap<String, String> headers = new HashMap<>(apiHeaders);
                 String userInfo = mPrefs.mediaUri.getUserInfo();
                 if (userInfo != null && userInfo.length() > 0 && userInfo.contains(":")) {
                     headers.put("Authorization", "Basic " + Base64.encodeToString(userInfo.getBytes(), Base64.NO_WRAP));
+                }
+                for (Map.Entry<String, String> header : new ArrayList<>(headers.entrySet())) {
+                    if (header.getKey().equalsIgnoreCase("User-Agent")) {
+                        httpDataSourceFactory.setUserAgent(header.getValue());
+                        headers.remove(header.getKey());
+                    }
+                }
+                if (!headers.isEmpty()) {
                     httpDataSourceFactory.setDefaultRequestProperties(headers);
                 }
             }
@@ -1832,6 +1915,13 @@ public class PlayerActivity extends Activity {
             MediaItem.Builder mediaItemBuilder = new MediaItem.Builder()
                     .setUri(mPrefs.mediaUri)
                     .setMimeType(mPrefs.mediaType);
+            if (apiClipStartMs > 0 || apiClipEndMs > 0) {
+                // Part of the file as this item (two episodes in one file, say)
+                mediaItemBuilder.setClippingConfiguration(new MediaItem.ClippingConfiguration.Builder()
+                        .setStartPositionMs(apiClipStartMs)
+                        .setEndPositionMs(apiClipEndMs > 0 ? apiClipEndMs : C.TIME_END_OF_SOURCE)
+                        .build());
+            }
             // Clean title from the release name ("Dune.Part.One.2021.2160p...mkv": "Dune Part One (2021)"),
             // and the source ("UHD Blu-ray Remux · MKV") for the media info panel
             final String fileName = Utils.getFileName(PlayerActivity.this, mPrefs.mediaUri);
@@ -3866,6 +3956,18 @@ public class PlayerActivity extends Activity {
         popup.addAction(getString(R.string.sleep_timer) + "  \u00b7  " + sleepTimerState(),
                 () -> showSleepPopup(anchor));
         popup.addAction(getString(R.string.skip_panel) + "  \u00b7  " + skipState(), () -> showSkipPopup(anchor));
+        if (playlist != null && playlist.size() > 1) {
+            popup.addAction(getString(R.string.playlist_panel) + "  \u00b7  " + playlistState(), () -> showPlaylistPopup(anchor));
+        }
+        if (playlistQualities().size() > 1) {
+            final String quality = qualityState();
+            popup.addAction(getString(R.string.quality_panel) + (quality != null ? "  \u00b7  " + quality : ""),
+                    () -> showQualityPopup(anchor));
+        }
+        if (playlist != null && playlistVoice >= 0 && playlist.items.get(playlistIndex).voices.size() > 1) {
+            popup.addAction(getString(R.string.voice_panel) + "  \u00b7  "
+                    + playlist.items.get(playlistIndex).voices.get(playlistVoice).label, () -> showVoicePopup(anchor));
+        }
         // Lock: long press anywhere to unlock (a long press otherwise plays at 2x while held)
         if (!isTvBox) {
             popup.addAction(getString(R.string.popup_lock), () -> playerView.setLocked(true));
@@ -4584,6 +4686,7 @@ public class PlayerActivity extends Activity {
 
             if (state == Player.STATE_READY) {
                 frameRendered = true;
+                playlistPlayed = true;
                 // The length is known now: the segments in it, the lookup's second wave, the chapters
                 rebuildSkip();
                 maybeFetchSegmentsOnline();
@@ -4678,7 +4781,9 @@ public class PlayerActivity extends Activity {
                 }
             } else if (state == Player.STATE_ENDED) {
                 playbackFinished = true;
-                if (apiAccess) {
+                if (playlist != null) {
+                    onPlaylistItemEnded();
+                } else if (apiAccess) {
                     finish();
                 }
             }
@@ -5450,9 +5555,11 @@ public class PlayerActivity extends Activity {
         }
         titleLookupUri = mPrefs.mediaUri;
         skipVideoChanged();
+        loadApiArtwork();
         titleLogo = null;
         titleLogoLocal = false;
         titleBackdrop = null;
+        titleBackdropSent = false;
         titleDetails = null;
         if (titleLookupHandle != null) {
             titleLookupHandle.cancel();
@@ -5514,7 +5621,7 @@ public class PlayerActivity extends Activity {
                         }
                     });
                     com.brouken.player.info.TitleLookup.loadImage(meta.backgroundUrl, width, bitmap -> {
-                        if (bitmap != null && video.equals(mPrefs.mediaUri)) {
+                        if (bitmap != null && video.equals(mPrefs.mediaUri) && !titleBackdropSent) {
                             titleBackdrop = bitmap;
                             updateLoadingScreen();
                             refreshPauseScreen();
@@ -6366,6 +6473,463 @@ public class PlayerActivity extends Activity {
         }
     }
 
+    // ---- Playlists, qualities and voices sent by the app that opened the player
+    //
+    // Just+ Player's Playlist API (the "playlist" Bundle) and MX Player's video_list: each item is
+    // played in turn (the next one starts at its beginning when one ends), with the item's title, ids,
+    // segments, subtitles, headers and logo, and the session's positions go back in the result (and to
+    // the result_callback). An item can come in several qualities and voices (one dub per stream).
+
+    @Nullable
+    private com.brouken.player.playlist.Playlist playlist;
+    private int playlistIndex;
+    /** Per item: the last position, ms (the length when watched to the end); -1 never opened. */
+    private long[] playlistPositions = new long[0];
+    private long[] playlistDurations = new long[0];
+    /** Index into the playing item's (or voice's) qualities; -1 for the item's own uri. */
+    private int playlistQuality = -1;
+    private int playlistVoice = -1;
+    /** The resolution picked in the quality panel, carried to the next items. */
+    private int playlistPickedResolution;
+    @Nullable
+    private String playlistPickedVoice;
+    private boolean playlistCompleted;
+    private boolean playlistPlayed;
+    private final List<long[]> playlistHistory = new ArrayList<>();
+    @Nullable
+    private String playlistLastReport;
+    /** HTTP headers sent by the app, for every request of the video. */
+    private Map<String, String> apiHeaders = new HashMap<>();
+    @Nullable
+    private String apiLogoUrl;
+    @Nullable
+    private String apiBackgroundUrl;
+    private long apiClipStartMs;
+    private long apiClipEndMs = -1;
+
+    private final Runnable playlistReportTick = new Runnable() {
+        @Override
+        public void run() {
+            if (playlist == null || playlist.reportIntervalMs <= 0) {
+                return;
+            }
+            if (player != null && player.isPlaying()) {
+                sendPlaylistReport("interval");
+            }
+            playerView.postDelayed(this, playlist.reportIntervalMs);
+        }
+    };
+
+    private void startPlaylist(com.brouken.player.playlist.Playlist launched, long sentPositionMs) {
+        playlist = launched;
+        apiAccess = true;
+        mPrefs.setPersistent(false);
+        intentReturnResult = true;
+        playlistPositions = new long[launched.size()];
+        playlistDurations = new long[launched.size()];
+        java.util.Arrays.fill(playlistPositions, -1);
+        java.util.Arrays.fill(playlistDurations, -1);
+        playlistHistory.clear();
+        playlistCompleted = false;
+        playlistPlayed = false;
+        playlistLastReport = null;
+        playlistPickedResolution = 0;
+        playlistPickedVoice = null;
+        final com.brouken.player.playlist.Playlist.Item start = launched.items.get(launched.startIndex);
+        preparePlaylistItem(launched.startIndex, start.positionMs >= 0 ? start.positionMs : Math.max(0, sentPositionMs), false);
+        playerView.removeCallbacks(playlistReportTick);
+        if (launched.reportIntervalMs > 0) {
+            playerView.postDelayed(playlistReportTick, launched.reportIntervalMs);
+        }
+    }
+
+    /** Everything about the item but the player: its stream, title, ids, segments, subtitles, headers. */
+    private void preparePlaylistItem(int index, long positionMs, boolean keepChoices) {
+        if (playlist == null) {
+            return;
+        }
+        final com.brouken.player.playlist.Playlist.Item item = playlist.items.get(index);
+        if (index != playlistIndex || playlistHistory.isEmpty()) {
+            playlistHistory.add(new long[]{index, System.currentTimeMillis() / 1000, positionMs, -1});
+            while (playlistHistory.size() > 500) {
+                playlistHistory.remove(0);
+            }
+        }
+        playlistIndex = index;
+        // The voice: the one picked earlier in this launch (by name), else the item's
+        playlistVoice = -1;
+        if (!item.voices.isEmpty()) {
+            playlistVoice = Math.max(0, Math.min(item.startVoice, item.voices.size() - 1));
+            if (playlistPickedVoice != null) {
+                for (int i = 0; i < item.voices.size(); i++) {
+                    if (item.voices.get(i).label.equalsIgnoreCase(playlistPickedVoice)) {
+                        playlistVoice = i;
+                    }
+                }
+            }
+        }
+        // The quality: the item's, or the resolution picked earlier in this launch where it has it
+        if (!keepChoices) {
+            final List<com.brouken.player.playlist.Playlist.Quality> qualities = playlistQualities();
+            playlistQuality = playlistVoice >= 0 ? item.voices.get(playlistVoice).startQuality : item.startQuality;
+            if (playlistQuality < 0 && item.uri == null && !qualities.isEmpty()) {
+                playlistQuality = 0;
+            }
+            if (playlistPickedResolution > 0) {
+                for (int i = 0; i < qualities.size(); i++) {
+                    if (qualities.get(i).resolution() == playlistPickedResolution) {
+                        playlistQuality = i;
+                    }
+                }
+            }
+        }
+        final Uri uri = playlistUri();
+        if (uri == null) {
+            return;
+        }
+        apiHeaders = playlist.headersFor(item);
+        final String series = item.title != null ? item.title : playlist.title;
+        if (series != null && item.season > 0 && item.episode > 0) {
+            apiTitle = String.format(Locale.ROOT, "%s S%02dE%02d", series, item.season, item.episode);
+        } else if (series != null) {
+            apiTitle = series;
+        } else {
+            apiTitle = item.episodeTitle;
+        }
+        apiLogoUrl = item.logo != null ? item.logo : playlist.logo;
+        apiBackgroundUrl = item.background != null ? item.background : playlist.background;
+        apiClipStartMs = item.clipStartMs;
+        apiClipEndMs = item.clipEndMs;
+        // Subtitles: the voice's, else the item's
+        apiSubs.clear();
+        final List<com.brouken.player.playlist.Playlist.Subtitle> subtitles =
+                playlistVoice >= 0 && item.voices.get(playlistVoice).subtitles != null
+                        ? item.voices.get(playlistVoice).subtitles : item.subtitles;
+        boolean selected = false;
+        for (int i = 0; i < subtitles.size(); i++) {
+            final com.brouken.player.playlist.Playlist.Subtitle subtitle = subtitles.get(i);
+            final boolean on = subtitle.selected && !selected;
+            selected |= on;
+            MediaItem.SubtitleConfiguration.Builder builder = SubtitleUtils.buildSubtitle(this, subtitle.uri,
+                    subtitle.label != null ? subtitle.label : subtitle.language, on).buildUpon()
+                    .setId(API_SUB_ID_PREFIX + i);
+            if (subtitle.mime != null) {
+                builder.setMimeType(subtitle.mime);
+            }
+            if (subtitle.language != null) {
+                builder.setLanguage(subtitle.language);
+            }
+            apiSubs.add(builder.build());
+        }
+        mPrefs.updateMedia(this, uri, null);
+        mPrefs.updatePosition(positionMs);
+        // Segments and ids, as for one video
+        final Bundle extras = new Bundle();
+        if (item.segments != null) {
+            extras.putString("segments", item.segments);
+        }
+        if (item.imdbId != null) {
+            extras.putString("imdb_id", item.imdbId);
+        }
+        if (item.tmdbId != null) {
+            extras.putString("tmdb_id", item.tmdbId);
+        }
+        extras.putInt("season", item.season);
+        extras.putInt("episode", item.episode);
+        readSkipExtras(extras);
+        if (apiSubs.isEmpty()) {
+            searchSubtitles();
+        }
+    }
+
+    private List<com.brouken.player.playlist.Playlist.Quality> playlistQualities() {
+        if (playlist == null) {
+            return Collections.emptyList();
+        }
+        final com.brouken.player.playlist.Playlist.Item item = playlist.items.get(playlistIndex);
+        return playlistVoice >= 0 ? item.voices.get(playlistVoice).qualities : item.qualities;
+    }
+
+    @Nullable
+    private Uri playlistUri() {
+        if (playlist == null) {
+            return null;
+        }
+        final com.brouken.player.playlist.Playlist.Item item = playlist.items.get(playlistIndex);
+        final List<com.brouken.player.playlist.Playlist.Quality> qualities = playlistQualities();
+        if (playlistQuality >= 0 && playlistQuality < qualities.size()) {
+            return qualities.get(playlistQuality).uri;
+        }
+        if (playlistVoice >= 0) {
+            final com.brouken.player.playlist.Playlist.Voice voice = item.voices.get(playlistVoice);
+            return voice.uri != null ? voice.uri : (voice.qualities.isEmpty() ? null : voice.qualities.get(0).uri);
+        }
+        return item.uri != null ? item.uri : (qualities.isEmpty() ? null : qualities.get(0).uri);
+    }
+
+    /** Remembers where the playing item is, before another one (or another quality) is loaded. */
+    private void notePlaylistPosition() {
+        if (playlist == null || player == null) {
+            return;
+        }
+        final long duration = player.getDuration();
+        if (duration != C.TIME_UNSET && duration > 0) {
+            playlistDurations[playlistIndex] = duration;
+        }
+        final long position = player.getPlaybackState() == Player.STATE_ENDED && duration != C.TIME_UNSET
+                ? duration : player.getCurrentPosition();
+        playlistPositions[playlistIndex] = position;
+        if (!playlistHistory.isEmpty()) {
+            final long[] visit = playlistHistory.get(playlistHistory.size() - 1);
+            visit[2] = position;
+            visit[3] = duration != C.TIME_UNSET ? duration : -1;
+        }
+    }
+
+    /** Plays another item: from its beginning when it follows on by itself, else where the app said. */
+    private void playPlaylistItem(int index, boolean fromUser) {
+        if (playlist == null || index < 0 || index >= playlist.size()) {
+            return;
+        }
+        notePlaylistPosition();
+        final com.brouken.player.playlist.Playlist.Item item = playlist.items.get(index);
+        long position = 0;
+        if (fromUser) {
+            position = playlistPositions[index] >= 0 && playlistPositions[index] < playlistDurations[index]
+                    ? playlistPositions[index] : Math.max(0, item.positionMs);
+        }
+        releasePlayer();
+        preparePlaylistItem(index, position, false);
+        playbackFinished = false;
+        focusPlay = true;
+        initializePlayer();
+    }
+
+    /** Another quality or voice of the same item, at the same moment. */
+    private void switchPlaylistStream() {
+        if (playlist == null || player == null) {
+            return;
+        }
+        final long position = player.getCurrentPosition();
+        notePlaylistPosition();
+        releasePlayer();
+        preparePlaylistItem(playlistIndex, position, true);
+        initializePlayer();
+    }
+
+    private boolean playlistHasNext() {
+        return playlist != null && playlistIndex + 1 < playlist.size();
+    }
+
+    /** The video ended: the next item, or the end of the session. */
+    private void onPlaylistItemEnded() {
+        notePlaylistPosition();
+        if (playlistHasNext() && mPrefs.playNext) {
+            playPlaylistItem(playlistIndex + 1, false);
+        } else {
+            if (!playlistHasNext()) {
+                playlistCompleted = true;
+            }
+            finish();
+        }
+    }
+
+    /** The session as Just+ Player reports it (docs/PLAYLIST_API.md, section 7). */
+    private Intent playlistResult(String endBy) {
+        final Intent intent = new Intent("com.justplus.player.result");
+        if (playlist == null) {
+            return intent;
+        }
+        final Uri uri = mPrefs.mediaUri;
+        if (uri != null) {
+            intent.setData(uri);
+            intent.putExtra("uri", uri.toString());
+        }
+        intent.putExtra("index", playlistIndex);
+        final long position = Math.max(0, playlistPositions[playlistIndex]);
+        final long duration = Math.max(0, playlistDurations[playlistIndex]);
+        intent.putExtra("position_sec", (int) (position / 1000));
+        intent.putExtra("position_ms", position);
+        intent.putExtra("duration_sec", (int) (duration / 1000));
+        intent.putExtra("duration_ms", duration);
+        final int[] positionsSec = new int[playlistPositions.length];
+        for (int i = 0; i < positionsSec.length; i++) {
+            positionsSec[i] = playlistPositions[i] < 0 ? -1 : (int) (playlistPositions[i] / 1000);
+        }
+        intent.putExtra("positions_sec", positionsSec);
+        intent.putExtra("positions_ms", playlistPositions.clone());
+        intent.putExtra("end_by", endBy);
+        final Bundle[] history = new Bundle[playlistHistory.size()];
+        for (int i = 0; i < history.length; i++) {
+            final long[] visit = playlistHistory.get(i);
+            final Bundle entry = new Bundle();
+            entry.putInt("index", (int) visit[0]);
+            entry.putLong("started_at", visit[1]);
+            entry.putLong("ended_at", System.currentTimeMillis() / 1000);
+            entry.putInt("position_sec", (int) (visit[2] / 1000));
+            entry.putLong("position_ms", visit[2]);
+            entry.putInt("duration_sec", visit[3] < 0 ? -1 : (int) (visit[3] / 1000));
+            entry.putLong("duration_ms", visit[3]);
+            history[i] = entry;
+        }
+        intent.putExtra("history", history);
+        if (playlistVoice >= 0) {
+            intent.putExtra("voice_label", playlist.items.get(playlistIndex).voices.get(playlistVoice).label);
+        }
+        if (player != null) {
+            for (Tracks.Group group : player.getCurrentTracks().getGroups()) {
+                if (!group.isSelected()) {
+                    continue;
+                }
+                for (int i = 0; i < group.length; i++) {
+                    if (!group.isTrackSelected(i)) {
+                        continue;
+                    }
+                    final Format format = group.getTrackFormat(i);
+                    if (group.getType() == C.TRACK_TYPE_AUDIO) {
+                        intent.putExtra("audio_language", format.language);
+                        intent.putExtra("audio_label", format.label);
+                    } else if (group.getType() == C.TRACK_TYPE_TEXT) {
+                        intent.putExtra("subtitle_language", format.language);
+                        intent.putExtra("subtitle_label", format.label);
+                    }
+                }
+            }
+        }
+        return intent;
+    }
+
+    /** To the app's result_callback, when it gave one; the same report is not sent twice. */
+    private void sendPlaylistReport(String endBy) {
+        if (playlist == null || playlist.resultCallback == null) {
+            return;
+        }
+        if (player != null) {
+            notePlaylistPosition();
+        }
+        final Intent result = playlistResult(endBy);
+        final String signature = endBy + "|" + playlistIndex + "|" + java.util.Arrays.toString(playlistPositions);
+        if (signature.equals(playlistLastReport)) {
+            return;
+        }
+        playlistLastReport = signature;
+        try {
+            playlist.resultCallback.send(this, Activity.RESULT_OK, result);
+        } catch (android.app.PendingIntent.CanceledException e) {
+            android.util.Log.w("Playlist", "result callback gone", e);
+        }
+    }
+
+    private String playlistEndBy() {
+        if (!playlistPlayed) {
+            return "cancelled";
+        }
+        return playlistCompleted ? "completion" : "user";
+    }
+
+    private void showPlaylistPopup(View anchor) {
+        if (playlist == null) {
+            return;
+        }
+        final ControlsPopup popup = new ControlsPopup(this);
+        popup.addHeader(playlist.title != null ? playlist.title : getString(R.string.playlist_panel));
+        for (int i = 0; i < playlist.size(); i++) {
+            final int index = i;
+            final com.brouken.player.playlist.Playlist.Item item = playlist.items.get(i);
+            String detail = null;
+            if (playlistPositions[i] >= 0 && playlistDurations[i] > 0) {
+                detail = playlistPositions[i] >= playlistDurations[i] - 1000 ? getString(R.string.playlist_watched)
+                        : getString(R.string.playlist_left, formatMinutes(playlistDurations[i] - playlistPositions[i]));
+            }
+            popup.addOption(item.label(i), detail, i == playlistIndex, () -> {
+                if (index != playlistIndex) {
+                    playPlaylistItem(index, true);
+                }
+            });
+        }
+        popup.addDivider();
+        popup.addToggle(getString(R.string.playlist_play_next), null, mPrefs.playNext, on -> {
+            mPrefs.playNext = on;
+            mPrefs.putBoolean("playNext", on);
+        });
+        showControlsPopup(popup, anchor);
+    }
+
+    private String formatMinutes(long ms) {
+        final long minutes = Math.max(1, Math.round(ms / 60000.0));
+        return getResources().getQuantityString(R.plurals.minutes_short, (int) minutes, (int) minutes);
+    }
+
+    private void showQualityPopup(View anchor) {
+        final List<com.brouken.player.playlist.Playlist.Quality> qualities = playlistQualities();
+        if (qualities.isEmpty()) {
+            return;
+        }
+        final ControlsPopup popup = new ControlsPopup(this);
+        popup.addHeader(getString(R.string.quality_panel));
+        final Uri playing = mPrefs.mediaUri;
+        for (int i = 0; i < qualities.size(); i++) {
+            final int index = i;
+            final com.brouken.player.playlist.Playlist.Quality quality = qualities.get(i);
+            popup.addOption(quality.label, null, quality.uri.equals(playing), () -> {
+                if (!quality.uri.equals(mPrefs.mediaUri)) {
+                    playlistQuality = index;
+                    playlistPickedResolution = quality.resolution();
+                    switchPlaylistStream();
+                }
+            });
+        }
+        showControlsPopup(popup, anchor);
+    }
+
+    private void showVoicePopup(View anchor) {
+        if (playlist == null || playlistVoice < 0) {
+            return;
+        }
+        final com.brouken.player.playlist.Playlist.Item item = playlist.items.get(playlistIndex);
+        final ControlsPopup popup = new ControlsPopup(this);
+        popup.addHeader(getString(R.string.voice_panel));
+        for (int i = 0; i < item.voices.size(); i++) {
+            final int index = i;
+            final com.brouken.player.playlist.Playlist.Voice voice = item.voices.get(i);
+            popup.addOption(voice.label, null, i == playlistVoice, () -> {
+                if (index == playlistVoice) {
+                    return;
+                }
+                // Same moment, and the same resolution where the voice has it
+                final List<com.brouken.player.playlist.Playlist.Quality> now = playlistQualities();
+                final int resolution = playlistQuality >= 0 && playlistQuality < now.size()
+                        ? now.get(playlistQuality).resolution() : playlistPickedResolution;
+                playlistVoice = index;
+                playlistPickedVoice = voice.label;
+                playlistQuality = voice.startQuality;
+                for (int q = 0; q < voice.qualities.size(); q++) {
+                    if (resolution > 0 && voice.qualities.get(q).resolution() == resolution) {
+                        playlistQuality = q;
+                    }
+                }
+                switchPlaylistStream();
+            });
+        }
+        showControlsPopup(popup, anchor);
+    }
+
+    /** For the controls panel: the item, as "3 of 10". */
+    private String playlistState() {
+        return playlist == null ? "" : getString(R.string.playlist_state, playlistIndex + 1, playlist.size());
+    }
+
+    @Nullable
+    private String qualityState() {
+        final List<com.brouken.player.playlist.Playlist.Quality> qualities = playlistQualities();
+        for (com.brouken.player.playlist.Playlist.Quality quality : qualities) {
+            if (quality.uri.equals(mPrefs.mediaUri)) {
+                return quality.label;
+            }
+        }
+        return null;
+    }
+
     // ---- Skip intros, recaps and credits
     //
     // From Just+ Player (public domain): its online lookup with cross-source voting (skip/SegmentFinder),
@@ -6439,6 +7003,44 @@ public class PlayerActivity extends Activity {
             }
         }
     };
+
+    /** The logo and backdrop the app sent (they outrank what the lookup finds). */
+    private void loadApiArtwork() {
+        final Uri video = mPrefs.mediaUri;
+        final int width = getResources().getDisplayMetrics().widthPixels;
+        if (apiLogoUrl != null) {
+            com.brouken.player.info.TitleLookup.loadImage(apiLogoUrl, Math.min(width, Utils.dpToPx(480)), bitmap -> {
+                if (bitmap != null && video != null && video.equals(mPrefs.mediaUri)) {
+                    titleLogo = bitmap;
+                    titleLogoLocal = true;
+                    updateLoadingScreen();
+                    refreshPauseScreen();
+                }
+            });
+        }
+        if (apiBackgroundUrl != null) {
+            com.brouken.player.info.TitleLookup.loadImage(apiBackgroundUrl, width, bitmap -> {
+                if (bitmap != null && video != null && video.equals(mPrefs.mediaUri)) {
+                    titleBackdrop = bitmap;
+                    titleBackdropSent = true;
+                    updateLoadingScreen();
+                    refreshPauseScreen();
+                }
+            });
+        }
+    }
+
+    /** {@link #titleBackdrop} came from the app: the lookup's doesn't replace it. */
+    private boolean titleBackdropSent;
+
+    /** One video's headers, logo and backdrop (MX Player style launch). */
+    private void readApiStreamExtras(Bundle bundle) {
+        apiHeaders = com.brouken.player.playlist.Playlist.headers(bundle.get("headers"));
+        final Object logo = bundle.get("logo");
+        final Object background = bundle.get("background");
+        apiLogoUrl = logo instanceof String ? (String) logo : null;
+        apiBackgroundUrl = background instanceof String ? (String) background : null;
+    }
 
     /** The extras the app sent with the video: segments, and the title's ids for the online lookup. */
     private void readSkipExtras(@Nullable Bundle bundle) {
@@ -7386,7 +7988,8 @@ public class PlayerActivity extends Activity {
 
     void setEndControlsVisible(boolean visible) {
         final int deleteVisible = (visible && haveMedia && Utils.isDeletable(this, mPrefs.mediaUri)) ? View.VISIBLE : View.INVISIBLE;
-        final int nextVisible = (visible && haveMedia && (nextUri != null || (mPrefs.askScope && !isTvBox))) ? View.VISIBLE : View.INVISIBLE;
+        final int nextVisible = (visible && haveMedia && (playlist != null ? playlistHasNext()
+                : (nextUri != null || (mPrefs.askScope && !isTvBox)))) ? View.VISIBLE : View.INVISIBLE;
         findViewById(R.id.delete).setVisibility(deleteVisible);
         findViewById(R.id.next).setVisibility(nextVisible);
     }
@@ -7439,6 +8042,12 @@ public class PlayerActivity extends Activity {
     }
 
     void skipToNext() {
+        if (playlist != null) {
+            if (playlistHasNext()) {
+                playPlaylistItem(playlistIndex + 1, false);
+            }
+            return;
+        }
         if (nextUri != null) {
             releasePlayer();
             mPrefs.updateMedia(this, nextUri, null);

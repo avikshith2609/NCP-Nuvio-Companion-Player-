@@ -79,6 +79,12 @@
             app:title="@string/pref_parental_guide" />
 
         <SwitchPreferenceCompat
+            app:key="playNext"
+            app:defaultValue="true"
+            app:summary="@string/pref_play_next_summary"
+            app:title="@string/pref_play_next" />
+
+        <SwitchPreferenceCompat
             app:key="clock"
             app:defaultValue="true"
             app:summary="@string/pref_clock_summary"
