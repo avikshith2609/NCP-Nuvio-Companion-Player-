@@ -114,6 +114,7 @@ class Prefs {
     public static final String PREF_KEY_SUBTITLE_EDGE = "subtitleEdge";
     public static final String PREF_KEY_SECOND_SUBTITLE_PAUSED = "secondSubtitlePaused";
     private static final String PREF_KEY_GLASS_EFFECTS = "glassEffects";
+    private static final String PREF_KEY_SUBTITLE_ABOVE_CONTROLS = "subtitleAboveControls";
     public static final String PREF_KEY_MDBLIST_KEY = "mdblistKey";
     public static final String PREF_KEY_TMDB_KEY = "tmdbKey";
     private static final String PREF_KEY_LANGUAGE_AUDIO = "languageAudio";
@@ -231,6 +232,8 @@ class Prefs {
     public boolean secondSubtitlePaused = false;
     /** Liquid Glass that bends the picture (Android 13+); off: drawn glass. */
     public boolean glassEffects = true;
+    /** Subtitles move up above the dock while it shows. */
+    public boolean subtitleAboveControls = true;
     /** The user's MDBList API key, for the Rotten Tomatoes scores (empty: IMDb only). */
     public String mdblistKey = "";
     /** The user's TMDB API key or read access token, for details in the device's language (empty: English). */
@@ -393,6 +396,7 @@ class Prefs {
         subtitleEdge = mSharedPreferences.getInt(PREF_KEY_SUBTITLE_EDGE, subtitleEdge);
         secondSubtitlePaused = mSharedPreferences.getBoolean(PREF_KEY_SECOND_SUBTITLE_PAUSED, secondSubtitlePaused);
         glassEffects = mSharedPreferences.getBoolean(PREF_KEY_GLASS_EFFECTS, glassEffects);
+        subtitleAboveControls = mSharedPreferences.getBoolean(PREF_KEY_SUBTITLE_ABOVE_CONTROLS, subtitleAboveControls);
         tmdbKey = mSharedPreferences.getString(PREF_KEY_TMDB_KEY, "");
         if (tmdbKey == null) {
             tmdbKey = "";

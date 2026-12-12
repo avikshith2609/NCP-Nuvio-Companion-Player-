@@ -71,7 +71,7 @@ Prism Player's controls are made for holding a big tablet in your hands:
 - **Grip guard (tablets):** touches that start at the very left or right edge (about 7% of the width) are ignored when they're a resting thumb (held down) or a palm (a large touch): they don't show or hide the controls, seek or change the brightness or volume. A quick tap with a fingertip there still works. Another finger works as usual at the same time, and the buttons are never affected.
 - **Centre:** round back 10 s, play/pause and forward 10 s buttons. Tapping back/forward spins its arrow and shows the amount (adding up: *+20 s*) just above it.
 - **Time (tablets):** the time bar runs the full width of the dock; the time sits between the buttons below it, with the time the video ends: *12:34 / 45:00 · ends 5:42 PM* (the end time is left out when there isn't room).
-- **Subtitles stay put:** they keep their place at the bottom when the controls show (the dock may cover them while it's up).
+- **Subtitles and the dock:** while the controls show, subtitles move up above the dock and come back down with it, following it frame by frame as it slides and fades (*Subtitles move up above the controls* in the settings turns it off).
 - **Hold for 2×:** touch and hold anywhere on the video to play at double speed until you let go.
 - **Lock:** *Lock the screen* in the gear's panel; touch and hold to unlock.
 - **Gestures:** double tap on the left or right side to go back or forward 10 s (shown as a round disc with the amount, e.g. *+20 s*); swipe left or right to move through the video (shown as *+0:15* and *12:34 / 45:00*); pinch to zoom. Swiping up and down never changes the brightness or volume: the device's own are used.

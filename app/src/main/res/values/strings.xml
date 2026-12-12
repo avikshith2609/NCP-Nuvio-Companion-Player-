@@ -313,6 +313,8 @@
     <string name="pref_resume_start">Start from the beginning</string>
     <string name="sound_volume">Volume</string>
     <string name="picture_adjust">Adjustments</string>
+    <string name="pref_subtitle_above_controls">Subtitles move up above the controls</string>
+    <string name="pref_subtitle_above_controls_summary">While the controls show, the subtitles rise above them, and go back down with them. Off: they stay at the bottom (the controls can cover them).</string>
     <string name="button_look">Adjustments and ambient light</string>
     <!-- The panel of the sun button in the dock (back row of its sub-panels: "‹ Picture & light") -->
     <string name="popup_look">Picture &amp; light</string>

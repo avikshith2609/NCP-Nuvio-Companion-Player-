@@ -47,6 +47,7 @@ import android.view.MotionEvent;
 import android.view.SurfaceView;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.ViewTreeObserver;
 import android.view.Window;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
@@ -340,6 +341,7 @@ public class PlayerActivity extends Activity {
         playerView = findViewById(R.id.video_view);
         // The glass controls see the video through a copy of its surface (see GlassBackdrop)
         GlassBackdrop.attach(playerView.getVideoSurfaceView());
+        playerView.getViewTreeObserver().addOnPreDrawListener(subtitlesFollowDock);
         setupAmbientLight();
         GlassBackdrop.setLowPower(isTvBox);
         LiquidGlassDrawable.setEnabled(mPrefs.glassEffects);
@@ -3221,11 +3223,51 @@ public class PlayerActivity extends Activity {
         if (subtitleView == null) {
             return;
         }
-        // Always where the subtitle position setting puts them: they no longer move up above the dock
-        // while the controls show (they sometimes stayed up there after the controls went)
-        final float fraction = Math.max(0f, SubtitleView.DEFAULT_BOTTOM_PADDING_FRACTION * 2f / 3f
+        final float base = Math.max(0f, SubtitleView.DEFAULT_BOTTOM_PADDING_FRACTION * 2f / 3f
                 + mPrefs.subtitlePosition * 0.01f);
-        subtitleView.setBottomPaddingFraction(fraction);
+        float fraction = base;
+        // Above the dock while it's on screen, from where it actually is right now (called every frame,
+        // see subtitlesFollowDock): they rise and settle with the dock as it slides and fades, and come
+        // down whenever it's gone, whichever way it went (before, the lift was worked out only when the
+        // controls showed or hid, and was sometimes left up after they went)
+        final View dock = findViewById(R.id.exo_bottom_bar);
+        final int height = subtitleView.getHeight();
+        if (mPrefs.subtitleAboveControls && dock != null && height > 0 && dock.getHeight() > 0 && dock.isShown()) {
+            final float alpha = shownAlpha(dock);
+            if (alpha > 0.02f) {
+                dock.getLocationInWindow(dockOnScreen);
+                subtitleView.getLocationInWindow(subtitlesOnScreen);
+                final float needed = (subtitlesOnScreen[1] + height - dockOnScreen[1] + Utils.dpToPx(12)) / (float) height;
+                if (needed > base) {
+                    fraction = base + (needed - base) * Math.min(1f, alpha);
+                }
+            }
+        }
+        if (Math.abs(fraction - subtitleFractionApplied) > 0.0005f) {
+            subtitleFractionApplied = fraction;
+            subtitleView.setBottomPaddingFraction(fraction);
+        }
+    }
+
+    private final int[] dockOnScreen = new int[2];
+    private final int[] subtitlesOnScreen = new int[2];
+    private float subtitleFractionApplied = -1f;
+
+    /** Before each frame: the subtitles keep clear of the dock wherever it is in its animation. */
+    private final ViewTreeObserver.OnPreDrawListener subtitlesFollowDock = () -> {
+        applySubtitlePosition();
+        return true;
+    };
+
+    /** How opaque {@code view} is on screen (its own alpha times its parents' within the player). */
+    private float shownAlpha(View view) {
+        float alpha = 1f;
+        View current = view;
+        while (current != null && current != playerView) {
+            alpha *= current.getAlpha();
+            current = current.getParent() instanceof View ? (View) current.getParent() : null;
+        }
+        return alpha;
     }
 
     /** "As video", "23.976 fps", with the speed in % when it matches no frame rate. */
