@@ -3093,6 +3093,7 @@ public class PlayerActivity extends Activity {
             final FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT,
                     FrameLayout.LayoutParams.WRAP_CONTENT, android.view.Gravity.TOP | android.view.Gravity.CENTER_HORIZONTAL);
             ((FrameLayout) subtitleView.getParent()).addView(secondSubtitleView, params);
+            applySubtitleHalo();
         }
         if (secondSubtitleView == null) {
             return;
@@ -7445,11 +7446,44 @@ public class PlayerActivity extends Activity {
     private void setupAmbientLight() {
         if (ambientView == null) {
             ambientView = new com.brouken.player.picture.AmbientLightView(this);
-            // Behind everything in the player: the video's surface shows through it, only the bars are lit
-            playerView.addView(ambientView, 0, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.MATCH_PARENT));
+            // Over the video (to fill black bars that are part of the video itself) but under the
+            // subtitles: it draws only outside the picture
+            final int subtitles = playerView.getSubtitleView() != null ? playerView.indexOfChild(playerView.getSubtitleView()) : -1;
+            playerView.addView(ambientView, subtitles >= 0 ? subtitles : Math.min(1, playerView.getChildCount()),
+                    new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         }
+        ambientView.setVideoView(playerView.getVideoSurfaceView());
         ambientView.configure(mPrefs.ambientMode, mPrefs.ambientBrightness, mPrefs.ambientReach, mPrefs.ambientFollow);
+        applySubtitleHalo();
+    }
+
+    /**
+     * With ambient light on, subtitles in the bars sit over light: a soft dark halo around the letters
+     * (their own shape, black, blurred, under them) keeps them easy to read.
+     */
+    private void applySubtitleHalo() {
+        final boolean on = ambientView != null && ambientView.isOn();
+        final SubtitleView subtitleView = playerView.getSubtitleView();
+        if (subtitleView != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            if (on) {
+                final float radius = getResources().getDisplayMetrics().density * 5f;
+                final android.graphics.ColorMatrix black = new android.graphics.ColorMatrix(new float[]{
+                        0, 0, 0, 0, 0,
+                        0, 0, 0, 0, 0,
+                        0, 0, 0, 0, 0,
+                        0, 0, 0, 2f, 0});
+                final android.graphics.RenderEffect halo = android.graphics.RenderEffect.createBlurEffect(radius, radius,
+                        android.graphics.RenderEffect.createColorFilterEffect(new android.graphics.ColorMatrixColorFilter(black)),
+                        android.graphics.Shader.TileMode.DECAL);
+                subtitleView.setRenderEffect(android.graphics.RenderEffect.createBlendModeEffect(halo,
+                        android.graphics.RenderEffect.createOffsetEffect(0f, 0f), android.graphics.BlendMode.SRC_OVER));
+            } else {
+                subtitleView.setRenderEffect(null);
+            }
+        }
+        if (secondSubtitleView != null) {
+            secondSubtitleView.setShadowLayer(on ? 16f : 6f, 0f, on ? 0f : 2f, on ? 0xF5000000 : 0xE6000000);
+        }
     }
 
     private String ambientName(String mode) {

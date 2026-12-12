@@ -5,13 +5,12 @@ import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.LinearGradient;
-import android.graphics.Matrix;
 import android.graphics.Paint;
 import android.graphics.PorterDuff;
 import android.graphics.PorterDuffXfermode;
 import android.graphics.Rect;
 import android.graphics.RectF;
-import android.graphics.RenderEffect;
+import android.graphics.Region;
 import android.graphics.Shader;
 import android.os.Build;
 import android.os.SystemClock;
@@ -23,21 +22,24 @@ import androidx.annotation.Nullable;
 import com.brouken.player.GlassBackdrop;
 
 /**
- * Ambient light in the bars around a picture that doesn't fill the screen (Just+ Player has the
- * same): <b>Glow</b> continues the picture's colours out into the bars, <b>Cinema</b> puts the whole
- * scene, blurred, behind it, <b>Echo</b> ripples it out in fading rings, <b>Mirror</b> reflects it as on
- * glass. Brightness, reach (how far into the bars) and how quickly the light follows the picture are
- * set.
+ * Ambient light around a picture that doesn't fill the screen (Just+ Player has the same): <b>Glow</b>
+ * continues the picture's colours out from its edges, <b>Cinema</b> puts the whole scene, softened,
+ * around it, <b>Echo</b> ripples it out in fading rings, <b>Mirror</b> reflects it as on glass.
+ * Brightness, reach (how far out) and how quickly the light follows the picture are set.
  *
- * <p>The light is drawn the way "Ambient light for YouTube" (WesselKroos/youtube-ambilight, MIT) does:
- * a small, soft copy of the frame is projected larger than the picture, so each bar gets the colours
- * of the picture's edge next to it, at full strength near the picture and easing out towards the
- * screen's edge; the colours are smoothed over time and a little richer than the picture's.
+ * <p>The light starts exactly at the picture's edge, wherever that is: the screen's bars around the
+ * video, and also black bars that are part of the video itself (a 2.39:1 film in a 16:9 file). Those
+ * are found in the frames (rows and columns from the edges that are truly black, the same at both
+ * sides): the picture growing into a bar is taken at once, a bar growing only once it has held for a
+ * moment, so a dark scene isn't taken for one. Colours are sampled from the picture only.
  *
- * <p>It sits behind the video's SurfaceView, which shows through it: only the bars are seen. Frames
- * come from {@link GlassBackdrop}'s copies (the same ones the Liquid Glass uses), asked for by this
- * view's own loop (about 15 a second while there are bars, rarely otherwise), so it runs whether the
- * controls are up or not.
+ * <p>Drawn as "Ambient light for YouTube" (WesselKroos/youtube-ambilight, MIT) does it: a small, soft
+ * copy of the picture projected out past it, at full strength at its edge and easing out, smoothed over
+ * time and a little richer than the picture, so it reads as light.
+ *
+ * <p>It's over the video (to cover bars inside it) and under the subtitles, and never draws on the
+ * picture itself. Frames come from {@link GlassBackdrop}'s copies (the same ones the Liquid Glass uses),
+ * asked for by this view's own loop (about 15 a second while there are bars, rarely otherwise).
  */
 public final class AmbientLightView extends View {
 
@@ -54,10 +56,15 @@ public final class AmbientLightView extends View {
     private static final float[] FADE_POSITION = {0f, 0.25f, 0.5f, 0.7f, 0.85f, 1f};
     private static final float[] FADE_ALPHA = {0f, 0.1f, 0.32f, 0.6f, 0.88f, 1f};
 
+    /** Bars inside the video up to this much of its height (or width) a side: 2.76:1 in 16:9 is 18 %. */
+    private static final float MAX_BAR = 0.22f;
+    /** Thinner than this isn't a bar (a few black lines left by the encoder). */
+    private static final float MIN_BAR = 0.006f;
+
     private String mode = OFF;
     /** 0..1 */
     private float brightness = 0.8f;
-    /** 0..1: how far into the bars. */
+    /** 0..1: how far out. */
     private float reach = 0.7f;
     /** 0..1 per update: how much of the new picture is taken (quick follows at once). */
     private float follow = 0.3f;
@@ -73,15 +80,38 @@ public final class AmbientLightView extends View {
     /** The latest copy as it is (for the reflection, which should follow the picture exactly). */
     @Nullable
     private Bitmap sharp;
+    /** The picture's part of {@link #sharp} (without the video's own bars). */
+    private final Rect sharpPicture = new Rect();
 
+    /** The video's own black bars, as a part of its height (top and bottom) and width (left and right). */
+    private float barV;
+    private float barH;
+    private float pendingV = -1f;
+    private float pendingH = -1f;
+    private int pendingCountV;
+    private int pendingCountH;
+    private boolean barsSeen;
+    private long lastDetect;
+    private int[] line = new int[0];
+    /** The size of the frames the bars were read from (a row of them is a few pixels on screen). */
+    private int frameWidth;
+    private int frameHeight;
+    /** Where the picture's edge may be off by a row of the frame: how far the light goes over it. */
+    private float insetX = 1f;
+    private float insetY = 1f;
+
+    @Nullable
+    private View videoView;
     private final Paint filter = new Paint(Paint.FILTER_BITMAP_FLAG | Paint.ANTI_ALIAS_FLAG);
     private final Paint mask = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Rect src = new Rect();
     private final Rect sampleRect = new Rect(0, 0, SMALL_W, SMALL_H);
     private final RectF dst = new RectF();
+    /** The picture on screen (this view's coordinates), without any bars. */
     private final RectF video = new RectF();
-    private final Matrix matrix = new Matrix();
+    private final RectF clip = new RectF();
     private final int[] location = new int[2];
+    private final int[] videoLocation = new int[2];
     private long lastVersion = -1;
     private long lastUpdate;
     private boolean bars;
@@ -96,17 +126,17 @@ public final class AmbientLightView extends View {
         setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
     }
 
+    /** The video's surface: where the picture (with any bars it has) is on screen. */
+    public void setVideoView(@Nullable View view) {
+        videoView = view;
+    }
+
     public void configure(String mode, int brightnessPercent, int reachPercent, int followPercent) {
         this.mode = mode == null ? OFF : mode;
         // (a perceptual curve: 60 % is clearly there, 100 % is the colours at full strength)
         this.brightness = (float) Math.pow(Math.max(0.05f, Math.min(1f, brightnessPercent / 100f)), 0.6);
         this.reach = Math.max(0.1f, Math.min(1f, reachPercent / 100f));
         this.follow = 0.06f + 0.6f * Math.max(0f, Math.min(1f, followPercent / 100f));
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            // Softens the enlarged copy (a little only for the reflection, which should stay a reflection)
-            final float radius = getResources().getDisplayMetrics().density * (MIRROR.equals(this.mode) ? 3f : 16f);
-            setRenderEffect(OFF.equals(this.mode) ? null : RenderEffect.createBlurEffect(radius, radius, Shader.TileMode.CLAMP));
-        }
         if (OFF.equals(this.mode)) {
             haveSmooth = false;
             sharp = null;
@@ -168,7 +198,8 @@ public final class AmbientLightView extends View {
             return;
         }
         final GlassBackdrop backdrop = GlassBackdrop.current();
-        if (backdrop == null) {
+        // (a still standing in for the video, the loading screen, isn't the picture)
+        if (backdrop == null || backdrop.isHeld()) {
             return;
         }
         final Bitmap frame = backdrop.frame();
@@ -176,16 +207,133 @@ public final class AmbientLightView extends View {
         if (frame != null && backdrop.version() != lastVersion && now - lastUpdate >= 60) {
             lastVersion = backdrop.version();
             lastUpdate = now;
+            if (now - lastDetect >= 250) {
+                lastDetect = now;
+                detectBars(frame);
+            }
             sharp = frame;
-            takeFrame(frame);
+            final int w = frame.getWidth();
+            final int h = frame.getHeight();
+            sharpPicture.set(Math.round(w * barH), Math.round(h * barV), w - Math.round(w * barH), h - Math.round(h * barV));
+            takeFrame(frame, sharpPicture);
             invalidate();
         }
     }
 
-    /** The new picture, small, mixed into what was there (the light follows it, not every flicker). */
-    private void takeFrame(Bitmap frame) {
-        src.set(0, 0, frame.getWidth(), frame.getHeight());
-        sampleCanvas.drawBitmap(frame, src, sampleRect, filter);
+    // ---- The video's own black bars
+
+    /** Looks for black bars in the frame (rows and columns from its edges that are truly black). */
+    private void detectBars(Bitmap frame) {
+        final int w = frame.getWidth();
+        final int h = frame.getHeight();
+        if (w < 32 || h < 32) {
+            return;
+        }
+        frameWidth = w;
+        frameHeight = h;
+        if (line.length < Math.max(w, h)) {
+            line = new int[Math.max(w, h)];
+        }
+        final int maxRows = (int) (h * MAX_BAR);
+        final int maxCols = (int) (w * MAX_BAR);
+        int top = 0;
+        while (top < maxRows && blackRow(frame, top, w)) {
+            top++;
+        }
+        int bottom = 0;
+        while (bottom < maxRows && blackRow(frame, h - 1 - bottom, w)) {
+            bottom++;
+        }
+        int left = 0;
+        while (left < maxCols && blackColumn(frame, left, h)) {
+            left++;
+        }
+        int right = 0;
+        while (right < maxCols && blackColumn(frame, w - 1 - right, h)) {
+            right++;
+        }
+        // Bars are the same at both sides: the smaller of the two (a dark sky at the top isn't a bar).
+        // Black from both sides as far as bars go says nothing (a dark scene, a fade).
+        if (top < maxRows || bottom < maxRows) {
+            barV = settle(barV, Math.min(top, bottom) / (float) h, true);
+        }
+        if (left < maxCols || right < maxCols) {
+            barH = settle(barH, Math.min(left, right) / (float) w, false);
+        }
+        barsSeen = true;
+    }
+
+    /**
+     * The bar from a new reading: smaller at once (the picture reaches there: never light over it),
+     * larger once it has held for about a second (or for the first reading of a video, sooner).
+     */
+    private float settle(float current, float reading, boolean vertical) {
+        final float value = reading < MIN_BAR ? 0f : reading;
+        if (value <= current + 0.004f) {
+            if (vertical) {
+                pendingV = -1f;
+            } else {
+                pendingH = -1f;
+            }
+            return value < current - 0.004f ? value : current;
+        }
+        float pending = vertical ? pendingV : pendingH;
+        int count = vertical ? pendingCountV : pendingCountH;
+        if (pending >= 0 && Math.abs(value - pending) < 0.008f) {
+            count++;
+            pending = Math.min(pending, value);
+        } else {
+            pending = value;
+            count = 1;
+        }
+        final boolean accept = count >= (barsSeen ? 4 : 2);
+        if (vertical) {
+            pendingV = accept ? -1f : pending;
+            pendingCountV = count;
+        } else {
+            pendingH = accept ? -1f : pending;
+            pendingCountH = count;
+        }
+        return accept ? pending : current;
+    }
+
+    private boolean blackRow(Bitmap frame, int y, int w) {
+        frame.getPixels(line, 0, w, 0, y, w, 1);
+        return black(w);
+    }
+
+    private boolean blackColumn(Bitmap frame, int x, int h) {
+        frame.getPixels(line, 0, 1, x, 0, 1, h);
+        return black(h);
+    }
+
+    /**
+     * Video black: no pixel above a trace, and black on average. Bars are encoded pure black (0 with a
+     * little noise); the darkest parts of a dark scene still average a few steps above it.
+     */
+    private boolean black(int count) {
+        int sum = 0;
+        int n = 0;
+        for (int i = 0; i < count; i += 2) {
+            final int p = line[i];
+            final int luma = (((p >> 16) & 0xFF) * 2 + ((p >> 8) & 0xFF) * 5 + (p & 0xFF)) >> 3;
+            if (luma > 16) {
+                return false;
+            }
+            sum += luma;
+            n++;
+        }
+        return n > 0 && sum <= n * 2;
+    }
+
+    // ---- The light's colours
+
+    /** The picture, small, mixed into what was there (the light follows it, not every flicker). */
+    private void takeFrame(Bitmap frame, Rect picture) {
+        if (picture.width() <= 0 || picture.height() <= 0) {
+            return;
+        }
+        sampleCanvas.drawBitmap(frame, picture, sampleRect, filter);
         sample.getPixels(pixels, 0, SMALL_W, 0, 0, SMALL_W, SMALL_H);
         final float k = haveSmooth ? follow : 1f;
         for (int i = 0; i < pixels.length; i++) {
@@ -206,6 +354,7 @@ public final class AmbientLightView extends View {
         // Softened, so the enlarged copy is smooth light rather than big pixels
         boxBlur(pixels, work, 2);
         boxBlur(pixels, work, 2);
+        boxBlur(pixels, work, 1);
         soft.setPixels(pixels, 0, SMALL_W, 0, 0, SMALL_W, SMALL_H);
     }
 
@@ -249,18 +398,52 @@ public final class AmbientLightView extends View {
 
     // ---- Drawing
 
+    /** Where the picture is in this view, without bars; false when there's no video to light around. */
+    private boolean findPicture() {
+        final View view = videoView;
+        if (view != null && view.isAttachedToWindow() && view.getWidth() > 0 && view.getHeight() > 0) {
+            // (the zoom scales the surface: its corner moves, and its size is scaled)
+            view.getLocationOnScreen(videoLocation);
+            getLocationOnScreen(location);
+            final float width = view.getWidth() * view.getScaleX();
+            final float height = view.getHeight() * view.getScaleY();
+            final float left = videoLocation[0] - location[0];
+            final float top = videoLocation[1] - location[1];
+            video.set(left + width * barH, top + height * barV, left + width * (1 - barH), top + height * (1 - barV));
+            setInsets(width, height);
+            return video.width() > 0 && video.height() > 0;
+        }
+        final GlassBackdrop backdrop = GlassBackdrop.current();
+        if (backdrop == null || backdrop.surfaceWidth() <= 0) {
+            return false;
+        }
+        getLocationOnScreen(location);
+        final float left = backdrop.surfaceLeft() - location[0];
+        final float top = backdrop.surfaceTop() - location[1];
+        final float width = backdrop.surfaceWidth();
+        final float height = backdrop.surfaceHeight();
+        video.set(left + width * barH, top + height * barV, left + width * (1 - barH), top + height * (1 - barV));
+        setInsets(width, height);
+        return true;
+    }
+
+    /**
+     * Bars inside the video are read from a smaller copy: the picture's edge is known to a row of it
+     * (the first row with picture may be part bar). The light goes that far over the picture, so no
+     * dark seam shows between them; the light there is the edge's own colour.
+     */
+    private void setInsets(float surfaceWidth, float surfaceHeight) {
+        insetX = barH > 0 && frameWidth > 0 ? Math.max(1f, Math.min(6f, surfaceWidth / frameWidth)) : 1f;
+        insetY = barV > 0 && frameHeight > 0 ? Math.max(1f, Math.min(6f, surfaceHeight / frameHeight)) : 1f;
+    }
+
     @Override
     protected void onDraw(@NonNull Canvas canvas) {
         super.onDraw(canvas);
-        final GlassBackdrop backdrop = GlassBackdrop.current();
         bars = false;
-        if (!isOn() || backdrop == null || !haveSmooth || backdrop.surfaceWidth() <= 0) {
+        if (!isOn() || !haveSmooth || !findPicture()) {
             return;
         }
-        getLocationOnScreen(location);
-        video.set(backdrop.surfaceLeft() - location[0], backdrop.surfaceTop() - location[1],
-                backdrop.surfaceLeft() - location[0] + backdrop.surfaceWidth(),
-                backdrop.surfaceTop() - location[1] + backdrop.surfaceHeight());
         final int w = getWidth();
         final int h = getHeight();
         final float left = Math.max(0, video.left);
@@ -270,6 +453,14 @@ public final class AmbientLightView extends View {
         bars = left > 2 || top > 2 || right > 2 || bottom > 2;
         if (!bars) {
             return;
+        }
+        // Never on the picture: from its very edge outwards (a little over it, so no dark seam shows)
+        final int save = canvas.save();
+        clip.set(video.left + insetX, video.top + insetY, video.right - insetX, video.bottom - insetY);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            canvas.clipOutRect(clip);
+        } else {
+            canvas.clipRect(clip, Region.Op.DIFFERENCE);
         }
         switch (mode) {
             case CINEMA:
@@ -285,12 +476,13 @@ public final class AmbientLightView extends View {
                 drawGlow(canvas, left, top, right, bottom);
                 break;
         }
+        canvas.restoreToCount(save);
         filter.setAlpha(255);
     }
 
     /**
-     * The picture's colours carried out into each bar: the soft copy stretched over the picture and
-     * its bars (as far as the reach), so each bar gets the colours of the edge beside it, fading out.
+     * The picture's colours carried out from its edges: the soft copy stretched over the picture and
+     * out as far as the reach, so each side gets the colours of the edge beside it, fading out.
      */
     private void drawGlow(Canvas canvas, float left, float top, float right, float bottom) {
         dst.set(video.left - (left > 2 ? left * reach : 0), video.top - (top > 2 ? top * reach : 0),
@@ -303,7 +495,7 @@ public final class AmbientLightView extends View {
         canvas.restoreToCount(save);
     }
 
-    /** The whole scene, softened and larger, behind the picture, fading out towards its edges. */
+    /** The whole scene, softened and larger, around the picture, fading out towards its edges. */
     private void drawCinema(Canvas canvas) {
         final float scale = 1.15f + 0.45f * reach;
         dst.set(video.centerX() - video.width() * scale / 2, video.centerY() - video.height() * scale / 2,
@@ -330,41 +522,43 @@ public final class AmbientLightView extends View {
         }
     }
 
-    /** The picture reflected into the bars, as on glass: mirrored at its edge, darker, fading away. */
+    /** The picture reflected out from its edges, as on glass: mirrored at each edge, darker, fading away. */
     private void drawMirror(Canvas canvas, float left, float top, float right, float bottom) {
-        final Bitmap picture = sharp != null && !sharp.isRecycled() ? sharp : soft;
-        final float pw = picture.getWidth();
-        final float ph = picture.getHeight();
-        filter.setAlpha(Math.round(255 * brightness * 0.8f));
-        for (int side = 0; side < 2; side++) {
-            final float space = side == 0 ? left : right;
-            if (space <= 2) {
-                continue;
-            }
-            final float reachPx = space * reach;
-            final float l = side == 0 ? video.left - reachPx : video.right;
-            final float r = side == 0 ? video.left : video.right + reachPx;
-            final int save = canvas.saveLayer(l, video.top, r, video.bottom, null);
-            // Flipped left-right, so the picture's edge meets its reflection
-            matrix.setScale(-video.width() / pw, video.height() / ph);
-            matrix.postTranslate(side == 0 ? video.left : video.right + video.width(), video.top);
-            canvas.drawBitmap(picture, matrix, filter);
-            fadeAway(canvas, l, video.top, r, video.bottom, side == 0 ? 0 : 2);
-            canvas.restoreToCount(save);
+        final Bitmap frame = sharp;
+        final boolean useSharp = frame != null && !frame.isRecycled() && sharpPicture.width() > 0 && sharpPicture.height() > 0;
+        final Bitmap picture = useSharp ? frame : soft;
+        if (useSharp) {
+            src.set(sharpPicture);
+        } else {
+            src.set(0, 0, SMALL_W, SMALL_H);
         }
-        for (int side = 0; side < 2; side++) {
-            final float space = side == 0 ? top : bottom;
+        filter.setAlpha(Math.round(255 * brightness * 0.8f));
+        // side: 0 left, 1 top, 2 right, 3 bottom
+        for (int side = 0; side < 4; side++) {
+            final float space = side == 0 ? left : side == 1 ? top : side == 2 ? right : bottom;
             if (space <= 2) {
                 continue;
             }
             final float reachPx = space * reach;
-            final float t = side == 0 ? video.top - reachPx : video.bottom;
-            final float b = side == 0 ? video.top : video.bottom + reachPx;
-            final int save = canvas.saveLayer(video.left, t, video.right, b, null);
-            matrix.setScale(video.width() / pw, -video.height() / ph);
-            matrix.postTranslate(video.left, side == 0 ? video.top : video.bottom + video.height());
-            canvas.drawBitmap(picture, matrix, filter);
-            fadeAway(canvas, video.left, t, video.right, b, side == 0 ? 1 : 3);
+            final float l = side == 0 ? video.left - reachPx : side == 2 ? video.right : video.left;
+            final float t = side == 1 ? video.top - reachPx : side == 3 ? video.bottom : video.top;
+            final float r = side == 0 ? video.left : side == 2 ? video.right + reachPx : video.right;
+            final float b = side == 1 ? video.top : side == 3 ? video.bottom + reachPx : video.bottom;
+            final int save = canvas.saveLayer(l, t, r, b, null);
+            canvas.save();
+            // Flipped about the edge, so the picture's edge meets its reflection
+            if (side == 0) {
+                canvas.scale(-1f, 1f, video.left, 0);
+            } else if (side == 2) {
+                canvas.scale(-1f, 1f, video.right, 0);
+            } else if (side == 1) {
+                canvas.scale(1f, -1f, 0, video.top);
+            } else {
+                canvas.scale(1f, -1f, 0, video.bottom);
+            }
+            canvas.drawBitmap(picture, src, video, filter);
+            canvas.restore();
+            fadeAway(canvas, l, t, r, b, side);
             canvas.restoreToCount(save);
         }
     }
@@ -418,7 +612,7 @@ public final class AmbientLightView extends View {
         return Math.round(alpha * 255) << 24;
     }
 
-    /** A reflection's fade: strongest at the picture's edge (0 left bar, 1 top, 2 right, 3 bottom), gone at the reach. */
+    /** A reflection's fade: strongest at the picture's edge (0 left, 1 top, 2 right, 3 bottom), gone at the reach. */
     private void fadeAway(Canvas canvas, float l, float t, float r, float b, int side) {
         final float x0 = side == 0 ? r : l;
         final float y0 = side == 1 ? b : t;

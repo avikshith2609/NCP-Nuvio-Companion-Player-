@@ -144,6 +144,11 @@ public final class GlassBackdrop {
         request();
     }
 
+    /** A still stands in for the video (the loading screen, a reload): not the video's own picture. */
+    public boolean isHeld() {
+        return held;
+    }
+
     public boolean isHeldBy(Object owner) {
         return held && holder == owner;
     }
