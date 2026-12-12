@@ -48,12 +48,50 @@ final class ControlsPopup {
     private final Context context;
     private final LinearLayout content;
     private Dialog window;
+    /** Back to the panel this one was opened from (its row at the top, and the Back key). */
+    @androidx.annotation.Nullable
+    private Runnable back;
+    /** Shown over the black start page, not over the video. */
+    private boolean onBlack;
 
     ControlsPopup(Context context) {
         this.context = context;
         content = new LinearLayout(context);
         content.setOrientation(LinearLayout.VERTICAL);
         content.setPadding(0, dp(10), 0, dp(10));
+    }
+
+    /** Over the start page's black (no video behind). */
+    void setOnBlack(boolean value) {
+        onBlack = value;
+    }
+
+    /**
+     * A sub-panel: a "‹ Speed" row at the top, and the Back key, go back to the panel it was opened from
+     * (instead of closing everything).
+     */
+    void setBack(String parentLabel, Runnable onBack) {
+        back = onBack;
+        final LinearLayout row = row();
+        final ImageView arrow = new ImageView(context);
+        arrow.setImageResource(R.drawable.ncp_back);
+        arrow.setColorFilter(ACCENT);
+        final LinearLayout.LayoutParams arrowParams = new LinearLayout.LayoutParams(dp(20), dp(20));
+        arrowParams.rightMargin = dp(10);
+        row.addView(arrow, arrowParams);
+        final TextView label = text(parentLabel, 15, ACCENT, false);
+        row.addView(label, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        row.setContentDescription(parentLabel);
+        row.setOnClickListener(view -> goBack());
+        content.addView(row, 0, rowParams());
+    }
+
+    private void goBack() {
+        final Runnable onBack = back;
+        dismiss();
+        if (onBack != null) {
+            onBack.run();
+        }
     }
 
     void addHeader(String text) {
@@ -277,6 +315,17 @@ final class ControlsPopup {
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
         dialog.setContentView(scroll, new ViewGroup.LayoutParams(width, height));
         dialog.setCanceledOnTouchOutside(true);
+        if (back != null) {
+            // Back: to the panel this one came from
+            dialog.setOnKeyListener((d, keyCode, event) -> {
+                if ((keyCode == android.view.KeyEvent.KEYCODE_BACK || keyCode == android.view.KeyEvent.KEYCODE_ESCAPE)
+                        && event.getAction() == android.view.KeyEvent.ACTION_UP && !event.isCanceled()) {
+                    goBack();
+                    return true;
+                }
+                return keyCode == android.view.KeyEvent.KEYCODE_BACK;
+            });
+        }
         dialog.setOnDismissListener(d -> {
             if (extraDismiss != null) {
                 extraDismiss.run();
@@ -289,7 +338,9 @@ final class ControlsPopup {
         if (panel == null) {
             return;
         }
-        if (LiquidGlassDrawable.supported()) {
+        if (onBlack && LiquidGlassDrawable.supported()) {
+            panel.setBackgroundDrawable(LiquidGlassDrawable.panelOnBlack(context, 26));
+        } else if (LiquidGlassDrawable.supported()) {
             // Android 13+: NCP's own Liquid Glass, which sees the video behind (no system blur, which
             // would also take the video out of the display's HDR mode while the panel shows)
             panel.setBackgroundDrawable(LiquidGlassDrawable.frosted(context, GlassDrawable.SHAPE_ROUND_RECT, 26));

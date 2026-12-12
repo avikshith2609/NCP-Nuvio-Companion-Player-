@@ -23,6 +23,12 @@
             app:title="@string/pref_language_audio"
             app:useSimpleSummaryProvider="true" />
 
+        <ListPreference
+            app:key="languageAudio2"
+            android:defaultValue=""
+            app:title="@string/pref_language_audio2"
+            app:useSimpleSummaryProvider="true" />
+
         <SwitchPreferenceCompat
             app:key="frameRateMatching"
             app:defaultValue="false"

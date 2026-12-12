@@ -146,6 +146,8 @@ public class LiquidGlassDrawable extends Drawable {
     private boolean pressed;
     private boolean focused;
     private int alpha = 255;
+    /** Drawn over black with no video behind (the start page): the lens, rims and body, never the drawn glass. */
+    private boolean alwaysOverBlack;
 
     private LiquidGlassDrawable(Context context, GlassDrawable fallback, int shape, float radiusDp, float blurDp,
                                 float dim, int tint, float saturation, float spec) {
@@ -187,6 +189,27 @@ public class LiquidGlassDrawable extends Drawable {
                 20f, 0.0f, 0x8C141416, 1.5f, 1.0f);
     }
 
+    /**
+     * The start page, on pure black: nothing behind to bend, so the glass shows as Apple's does on a
+     * black screen, by its light: the bright rim on the side facing the light and on the opposite inner
+     * wall, and a faint body.
+     */
+    public static LiquidGlassDrawable onBlack(Context context, int shape, float radiusDp) {
+        final LiquidGlassDrawable glass = new LiquidGlassDrawable(context, GlassDrawable.regular(context, shape, radiusDp),
+                shape, radiusDp, 0f, 0f, 0x24FFFFFF, 1f, 1.7f);
+        glass.alwaysOverBlack = true;
+        return glass;
+    }
+
+    /** A panel over the black start page: as {@link #onBlack}, a little lighter. */
+    public static LiquidGlassDrawable panelOnBlack(Context context, float radiusDp) {
+        final LiquidGlassDrawable glass = new LiquidGlassDrawable(context,
+                GlassDrawable.frosted(context, GlassDrawable.SHAPE_ROUND_RECT, radiusDp, false),
+                GlassDrawable.SHAPE_ROUND_RECT, radiusDp, 0f, 0f, 0x30FFFFFF, 1f, 1.5f);
+        glass.alwaysOverBlack = true;
+        return glass;
+    }
+
     /** Whether the real glass can be drawn here (Android 13+). */
     public static boolean supported() {
         return enabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !shaderBroken;
@@ -200,7 +223,8 @@ public class LiquidGlassDrawable extends Drawable {
 
     @Override
     public void draw(@NonNull Canvas canvas) {
-        final GlassBackdrop backdrop = GlassBackdrop.current();
+        // (on the start page, a player left open in the background is not behind this glass)
+        final GlassBackdrop backdrop = alwaysOverBlack ? null : GlassBackdrop.current();
         final Bitmap frame = backdrop != null ? backdrop.frame() : null;
         final View host = getCallback() instanceof View ? (View) getCallback() : null;
         if (backdrop != null && supported()) {
@@ -209,7 +233,7 @@ public class LiquidGlassDrawable extends Drawable {
         }
         // No picture yet (the video hasn't started, or it's coming back): the glass over black, as the
         // screen is, rather than the drawn glass (which looked like another design for a moment)
-        final boolean overBlack = frame == null && backdrop != null && backdrop.hasSurface();
+        final boolean overBlack = frame == null && (alwaysOverBlack || (backdrop != null && backdrop.hasSurface()));
         if (!supported() || (frame == null && !overBlack) || host == null || !canvas.isHardwareAccelerated()
                 || getBounds().width() <= 0 || getBounds().height() <= 0
                 || (frame != null && backdrop.surfaceWidth() <= 0)) {

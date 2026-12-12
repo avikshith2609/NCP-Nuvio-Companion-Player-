@@ -52,7 +52,12 @@
     <string name="pref_decoder_priority_prefer_device">Prefer device decoders (default)</string>
     <string name="pref_decoder_priority_prefer_app">Prefer app decoders</string>
     <string name="pref_decoder_priority_only_device">Device decoders only</string>
-    <string name="pref_language_audio">Default audio track</string>
+    <string name="pref_language_audio">Audio language, first choice</string>
+    <string name="pref_language_audio2">Audio language, if the first isn\'t there</string>
+    <string name="pref_language_audio2_none">None</string>
+    <!-- In the audio panel: "Always start in Spanish" -->
+    <string name="audio_always_prefer">Always start in %1$s</string>
+    <string name="audio_always_preferred">Every video will start in %1$s when it has it</string>
     <string name="pref_language_track_device">Device languages</string>
     <string name="pref_language_track_default">Default</string>
     <string name="pref_subtitle_header">Subtitle</string>
@@ -229,7 +234,7 @@
     <string name="home_favorite_remove">Remove from Favorites</string>
     <string name="home_network">Network</string>
     <string name="home_find_servers">Find on this network</string>
-    <string name="home_find_servers_detail">SMB shares, DLNA media servers and TorrServer</string>
+    <string name="home_find_servers_detail">SMB shares, DLNA / UPnP media servers and TorrServer</string>
     <string name="home_finding">Looking on this network…</string>
     <string name="home_found">Found</string>
     <string name="home_found_none">Nothing found on this network. You can add a server by its address.</string>
@@ -297,6 +302,8 @@
     <string name="pref_together_password">Default room password</string>
     <string name="pref_together_relay">Relay address</string>
     <string name="pref_together_relay_summary">Leave empty. Everyone in a room must use the same one (wss://…)</string>
+    <!-- The way back from a sub-panel to the subtitle panel: "‹ Subtitles" -->
+    <string name="panel_subtitles">Subtitles</string>
     <string name="eq_panel">Equalizer</string>
     <string name="eq_off">Off</string>
     <string name="eq_film">Film</string>

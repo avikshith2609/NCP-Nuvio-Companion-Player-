@@ -216,6 +216,8 @@ class Prefs {
     /** The user's TMDB API key or read access token, for details in the device's language (empty: English). */
     public String tmdbKey = "";
     public String languageAudio = TRACK_DEVICE;
+    /** When the first choice isn't there: a second language ("" none). */
+    public String languageAudio2 = "";
     public boolean subtitleStyleEmbedded = true;
     public boolean subtitleStyleBold = false;
     public boolean virtualSurround = false;
@@ -372,6 +374,7 @@ class Prefs {
             mdblistKey = "";
         }
         languageAudio = mSharedPreferences.getString(PREF_KEY_LANGUAGE_AUDIO, languageAudio);
+        languageAudio2 = mSharedPreferences.getString("languageAudio2", "");
         subtitleStyleEmbedded = mSharedPreferences.getBoolean(PREF_KEY_SUBTITLE_STYLE_EMBEDDED, subtitleStyleEmbedded);
         subtitleStyleBold = mSharedPreferences.getBoolean(PREF_KEY_SUBTITLE_STYLE_BOLD, subtitleStyleBold);
         virtualSurround = mSharedPreferences.getBoolean(PREF_KEY_VIRTUAL_SURROUND, virtualSurround);
@@ -720,6 +723,13 @@ class Prefs {
             text.append(gains[i]);
         }
         mSharedPreferences.edit().putString(PREF_KEY_EQ_PRESET, preset).putString(PREF_KEY_EQ_GAINS, text.toString()).apply();
+    }
+
+
+    /** The audio language every video starts in (set once, from the audio panel or the settings). */
+    public void setLanguageAudio(String language) {
+        languageAudio = language;
+        mSharedPreferences.edit().putString(PREF_KEY_LANGUAGE_AUDIO, language).apply();
     }
 
 }

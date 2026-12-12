@@ -123,9 +123,8 @@ public class HomeActivity extends Activity {
         prefs = new Prefs(this);
         tv = Utils.isTvBox(this);
         final FrameLayout root = new FrameLayout(this);
-        final GradientDrawable background = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
-                new int[]{0xFF1B2129, 0xFF101419, 0xFF07090B});
-        root.setBackground(background);
+        // Pure black, as the player around the video: the glass shows by its light
+        root.setBackgroundColor(Color.BLACK);
         scroll = new ScrollView(this);
         scroll.setFillViewport(true);
         scroll.setClipToPadding(false);
@@ -192,7 +191,8 @@ public class HomeActivity extends Activity {
         final LinearLayout header = new LinearLayout(this);
         header.setGravity(Gravity.CENTER_VERTICAL);
         final ImageView icon = new ImageView(this);
-        icon.setImageResource(R.mipmap.ic_launcher);
+        // The icon's glass tile alone (the launcher icon is a full square for the launcher's shape)
+        icon.setImageResource(R.drawable.ncp_home_logo);
         header.addView(icon, new LinearLayout.LayoutParams(dp(44), dp(44)));
         final TextView name = text(getString(R.string.app_name), 26, Color.WHITE, true);
         name.setPadding(dp(12), 0, 0, 0);
@@ -201,7 +201,7 @@ public class HomeActivity extends Activity {
         settings.setImageResource(R.drawable.exo_ic_settings);
         settings.setColorFilter(Color.WHITE);
         settings.setPadding(dp(10), dp(10), dp(10), dp(10));
-        settings.setBackground(GlassDrawable.regular(this, GlassDrawable.SHAPE_OVAL, 0));
+        settings.setBackground(LiquidGlassDrawable.onBlack(this, GlassDrawable.SHAPE_OVAL, 0));
         settings.setContentDescription(getString(R.string.pref_title));
         settings.setFocusable(true);
         GlassDrawable.makePressable(settings);
@@ -302,7 +302,7 @@ public class HomeActivity extends Activity {
 
     private String protocolName(String scheme) {
         if (DlnaFiles.SCHEME.equals(scheme)) {
-            return "DLNA";
+            return "DLNA / UPnP";
         }
         if (TorrFiles.SCHEME.equals(scheme) || TorrFiles.SCHEME_SECURE.equals(scheme)) {
             return "TorrServer";
@@ -329,7 +329,7 @@ public class HomeActivity extends Activity {
         back.setImageResource(R.drawable.ncp_back);
         back.setColorFilter(Color.WHITE);
         back.setPadding(dp(10), dp(10), dp(10), dp(10));
-        back.setBackground(GlassDrawable.regular(this, GlassDrawable.SHAPE_OVAL, 0));
+        back.setBackground(LiquidGlassDrawable.onBlack(this, GlassDrawable.SHAPE_OVAL, 0));
         back.setFocusable(true);
         back.setContentDescription(getString(R.string.home_back));
         GlassDrawable.makePressable(back);
@@ -897,7 +897,7 @@ public class HomeActivity extends Activity {
         final LinearLayout row = new LinearLayout(this);
         row.setGravity(Gravity.CENTER_VERTICAL);
         row.setPadding(dp(16), dp(big ? 16 : 12), dp(14), dp(big ? 16 : 12));
-        row.setBackground(GlassDrawable.regular(this, GlassDrawable.SHAPE_ROUND_RECT, 18));
+        row.setBackground(LiquidGlassDrawable.onBlack(this, GlassDrawable.SHAPE_ROUND_RECT, 22));
         row.setFocusable(true);
         row.setClickable(true);
         GlassDrawable.makePressable(row);
@@ -945,6 +945,7 @@ public class HomeActivity extends Activity {
     }
 
     private void showMenu(ControlsPopup popup) {
+        popup.setOnBlack(true);
         final View anchor = getCurrentFocus() != null ? getCurrentFocus() : content;
         popup.show(anchor, content, null);
     }

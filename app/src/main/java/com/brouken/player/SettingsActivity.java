@@ -231,6 +231,15 @@ public class SettingsActivity extends AppCompatActivity {
                 listPreferenceLanguageAudio.setEntries(entries.values().toArray(new String[0]));
                 listPreferenceLanguageAudio.setEntryValues(entries.keySet().toArray(new String[0]));
             }
+            // The second choice: when the first language isn't in the video
+            ListPreference listPreferenceLanguageAudio2 = findPreference("languageAudio2");
+            if (listPreferenceLanguageAudio2 != null) {
+                LinkedHashMap<String, String> entries = new LinkedHashMap<>();
+                entries.put("", getString(R.string.pref_language_audio2_none));
+                entries.putAll(getLanguages());
+                listPreferenceLanguageAudio2.setEntries(entries.values().toArray(new String[0]));
+                listPreferenceLanguageAudio2.setEntryValues(entries.keySet().toArray(new String[0]));
+            }
         }
 
         private boolean isSwitchOn(String key) {

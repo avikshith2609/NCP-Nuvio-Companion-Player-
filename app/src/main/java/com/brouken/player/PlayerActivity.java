@@ -1662,7 +1662,9 @@ public class PlayerActivity extends Activity {
                 break;
             default:
                 trackSelector.setParameters(trackSelector.buildUponParameters()
-                        .setPreferredAudioLanguages(mPrefs.languageAudio)
+                        .setPreferredAudioLanguages(mPrefs.languageAudio2.isEmpty()
+                                ? new String[]{mPrefs.languageAudio}
+                                : new String[]{mPrefs.languageAudio, mPrefs.languageAudio2})
                 );
         }
         final CaptioningManager captioningManager = (CaptioningManager) getSystemService(Context.CAPTIONING_SERVICE);
@@ -2135,10 +2137,52 @@ public class PlayerActivity extends Activity {
     private Uri subtitleDelayUri;
 
     /** Opens a popup above the dock; the controls stay visible while it is open. */
+    /** The panel a sub-panel goes back to: set while it opens (see {@link #sub}). */
+    @Nullable
+    private Runnable panelBack;
+    @Nullable
+    private String panelBackLabel;
+    private long panelBackAt;
+
+    /**
+     * Opens a sub-panel ({@code openChild}) that can go back to {@code parent}: its "‹ Speed" row and the
+     * Back key reopen the panel it came from, instead of closing everything (also when the sub-panel
+     * shows a little later, after a search).
+     */
+    /** For a sub-panel that shows after a search: its way back, taken now and given back when it shows. */
+    @Nullable
+    private Runnable[] takePanelBack() {
+        final Runnable back = panelBack;
+        final String label = panelBackLabel;
+        panelBack = null;
+        if (back == null) {
+            return null;
+        }
+        return new Runnable[]{() -> {
+            panelBack = back;
+            panelBackLabel = label;
+            panelBackAt = android.os.SystemClock.uptimeMillis();
+        }};
+    }
+
+    private Runnable sub(String parentLabel, Runnable parent, Runnable openChild) {
+        return () -> {
+            panelBack = parent;
+            panelBackLabel = parentLabel;
+            panelBackAt = android.os.SystemClock.uptimeMillis();
+            openChild.run();
+        };
+    }
+
     private void showControlsPopup(ControlsPopup popup, View anchor) {
         if (controlsPopup != null) {
             controlsPopup.dismiss();
         }
+        // (a sub-panel shows at once; one that shows after a search carries its way back itself)
+        if (panelBack != null && android.os.SystemClock.uptimeMillis() - panelBackAt < 2_000) {
+            popup.setBack(panelBackLabel, panelBack);
+        }
+        panelBack = null;
         controlsPopup = popup;
         playerView.setControllerShowTimeoutMs(-1);
         popup.show(anchor, findViewById(R.id.exo_bottom_bar), () -> {
@@ -2206,7 +2250,18 @@ public class PlayerActivity extends Activity {
         if (number == 0) {
             popup.addHint(getString(R.string.popup_no_tracks));
         }
-        addSoundControls(popup);
+        // Set once: the language playing now becomes the one every video starts in
+        final Format playing = player.getAudioFormat();
+        final String playingLanguage = playing != null ? playing.language : null;
+        final String playingName = com.brouken.player.info.MediaInfoText.language(playingLanguage);
+        if (playingName != null && playingLanguage != null && !"und".equals(playingLanguage)
+                && !playingLanguage.equalsIgnoreCase(mPrefs.languageAudio)) {
+            popup.addAction(getString(R.string.audio_always_prefer, playingName), () -> {
+                mPrefs.setLanguageAudio(playingLanguage);
+                showNotice(getString(R.string.audio_always_preferred, playingName));
+            });
+        }
+        addSoundControls(popup, anchor);
         showControlsPopup(popup, anchor);
     }
 
@@ -2359,12 +2414,12 @@ public class PlayerActivity extends Activity {
         showNotice(getString(R.string.video_unsupported, codec != null ? codec : "?"));
     }
 
-    private void addSoundControls(ControlsPopup popup) {
+    private void addSoundControls(ControlsPopup popup, View anchor) {
         popup.addDivider();
         final boolean passthrough = AudioDelaySink.passthrough;
         if (AudioEffects.supported() && !passthrough) {
             popup.addAction(getString(R.string.eq_panel) + "  \u00b7  " + eqName(mPrefs.eqPreset),
-                    () -> showEqualizerPopup(findViewById(R.id.exo_settings)));
+                    sub(getString(R.string.popup_audio), () -> showAudioPopup(anchor), () -> showEqualizerPopup(anchor)));
             popup.addToggle(getString(R.string.sound_night_mode), getString(R.string.sound_night_mode_detail),
                     mPrefs.nightMode, on -> {
                         mPrefs.nightMode = on;
@@ -2478,6 +2533,10 @@ public class PlayerActivity extends Activity {
                 break;
             default:
                 languages.add(mPrefs.languageAudio);
+        }
+        // The second choice, when the first isn't there
+        if (!mPrefs.languageAudio2.isEmpty()) {
+            languages.add(mPrefs.languageAudio2);
         }
         trackSelector.setParameters(trackSelector.buildUponParameters()
                 .setPreferredAudioLanguages(languages.toArray(new String[0])));
@@ -2675,15 +2734,19 @@ public class PlayerActivity extends Activity {
         });
         popup.addAction(getString(R.string.popup_open_subtitle), () -> buttonOpen.performLongClick());
         // Online, in any language; a second line; a translation; the style
-        popup.addAction(getString(R.string.subtitle_find_online), () -> findSubtitlesOnline(anchor, false));
+        final String subtitlesLabel = getString(R.string.panel_subtitles);
+        final Runnable subtitlesPanel = () -> showSubtitlePopup(anchor);
+        popup.addAction(getString(R.string.subtitle_find_online),
+                sub(subtitlesLabel, subtitlesPanel, () -> findSubtitlesOnline(anchor, false)));
         popup.addAction(getString(R.string.subtitle_second) + "  \u00b7  " + (secondSubtitle != null
-                ? secondSubtitleName : getString(R.string.sleep_timer_off)), () -> showSecondSubtitlePopup(anchor));
+                ? secondSubtitleName : getString(R.string.sleep_timer_off)),
+                sub(subtitlesLabel, subtitlesPanel, () -> showSecondSubtitlePopup(anchor)));
         final String translateTo = translationTarget(selectedSubtitleId);
         if (translateTo != null) {
             popup.addAction(getString(R.string.subtitle_translate,
                     com.brouken.player.info.OnlineSubtitles.languageName(translateTo)), () -> translateSubtitle(selectedSubtitleId, translateTo));
         }
-        popup.addAction(getString(R.string.subtitle_style), () -> showSubtitleStylePopup(anchor));
+        popup.addAction(getString(R.string.subtitle_style), sub(subtitlesLabel, subtitlesPanel, () -> showSubtitleStylePopup(anchor)));
         english.addAll(others);
         for (Object[] row : english) {
             popup.addOption((String) row[0], (String) row[1], (Boolean) row[2], (Runnable) row[3]);
@@ -2801,6 +2864,7 @@ public class PlayerActivity extends Activity {
             return;
         }
         showNotice(getString(R.string.subtitle_find_searching));
+        final Runnable[] back = takePanelBack();
         final Uri video = mPrefs.mediaUri;
         final String fileName = streamFileName != null ? streamFileName : mediaFileName;
         final com.brouken.player.info.MediaTitle title = mediaTitle;
@@ -2821,6 +2885,9 @@ public class PlayerActivity extends Activity {
                             if (found.isEmpty()) {
                                 showNotice(getString(R.string.subtitle_find_none));
                             } else {
+                                if (back != null) {
+                                    back[0].run();
+                                }
                                 showOnlineResults(anchor, found, asSecond);
                             }
                         });
@@ -2926,7 +2993,8 @@ public class PlayerActivity extends Activity {
                     : subtitle.language != null ? com.brouken.player.info.OnlineSubtitles.languageName(subtitle.language) : "?";
             popup.addLiveOption(name, null, name.equals(secondSubtitleName), () -> setSecondSubtitle(subtitle.uri.toString(), name));
         }
-        popup.addAction(getString(R.string.subtitle_find_online), () -> findSubtitlesOnline(anchor, true));
+        popup.addAction(getString(R.string.subtitle_find_online), sub(getString(R.string.subtitle_second),
+                () -> showSecondSubtitlePopup(anchor), () -> findSubtitlesOnline(anchor, true)));
         popup.addToggle(getString(R.string.subtitle_second_paused), null, mPrefs.secondSubtitlePaused, on -> {
             mPrefs.secondSubtitlePaused = on;
             mPrefs.putBoolean(Prefs.PREF_KEY_SECOND_SUBTITLE_PAUSED, on);
@@ -3987,21 +4055,27 @@ public class PlayerActivity extends Activity {
         }
         popup.addDivider();
         // Sleep timer
+        final String speedLabel = getString(R.string.popup_speed);
+        final Runnable speedPanel = () -> showSpeedPopup(anchor);
         popup.addAction(getString(R.string.sleep_timer) + "  \u00b7  " + sleepTimerState(),
-                () -> showSleepPopup(anchor));
-        popup.addAction(getString(R.string.skip_panel) + "  \u00b7  " + skipState(), () -> showSkipPopup(anchor));
-        popup.addAction(getString(R.string.together_panel) + "  \u00b7  " + togetherState(), () -> showTogetherPopup(anchor));
+                sub(speedLabel, speedPanel, () -> showSleepPopup(anchor)));
+        popup.addAction(getString(R.string.skip_panel) + "  \u00b7  " + skipState(),
+                sub(speedLabel, speedPanel, () -> showSkipPopup(anchor)));
+        popup.addAction(getString(R.string.together_panel) + "  \u00b7  " + togetherState(),
+                sub(speedLabel, speedPanel, () -> showTogetherPopup(anchor)));
         if (playlist != null && playlist.size() > 1) {
-            popup.addAction(getString(R.string.playlist_panel) + "  \u00b7  " + playlistState(), () -> showPlaylistPopup(anchor));
+            popup.addAction(getString(R.string.playlist_panel) + "  \u00b7  " + playlistState(),
+                    sub(speedLabel, speedPanel, () -> showPlaylistPopup(anchor)));
         }
         if (playlistQualities().size() > 1) {
             final String quality = qualityState();
             popup.addAction(getString(R.string.quality_panel) + (quality != null ? "  \u00b7  " + quality : ""),
-                    () -> showQualityPopup(anchor));
+                    sub(speedLabel, speedPanel, () -> showQualityPopup(anchor)));
         }
         if (playlist != null && playlistVoice >= 0 && playlist.items.get(playlistIndex).voices.size() > 1) {
             popup.addAction(getString(R.string.voice_panel) + "  \u00b7  "
-                    + playlist.items.get(playlistIndex).voices.get(playlistVoice).label, () -> showVoicePopup(anchor));
+                    + playlist.items.get(playlistIndex).voices.get(playlistVoice).label,
+                    sub(speedLabel, speedPanel, () -> showVoicePopup(anchor)));
         }
         // Lock: long press anywhere to unlock (a long press otherwise plays at 2x while held)
         if (!isTvBox) {
@@ -7385,7 +7459,8 @@ public class PlayerActivity extends Activity {
                 popup.addAction(getString(R.string.together_create), this::askCreateRoom);
             }
             popup.addAction(getString(R.string.together_join_code), this::askRoomCode);
-            popup.addAction(getString(R.string.together_find), this::findRooms);
+            popup.addAction(getString(R.string.together_find),
+                    sub(getString(R.string.together_panel), () -> showTogetherPopup(anchor), this::findRooms));
             if (sessionDescription() == null && haveMedia) {
                 popup.addHint(getString(R.string.together_not_shareable));
             }
@@ -7468,9 +7543,13 @@ public class PlayerActivity extends Activity {
     private void findRooms() {
         com.brouken.player.together.Relay.setBase(mPrefs.togetherRelay);
         showNotice(getString(R.string.together_searching));
+        final Runnable[] back = takePanelBack();
         com.brouken.player.together.TogetherManager.discover(rooms -> {
             if (isFinishing()) {
                 return;
+            }
+            if (back != null && !rooms.isEmpty()) {
+                back[0].run();
             }
             if (rooms.isEmpty()) {
                 showNotice(getString(R.string.together_none_found));
