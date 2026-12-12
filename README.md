@@ -92,8 +92,14 @@ The *Subtitles* panel starts with the size, position and sync settings, then *Of
 
 Automatic subtitle sync (matching the subtitles to the speech, as in Nuvio) is not included: it needs speech detection on the audio, which Prism Player doesn't have.
 
-## Skip intro and credits (Nuvio)
-Nuvio can send the intro, recap and credits times of an episode or movie (from AniSkip, IntroDB and others) to the external player: turn on **Send Intro and Outro Timestamps** in Nuvio's external player settings. Prism Player then shows a **Skip intro**, **Skip recap** or **Skip credits** button on the right, just above the dock and in line with its right edge, while that part plays. Skipping credits that run to the end of the video ends it, so you go back to Nuvio with the episode watched. To skip without a button, turn on **Skip intros and credits automatically** in Prism Player's settings (a short message says what was skipped; going back into a skipped part shows the button instead).
+## Skip intros, recaps and credits
+Prism Player finds the intro, recap, preview and credits times of an episode or film in three places, best first:
+
+1. **The video's own chapters**, when they're named for what they are (*Intro*, *Opening*, *OP2*, *Credits*, *Ending*, *Recap*, *Preview*…). "Mid-credits scene" isn't skipped.
+2. **The app that opened it:** Nuvio sends the times it found when **Send Intro and Outro Timestamps** is on in its external player settings (LAMPA's `segments` are read too).
+3. **Online**, by the title's IMDb or TMDB id (sent by the app, or found from the video's name): IntroDB, TheIntroDB, SkipDB, AniSkip, Anime Skip, Kodik, Bilibili, iQIYI and Tencent are asked together and vote on the times (Just+ Player's lookup). The online times fill in the kinds the app didn't send (Nuvio's credits but not its intro, say).
+
+They're **marked on the time bar** (intros and recaps in blue, credits in amber). For intros/recaps and for credits separately, choose a **Skip button for 5 seconds**, a **Skip button for the whole part**, **automatically** (announced 3 seconds before, with *Cancel*), or **only marked**. After a skip, **Undo** takes you back. Long-press the Skip button (or *Skipping* in the speed panel) for the modes, *Don't skip in this video* and *Move the marks* (for a cut that starts earlier or later). Skipping credits that run to the end of the video ends it, so you go back to Nuvio with the episode watched.
 
 ## Media info
 Tap the screen: next to the controls, a small panel in the top left corner shows what's playing. It hides with the controls, so nothing is drawn over the video while it plays.
@@ -110,7 +116,7 @@ It's the same download as for phones and tablets: the one APK installs on Androi
 
 - **TV layout:** the floating glass dock with the time between the buttons, inside the TV's safe area (5 % from the edges), and centre buttons sized for the sofa.
 - **Remote:** the focused button lifts and glows, as on Apple TV; the dock buttons get a glass ring. OK plays and pauses when the controls are hidden, left and right go back and forward 10 s (also on the focused time bar), any other key brings the controls up, and Back closes them before leaving. The panels (Subtitles, Audio, Speed) work with the arrows and OK.
-- **Skip intro:** OK skips while the Skip button shows.
+- **Skip intro:** OK does what the Skip button says (skip, undo, cancel) while it shows.
 - **Pause screen:** OK plays, Back or the arrows bring the controls back.
 - **Info button:** shows the details screen (logo, ratings, summary, cast) right away, while playing or paused; press it again, Back or an arrow to close it.
 - **Picture:** the zoom button opens the picture panel (zoom, fit, fill, stretch, shapes), all usable with the remote.
@@ -172,6 +178,7 @@ Prism Player and DV Player are free and ad-free. If you find them useful, you ca
 
 - **[Liquid Glass Android](https://github.com/QWEA0/liquid-glass-android)** by pandadog – MIT. Prism Player's glass lens shader (`LiquidGlassDrawable`) is adapted from its `GlassLensRenderer`: the rounded box SDF, the refraction profile, the colour dispersion, the vibrancy curve and the rim light. MIT licence: Copyright (c) 2025-2026 pandadog; permission is hereby granted, free of charge, to any person obtaining a copy of this software, to deal in the software without restriction, subject to including this notice; the software is provided "as is", without warranty of any kind.
 - **[Nuvio](https://github.com/NuvioMedia/NuvioMobile)** by the Nuvio authors – GPL-3.0. Subtitle **Auto sync** is Nuvio's AutoSync engine (`app/src/main/java/com/nuvio/`, see the [NOTICE](app/src/main/java/com/nuvio/NOTICE.md) there for the files and the changes made for Prism Player). The skip intro/recap/credits times and the subtitles come from Nuvio when it opens a video in Prism Player.
+- **[Just+ Player](https://github.com/just-plus-player/just-plus-player)** – Unlicense (public domain). The skip lookup and rules in `app/src/main/java/com/brouken/player/skip/` (SegmentFinder's sources and voting, SkipManager, SegmentAdjuster) are ported from it, as are the skip modes, Undo, the offset and the time bar marks.
 - **[DV Player](https://github.com/imperatore31/JustPlayerDV)** by imperatore31 – the base of this fork.
 - **[Just (Video) Player](https://github.com/moneytoo/Player)** by Marcel Dopita – [Unlicense](LICENSE-UNLICENSE-just-player). DV Player is based on Just Player 0.219; see its page for the full list of player features.
 - **[dovi_tool](https://github.com/quietvoid/dovi_tool)** by quietvoid – MIT License. The RPU code in `app/src/main/java/com/brouken/player/dovi/DoviRpu.java` is a Java port of parts of its `dolby_vision` crate and is tested against its reference files (`app/src/test`).

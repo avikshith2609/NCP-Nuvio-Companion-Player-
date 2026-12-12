@@ -6691,12 +6691,14 @@ public class PlayerActivity extends Activity {
         final long now = android.os.SystemClock.uptimeMillis();
         final long positionMs = player.getCurrentPosition();
         final double positionSec = positionMs / 1000.0;
-        // Undo stays its five seconds whatever plays
+        // Undo stays its five seconds, unless the next segment starts right away (a recap, then the intro)
         if (pillState == PILL_UNDO) {
-            if (now < skipUndoHideAt) {
+            if (now < skipUndoHideAt && skipManager.activeSegment(positionSec) == null) {
                 return;
             }
-            clearSkipUndo();
+            if (now >= skipUndoHideAt) {
+                clearSkipUndo();
+            }
             hideSkipButton();
         }
         final com.brouken.player.skip.SkipSegment segment = skipManager.activeSegment(positionSec);
@@ -6839,8 +6841,8 @@ public class PlayerActivity extends Activity {
                 setPillFill(0, 0);
                 break;
             case PILL_OFFER:
+                // (not marked as skipped: seeking back into it offers the button again)
                 if (segment != null) {
-                    segment.skipped = true;
                     skipSegment(segment, false);
                 }
                 break;
