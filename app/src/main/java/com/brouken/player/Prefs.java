@@ -71,6 +71,14 @@ class Prefs {
     private static final String PREF_KEY_SKIP_UNDO = "skipUndo";
     private static final String PREF_KEY_SKIP_MARKS = "skipMarks";
     private static final String PREF_KEY_PLAY_NEXT = "playNext";
+    private static final String PREF_KEY_RESUME = "resumeMode";
+    private static final String PREF_KEY_PICTURE = "pictureAdjust";
+    private static final String PREF_KEY_PICTURE_PRESET = "picturePreset";
+    private static final String PREF_KEY_AMBIENT = "ambientMode";
+    private static final String PREF_KEY_AMBIENT_BRIGHTNESS = "ambientBrightness";
+    private static final String PREF_KEY_AMBIENT_REACH = "ambientReach";
+    private static final String PREF_KEY_AMBIENT_FOLLOW = "ambientFollow";
+    private static final String PREF_KEY_RESOLUTION_MATCHING = "resolutionMatching";
     private static final String PREF_KEY_EQ_PRESET = "eqPreset";
     private static final String PREF_KEY_EQ_GAINS = "eqGains";
     private static final String PREF_KEY_TOGETHER_NICK = "togetherNick";
@@ -172,6 +180,18 @@ class Prefs {
     public boolean skipMarks = true;
     /** In a playlist, the next video starts when one ends. */
     public boolean playNext = true;
+    /** A video started before: "ask", "resume" or "start" (over). */
+    public String resumeMode = "ask";
+    /** Picture adjustments (PictureAdjustments.NAMES, -50..50) and the preset they came from. */
+    public int[] picture = new int[7];
+    public String picturePreset = "off";
+    /** Ambient light around the picture (AmbientLightView modes), and how it looks. */
+    public String ambientMode = "off";
+    public int ambientBrightness = 60;
+    public int ambientReach = 70;
+    public int ambientFollow = 40;
+    /** With frame-rate matching: the TV's resolution matched to the video's too. */
+    public boolean resolutionMatching = false;
     /** The equalizer: off, a preset (AudioEffects.EQ_PRESETS) or "custom", and its ten gains in dB. */
     public String eqPreset = "off";
     public float[] eqGains = new float[10];
@@ -335,6 +355,14 @@ class Prefs {
         skipUndo = mSharedPreferences.getString(PREF_KEY_SKIP_UNDO, skipUndo);
         skipMarks = mSharedPreferences.getBoolean(PREF_KEY_SKIP_MARKS, skipMarks);
         playNext = mSharedPreferences.getBoolean(PREF_KEY_PLAY_NEXT, playNext);
+        resumeMode = mSharedPreferences.getString(PREF_KEY_RESUME, "ask");
+        picture = com.brouken.player.picture.PictureAdjustments.parse(mSharedPreferences.getString(PREF_KEY_PICTURE, ""));
+        picturePreset = mSharedPreferences.getString(PREF_KEY_PICTURE_PRESET, "off");
+        ambientMode = com.brouken.player.picture.AmbientLightView.normalise(mSharedPreferences.getString(PREF_KEY_AMBIENT, "off"));
+        ambientBrightness = mSharedPreferences.getInt(PREF_KEY_AMBIENT_BRIGHTNESS, 60);
+        ambientReach = mSharedPreferences.getInt(PREF_KEY_AMBIENT_REACH, 70);
+        ambientFollow = mSharedPreferences.getInt(PREF_KEY_AMBIENT_FOLLOW, 40);
+        resolutionMatching = mSharedPreferences.getBoolean(PREF_KEY_RESOLUTION_MATCHING, false);
         eqPreset = mSharedPreferences.getString(PREF_KEY_EQ_PRESET, "off");
         eqGains = new float[10];
         final String[] gains = mSharedPreferences.getString(PREF_KEY_EQ_GAINS, "").split(",");
@@ -730,6 +758,23 @@ class Prefs {
     public void setLanguageAudio(String language) {
         languageAudio = language;
         mSharedPreferences.edit().putString(PREF_KEY_LANGUAGE_AUDIO, language).apply();
+    }
+
+
+    public void setPicture(String preset, int[] values) {
+        picturePreset = preset;
+        picture = values.clone();
+        mSharedPreferences.edit().putString(PREF_KEY_PICTURE_PRESET, preset)
+                .putString(PREF_KEY_PICTURE, com.brouken.player.picture.PictureAdjustments.format(values)).apply();
+    }
+
+    public void setAmbient(String mode, int brightness, int reach, int follow) {
+        ambientMode = mode;
+        ambientBrightness = brightness;
+        ambientReach = reach;
+        ambientFollow = follow;
+        mSharedPreferences.edit().putString(PREF_KEY_AMBIENT, mode).putInt(PREF_KEY_AMBIENT_BRIGHTNESS, brightness)
+                .putInt(PREF_KEY_AMBIENT_REACH, reach).putInt(PREF_KEY_AMBIENT_FOLLOW, follow).apply();
     }
 
 }

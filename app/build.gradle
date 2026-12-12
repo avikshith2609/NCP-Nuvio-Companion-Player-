@@ -98,6 +98,10 @@ dependencies {
     def media3_version = '1.12.0-alpha01'
     def androidxCoreVersion = '1.9.0'
     implementation "androidx.media3:media3-session:$media3_version"
+    // Picture adjustments: one GL pass over each frame (SDR video)
+    implementation("androidx.media3:media3-effect:$media3_version") {
+        exclude group: "androidx.media3", module: "media3-exoplayer"
+    }
     implementation "androidx.media3:media3-datasource:$media3_version"
     implementation "androidx.media3:media3-decoder:$media3_version"
     implementation "androidx.media3:media3-common:$media3_version"

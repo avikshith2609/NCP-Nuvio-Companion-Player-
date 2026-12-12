@@ -52,6 +52,18 @@
     <item>off</item>
   </string-array>
 
+  <string-array name="resume_entries">
+    <item>@string/pref_resume_ask</item>
+    <item>@string/pref_resume_resume</item>
+    <item>@string/pref_resume_start</item>
+  </string-array>
+
+  <string-array name="resume_values">
+    <item>ask</item>
+    <item>resume</item>
+    <item>start</item>
+  </string-array>
+
   <string-array name="skip_undo_entries">
     <item>@string/pref_skip_undo_all</item>
     <item>@string/pref_skip_undo_auto</item>

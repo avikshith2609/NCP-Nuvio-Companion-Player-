@@ -215,7 +215,9 @@ class Utils {
         if (volume != volumeMax || (PlayerActivity.boostLevel == 0 && !raise)) {
             if (PlayerActivity.loudnessEnhancer != null) {
                 try {
-                    PlayerActivity.loudnessEnhancer.setEnabled(false);
+                    // (the volume slider's boost above 100 % stays)
+                    PlayerActivity.loudnessEnhancer.setTargetGain(PlayerActivity.sliderBoostMb);
+                    PlayerActivity.loudnessEnhancer.setEnabled(PlayerActivity.sliderBoostMb > 0);
                 } catch (Exception e) {
                     e.printStackTrace();
                 }
@@ -242,7 +244,7 @@ class Utils {
 
             if (PlayerActivity.loudnessEnhancer != null) {
                 try {
-                    PlayerActivity.loudnessEnhancer.setTargetGain(PlayerActivity.boostLevel * 200);
+                    PlayerActivity.loudnessEnhancer.setTargetGain(Math.max(PlayerActivity.boostLevel * 200, PlayerActivity.sliderBoostMb));
                 } catch (Exception e) {
                     e.printStackTrace();
                 }
@@ -253,7 +255,7 @@ class Utils {
         playerView.setIconVolume(volumeActive);
         if (PlayerActivity.loudnessEnhancer != null) {
             try {
-                PlayerActivity.loudnessEnhancer.setEnabled(PlayerActivity.boostLevel > 0);
+                PlayerActivity.loudnessEnhancer.setEnabled(PlayerActivity.boostLevel > 0 || PlayerActivity.sliderBoostMb > 0);
             } catch (Exception e) {
                 e.printStackTrace();
             }
@@ -511,6 +513,87 @@ class Utils {
 
     @RequiresApi(api = Build.VERSION_CODES.M)
     static void handleFrameRate(final PlayerActivity activity, float frameRate, boolean play) {
+        handleFrameRate(activity, frameRate, play, 0, 0, false, true);
+    }
+
+    /**
+     * The display mode for the video: its refresh rate (when matchRate) and, when matchResolution, the
+     * TV's resolution closest above the video's (a 1080p film on a 4K TV: 1080p, the TV upscales). Only
+     * modes the display lists are used, and nothing changes when the mode already fits (Just+ issues
+     * 233, 257).
+     */
+    static void handleFrameRate(final PlayerActivity activity, float frameRate, boolean play, int videoWidth,
+                                int videoHeight, boolean matchResolution, boolean matchRate) {
+        if (matchResolution && videoWidth > 0 && videoHeight > 0) {
+            activity.runOnUiThread(() -> {
+                final Display display = activity.getWindow().getDecorView().getDisplay();
+                if (display == null) {
+                    playIfCan(activity, play);
+                    return;
+                }
+                final Display.Mode active = display.getMode();
+                // The smallest resolution that holds the video (allowing for cropped releases), else the largest
+                int targetW = 0;
+                int targetH = 0;
+                int largestW = 0;
+                int largestH = 0;
+                for (Display.Mode mode : display.getSupportedModes()) {
+                    final int w = Math.max(mode.getPhysicalWidth(), mode.getPhysicalHeight());
+                    final int h = Math.min(mode.getPhysicalWidth(), mode.getPhysicalHeight());
+                    if (w * h > largestW * largestH) {
+                        largestW = w;
+                        largestH = h;
+                    }
+                    final boolean holds = w >= videoWidth * 0.9f && h >= videoHeight * 0.9f;
+                    if (holds && (targetW == 0 || w * h < targetW * targetH)) {
+                        targetW = w;
+                        targetH = h;
+                    }
+                }
+                if (targetW == 0) {
+                    targetW = largestW;
+                    targetH = largestH;
+                }
+                Display.Mode best = null;
+                for (Display.Mode mode : display.getSupportedModes()) {
+                    final int w = Math.max(mode.getPhysicalWidth(), mode.getPhysicalHeight());
+                    final int h = Math.min(mode.getPhysicalWidth(), mode.getPhysicalHeight());
+                    if (w != targetW || h != targetH) {
+                        continue;
+                    }
+                    if (best == null) {
+                        best = mode;
+                        continue;
+                    }
+                    final float rate = normRate(mode.getRefreshRate());
+                    final float bestRate = normRate(best.getRefreshRate());
+                    if (matchRate && frameRate > 0) {
+                        // A whole multiple of the film's rate, the highest such; else the highest
+                        final boolean fits = rate % normRate(frameRate) <= 0.0001f;
+                        final boolean bestFits = bestRate % normRate(frameRate) <= 0.0001f;
+                        if ((fits && !bestFits) || (fits == bestFits && rate > bestRate)) {
+                            best = mode;
+                        }
+                    } else if (Math.abs(rate - normRate(active.getRefreshRate())) < Math.abs(bestRate - normRate(active.getRefreshRate()))) {
+                        // The refresh rate as it is now
+                        best = mode;
+                    }
+                }
+                if (best == null || best.getModeId() == active.getModeId()) {
+                    playIfCan(activity, play);
+                    return;
+                }
+                final WindowManager.LayoutParams layoutParams = activity.getWindow().getAttributes();
+                layoutParams.preferredDisplayModeId = best.getModeId();
+                activity.getWindow().setAttributes(layoutParams);
+                // (playback starts when the display says it changed)
+            });
+            return;
+        }
+        if (!matchRate) {
+            activity.runOnUiThread(() -> playIfCan(activity, play));
+            return;
+        }
         activity.runOnUiThread(() -> {
             boolean switchingModes = false;
 
@@ -849,6 +932,12 @@ class Utils {
     }
 
     public static boolean switchFrameRate(final PlayerActivity activity, final Uri uri, final boolean play) {
+        return switchFrameRate(activity, uri, play, 0, 0, false, true);
+    }
+
+    public static boolean switchFrameRate(final PlayerActivity activity, final Uri uri, final boolean play,
+                                          final int videoWidth, final int videoHeight, final boolean matchResolution,
+                                          final boolean matchRate) {
         // preferredDisplayModeId only available on SDK 23+
         // ExoPlayer already uses Surface.setFrameRate() on Android 11+
         if (Build.VERSION.SDK_INT >= 23) {
@@ -856,8 +945,8 @@ class Utils {
                 activity.frameRateSwitchThread.interrupt();
             }
             activity.frameRateSwitchThread = new Thread(() -> {
-                float frameRate = getFrameRate(activity, uri);
-                Utils.handleFrameRate(activity, frameRate, play);
+                float frameRate = matchRate ? getFrameRate(activity, uri) : 0;
+                Utils.handleFrameRate(activity, frameRate, play, videoWidth, videoHeight, matchResolution, matchRate);
             });
             activity.frameRateSwitchThread.start();
             return true;

@@ -338,6 +338,7 @@ public class PlayerActivity extends Activity {
         playerView = findViewById(R.id.video_view);
         // The glass controls see the video through a copy of its surface (see GlassBackdrop)
         GlassBackdrop.attach(playerView.getVideoSurfaceView());
+        setupAmbientLight();
         GlassBackdrop.setLowPower(isTvBox);
         LiquidGlassDrawable.setEnabled(mPrefs.glassEffects);
         // While the video reloads (subtitles added or re-timed), keep its picture instead of a black flash
@@ -1932,7 +1933,10 @@ public class PlayerActivity extends Activity {
                 reloadSelectId = null;
                 reloadNotice = null;
             }
+            // Started before: resume, start over, or ask once it shows
+            decideResume();
             player.setMediaItem(lastMediaItem, mPrefs.getPosition());
+            setupPictureEffects();
 
             try {
                 if (loudnessEnhancer != null) {
@@ -1942,6 +1946,7 @@ public class PlayerActivity extends Activity {
             } catch (Exception e) {
                 e.printStackTrace();
             }
+            applyVolumeBoost();
             applyAudioDelay();
             AudioEffects.set(mPrefs.nightMode, mPrefs.dialogueBoost);
             AudioEffects.setEq(mPrefs.activeEq());
@@ -1964,7 +1969,7 @@ public class PlayerActivity extends Activity {
 
             updateLoading(true);
 
-            if (mPrefs.getPosition() == 0L || apiAccess || apiAccessPartial) {
+            if ((mPrefs.getPosition() == 0L || apiAccess || apiAccessPartial) && askResumeAt == C.TIME_UNSET) {
                 play = true;
             }
 
@@ -2416,6 +2421,12 @@ public class PlayerActivity extends Activity {
 
     private void addSoundControls(ControlsPopup popup, View anchor) {
         popup.addDivider();
+        // Volume up to 200 %: above the device's maximum, for quiet films and small speakers
+        popup.addStepper(getString(R.string.sound_volume), volumePercent + "%", direction -> {
+            volumePercent = direction == 0 ? 100 : Math.max(100, Math.min(200, volumePercent + (Math.abs(direction) >= 10 ? 50 : 10) * Integer.signum(direction)));
+            applyVolumeBoost();
+            return volumePercent + "%";
+        });
         final boolean passthrough = AudioDelaySink.passthrough;
         if (AudioEffects.supported() && !passthrough) {
             popup.addAction(getString(R.string.eq_panel) + "  \u00b7  " + eqName(mPrefs.eqPreset),
@@ -3850,6 +3861,13 @@ public class PlayerActivity extends Activity {
             popup.addLiveOption(PICTURE_SHAPE_LABELS[i], null,
                     pictureMode == PICTURE_FIT && Math.abs(pictureAspect - shape) < 0.001f, () -> pickPicture(PICTURE_FIT, shape));
         }
+        popup.addDivider();
+        final String pictureLabel = getString(R.string.popup_picture);
+        final Runnable picturePanel = () -> showPicturePopup(anchor);
+        popup.addAction(getString(R.string.picture_adjust) + "  \u00b7  " + pictureName(mPrefs.picturePreset),
+                sub(pictureLabel, picturePanel, () -> showPictureAdjustPopup(anchor)));
+        popup.addAction(getString(R.string.ambient_light) + "  \u00b7  " + ambientName(mPrefs.ambientMode),
+                sub(pictureLabel, picturePanel, () -> showAmbientPopup(anchor)));
         popup.addHint(getString(R.string.popup_picture_hint));
         showControlsPopup(popup, anchor);
     }
@@ -4739,6 +4757,10 @@ public class PlayerActivity extends Activity {
 
         @Override
         public void onIsPlayingChanged(boolean isPlaying) {
+            if (isPlaying) {
+                // Played (the play button, or the choice itself): the question is answered
+                hideResumeChoice();
+            }
             playerView.setKeepScreenOn(isPlaying);
             if (isPlaying) {
                 hidePauseScreen();
@@ -4796,6 +4818,11 @@ public class PlayerActivity extends Activity {
             if (state == Player.STATE_READY) {
                 frameRendered = true;
                 playlistPlayed = true;
+                checkPictureEffects();
+                if (askResumeAt != C.TIME_UNSET) {
+                    showResumeChoice(askResumeAt);
+                    askResumeAt = C.TIME_UNSET;
+                }
                 // The length is known now: the segments in it, the lookup's second wave, the chapters
                 rebuildSkip();
                 maybeFetchSegmentsOnline();
@@ -4832,7 +4859,7 @@ public class PlayerActivity extends Activity {
                     }
 
                     boolean switched = false;
-                    if (mPrefs.frameRateMatching) {
+                    if (mPrefs.frameRateMatching || (mPrefs.resolutionMatching && isTvBox)) {
                         if (play) {
                             if (displayManager == null) {
                                 displayManager = (DisplayManager) getSystemService(Context.DISPLAY_SERVICE);
@@ -4866,7 +4893,10 @@ public class PlayerActivity extends Activity {
                             }
                             displayManager.registerDisplayListener(displayListener, null);
                         }
-                        switched = Utils.switchFrameRate(PlayerActivity.this, mPrefs.mediaUri, play);
+                        final Format videoFormat = player.getVideoFormat();
+                        switched = Utils.switchFrameRate(PlayerActivity.this, mPrefs.mediaUri, play,
+                                videoFormat != null ? videoFormat.width : 0, videoFormat != null ? videoFormat.height : 0,
+                                mPrefs.resolutionMatching && isTvBox, mPrefs.frameRateMatching);
                     }
                     if (!switched) {
                         if (displayManager != null) {
@@ -7132,6 +7162,315 @@ public class PlayerActivity extends Activity {
             }
         }
         return null;
+    }
+
+    // ---- Resume or start over
+
+    /** A video was started before: asked once it shows (the saved place), or C.TIME_UNSET. */
+    private long askResumeAt = C.TIME_UNSET;
+    /** The video the question was settled for (not asked again when the player comes back). */
+    @Nullable
+    private Uri resumeSettledUri;
+    @Nullable
+    private LinearLayout resumeChoice;
+
+    /** Before the video loads: resume, start over, or ask (Prism Player's own saved places, or when the app asks). */
+    private void decideResume() {
+        askResumeAt = C.TIME_UNSET;
+        final Uri video = mPrefs.mediaUri;
+        if (video == null || video.equals(resumeSettledUri) || applyingRoomMedia) {
+            return;
+        }
+        resumeSettledUri = video;
+        final long saved = mPrefs.getPosition();
+        final boolean ownMemory = !apiAccess && !apiAccessPartial;
+        final boolean appAsks = playlist != null && Boolean.TRUE.equals(playlist.askResume);
+        if (saved < 10_000 || !(ownMemory || appAsks)) {
+            return;
+        }
+        if ("start".equals(mPrefs.resumeMode)) {
+            mPrefs.updatePosition(0);
+        } else if ("ask".equals(mPrefs.resumeMode) || appAsks) {
+            askResumeAt = saved;
+            play = false;
+        }
+    }
+
+    /** Two glass pills over the paused picture: Resume at 12:34, Start over. */
+    private void showResumeChoice(long position) {
+        hideResumeChoice();
+        final LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(android.view.Gravity.CENTER);
+        final TextView resume = resumePill(getString(R.string.resume_from, Utils.formatMilis(position)), true);
+        final TextView over = resumePill(getString(R.string.resume_start_over), false);
+        resume.setOnClickListener(v -> {
+            hideResumeChoice();
+            if (player != null) {
+                player.play();
+                playerView.hideController();
+            }
+        });
+        over.setOnClickListener(v -> {
+            hideResumeChoice();
+            if (player != null) {
+                player.seekTo(0);
+                player.play();
+                playerView.hideController();
+            }
+        });
+        final LinearLayout.LayoutParams gap = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT);
+        gap.setMarginEnd(Utils.dpToPx(14));
+        row.addView(resume, gap);
+        row.addView(over);
+        final FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT, android.view.Gravity.CENTER_HORIZONTAL | android.view.Gravity.BOTTOM);
+        params.bottomMargin = Utils.dpToPx(isTvBox ? 150 : 130);
+        ((ViewGroup) findViewById(android.R.id.content)).addView(row, params);
+        resumeChoice = row;
+        row.setAlpha(0f);
+        row.animate().alpha(1f).setDuration(200).start();
+        resume.requestFocus();
+    }
+
+    private TextView resumePill(String text, boolean primary) {
+        final TextView pill = new TextView(this);
+        pill.setText(text);
+        pill.setTextColor(Color.WHITE);
+        pill.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+        pill.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        pill.setPadding(Utils.dpToPx(24), Utils.dpToPx(13), Utils.dpToPx(24), Utils.dpToPx(13));
+        pill.setBackground(primary ? LiquidGlassDrawable.regular(this, GlassDrawable.SHAPE_CAPSULE, 0)
+                : LiquidGlassDrawable.clear(this, GlassDrawable.SHAPE_CAPSULE, 0));
+        pill.setFocusable(true);
+        pill.setClickable(true);
+        GlassDrawable.makePressable(pill);
+        return pill;
+    }
+
+    private void hideResumeChoice() {
+        if (resumeChoice != null) {
+            ((ViewGroup) resumeChoice.getParent()).removeView(resumeChoice);
+            resumeChoice = null;
+        }
+    }
+
+    // ---- Volume above 100 % (app volume, on top of the device's)
+
+    /** The boost the volume slider asks for, in millibels (0: none); volume buttons past the maximum add their own. */
+    public static int sliderBoostMb;
+    private static int volumePercent = 100;
+
+    private void applyVolumeBoost() {
+        sliderBoostMb = volumePercent <= 100 ? 0 : (int) Math.round(2000 * Math.log10(volumePercent / 100.0));
+        if (loudnessEnhancer == null) {
+            return;
+        }
+        try {
+            final int gain = Math.max(boostLevel * 200, sliderBoostMb);
+            loudnessEnhancer.setTargetGain(gain);
+            loudnessEnhancer.setEnabled(gain > 0);
+        } catch (RuntimeException ignored) {
+        }
+    }
+
+    // ---- Picture adjustments (Media3's video effects, SDR only)
+
+    /** The effects pipeline is in use for this player (set before it loaded). */
+    private boolean effectsActive;
+    /** This video turned out HDR or Dolby Vision: no adjustments for it (it was reloaded without). */
+    @Nullable
+    private Uri effectsBlockedUri;
+
+    /** Before the player loads: the adjustments, unless they are off or this video can't take them. */
+    private void setupPictureEffects() {
+        effectsActive = false;
+        if (player == null || mPrefs.tunneling || com.brouken.player.picture.PictureAdjustments.neutral(mPrefs.picture)
+                || (mPrefs.mediaUri != null && mPrefs.mediaUri.equals(effectsBlockedUri))) {
+            return;
+        }
+        try {
+            player.setVideoEffects(Collections.singletonList(
+                    com.brouken.player.picture.PictureAdjustments.effect(mPrefs.picture)));
+            effectsActive = true;
+        } catch (RuntimeException e) {
+            android.util.Log.w("Picture", "no video effects", e);
+        }
+    }
+
+    /** The video's format is known: HDR and Dolby Vision play as they are (reloaded once without the pass). */
+    private void checkPictureEffects() {
+        if (!effectsActive || player == null) {
+            return;
+        }
+        final Format video = player.getVideoFormat();
+        if (video == null) {
+            return;
+        }
+        final boolean hdr = androidx.media3.common.ColorInfo.isTransferHdr(video.colorInfo)
+                || androidx.media3.common.MimeTypes.VIDEO_DOLBY_VISION.equals(video.sampleMimeType);
+        if (hdr) {
+            effectsBlockedUri = mPrefs.mediaUri;
+            showNotice(getString(R.string.picture_sdr_only));
+            reloadForPicture();
+        }
+    }
+
+    /** The adjustments changed: live when the pass is there; else (first time) the video reloads with it. */
+    private void applyPictureChange() {
+        if (player == null) {
+            return;
+        }
+        final boolean neutral = com.brouken.player.picture.PictureAdjustments.neutral(mPrefs.picture);
+        if (effectsActive) {
+            try {
+                player.setVideoEffects(neutral ? Collections.emptyList() : Collections.singletonList(
+                        com.brouken.player.picture.PictureAdjustments.effect(mPrefs.picture)));
+            } catch (RuntimeException e) {
+                android.util.Log.w("Picture", "effects", e);
+            }
+        } else if (!neutral && !mPrefs.tunneling && !(mPrefs.mediaUri != null && mPrefs.mediaUri.equals(effectsBlockedUri))) {
+            reloadForPicture();
+        }
+    }
+
+    private void reloadForPicture() {
+        if (player == null) {
+            return;
+        }
+        final long position = player.getCurrentPosition();
+        final boolean wasPlaying = player.isPlaying();
+        releasePlayer();
+        mPrefs.updatePosition(position);
+        if (wasPlaying) {
+            play = true;
+        }
+        initializePlayer();
+        if (wasPlaying && player != null) {
+            player.setPlayWhenReady(true);
+        }
+    }
+
+    private String pictureName(String preset) {
+        switch (preset) {
+            case "vivid":
+                return getString(R.string.picture_vivid);
+            case "cinema":
+                return getString(R.string.picture_cinema);
+            case "bright":
+                return getString(R.string.picture_bright);
+            case "night":
+                return getString(R.string.picture_night);
+            case "custom":
+                return getString(R.string.eq_custom);
+            default:
+                return getString(R.string.eq_off);
+        }
+    }
+
+    private void showPictureAdjustPopup(View anchor) {
+        final ControlsPopup popup = new ControlsPopup(this);
+        popup.addHeader(getString(R.string.picture_adjust));
+        final ControlsPopup.Group group = popup.newGroup();
+        for (String preset : com.brouken.player.picture.PictureAdjustments.PRESETS) {
+            popup.addLiveOption(group, pictureName(preset), null, preset.equals(mPrefs.picturePreset), () -> {
+                final int[] values = com.brouken.player.picture.PictureAdjustments.preset(preset);
+                mPrefs.setPicture(preset, values != null ? values : new int[7]);
+                applyPictureChange();
+            });
+        }
+        popup.addDivider();
+        final int[] labels = {R.string.picture_brightness, R.string.picture_contrast, R.string.picture_saturation,
+                R.string.picture_gamma, R.string.picture_warmth, R.string.picture_shadows, R.string.picture_sharpness};
+        for (int i = 0; i < labels.length; i++) {
+            final int index = i;
+            popup.addStepper(getString(labels[i]), com.brouken.player.picture.PictureAdjustments.valueText(mPrefs.picture[i]), direction -> {
+                final int[] values = mPrefs.picture.clone();
+                values[index] = direction == 0 ? 0 : Math.max(index == 6 ? 0 : -50,
+                        Math.min(50, values[index] + (Math.abs(direction) >= 10 ? 10 : 2) * Integer.signum(direction)));
+                mPrefs.setPicture("custom", values);
+                applyPictureChange();
+                return com.brouken.player.picture.PictureAdjustments.valueText(values[index]);
+            });
+        }
+        popup.addHint(getString(mPrefs.tunneling ? R.string.picture_adjust_tunneling : R.string.picture_adjust_hint));
+        showControlsPopup(popup, anchor);
+    }
+
+    // ---- Ambient light around the picture
+
+    @Nullable
+    private com.brouken.player.picture.AmbientLightView ambientView;
+
+    private void setupAmbientLight() {
+        if (ambientView == null) {
+            ambientView = new com.brouken.player.picture.AmbientLightView(this);
+            // Behind everything in the player: the video's surface shows through it, only the bars are lit
+            playerView.addView(ambientView, 0, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.MATCH_PARENT));
+        }
+        ambientView.configure(mPrefs.ambientMode, mPrefs.ambientBrightness, mPrefs.ambientReach, mPrefs.ambientFollow);
+    }
+
+    private String ambientName(String mode) {
+        switch (mode) {
+            case com.brouken.player.picture.AmbientLightView.GLOW:
+                return getString(R.string.ambient_glow);
+            case com.brouken.player.picture.AmbientLightView.CINEMA:
+                return getString(R.string.ambient_cinema);
+            case com.brouken.player.picture.AmbientLightView.ECHO:
+                return getString(R.string.ambient_echo);
+            case com.brouken.player.picture.AmbientLightView.MIRROR:
+                return getString(R.string.ambient_mirror);
+            default:
+                return getString(R.string.eq_off);
+        }
+    }
+
+    private void showAmbientPopup(View anchor) {
+        final ControlsPopup popup = new ControlsPopup(this);
+        popup.addHeader(getString(R.string.ambient_light));
+        final ControlsPopup.Group group = popup.newGroup();
+        final String[] modes = {com.brouken.player.picture.AmbientLightView.OFF, com.brouken.player.picture.AmbientLightView.GLOW,
+                com.brouken.player.picture.AmbientLightView.CINEMA, com.brouken.player.picture.AmbientLightView.ECHO,
+                com.brouken.player.picture.AmbientLightView.MIRROR};
+        final int[] details = {0, R.string.ambient_glow_detail, R.string.ambient_cinema_detail, R.string.ambient_echo_detail,
+                R.string.ambient_mirror_detail};
+        for (int i = 0; i < modes.length; i++) {
+            final String mode = modes[i];
+            popup.addLiveOption(group, ambientName(mode), details[i] == 0 ? null : getString(details[i]),
+                    mode.equals(mPrefs.ambientMode), () -> {
+                        mPrefs.setAmbient(mode, mPrefs.ambientBrightness, mPrefs.ambientReach, mPrefs.ambientFollow);
+                        setupAmbientLight();
+                    });
+        }
+        popup.addDivider();
+        popup.addStepper(getString(R.string.ambient_brightness), mPrefs.ambientBrightness + "%", direction -> {
+            final int value = direction == 0 ? 60 : Math.max(10, Math.min(100, mPrefs.ambientBrightness + (Math.abs(direction) >= 10 ? 20 : 10) * Integer.signum(direction)));
+            mPrefs.setAmbient(mPrefs.ambientMode, value, mPrefs.ambientReach, mPrefs.ambientFollow);
+            setupAmbientLight();
+            return value + "%";
+        });
+        popup.addStepper(getString(R.string.ambient_reach), mPrefs.ambientReach + "%", direction -> {
+            final int value = direction == 0 ? 70 : Math.max(10, Math.min(100, mPrefs.ambientReach + (Math.abs(direction) >= 10 ? 20 : 10) * Integer.signum(direction)));
+            mPrefs.setAmbient(mPrefs.ambientMode, mPrefs.ambientBrightness, value, mPrefs.ambientFollow);
+            setupAmbientLight();
+            return value + "%";
+        });
+        popup.addStepper(getString(R.string.ambient_follow), followText(mPrefs.ambientFollow), direction -> {
+            final int value = direction == 0 ? 40 : Math.max(0, Math.min(100, mPrefs.ambientFollow + 20 * Integer.signum(direction)));
+            mPrefs.setAmbient(mPrefs.ambientMode, mPrefs.ambientBrightness, mPrefs.ambientReach, value);
+            setupAmbientLight();
+            return followText(value);
+        });
+        popup.addHint(getString(R.string.ambient_hint));
+        showControlsPopup(popup, anchor);
+    }
+
+    private String followText(int value) {
+        return getString(value <= 20 ? R.string.ambient_follow_slow : value >= 80 ? R.string.ambient_follow_quick
+                : R.string.ambient_follow_medium);
     }
 
     // ---- Watch together (Just+ Player's, on LAMPA's lparty rooms: the same room as LAMPA's web player)

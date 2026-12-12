@@ -37,6 +37,12 @@
             app:title="@string/pref_framerate_matching" />
 
         <SwitchPreferenceCompat
+            app:key="resolutionMatching"
+            app:defaultValue="false"
+            app:summary="@string/pref_resolution_matching_summary"
+            app:title="@string/pref_resolution_matching" />
+
+        <SwitchPreferenceCompat
             app:key="autoPiP"
             app:defaultValue="false"
             app:summaryOn="@string/pref_auto_pip_on"
@@ -89,6 +95,14 @@
             app:defaultValue="true"
             app:summary="@string/pref_parental_guide_summary"
             app:title="@string/pref_parental_guide" />
+
+        <ListPreference
+            app:key="resumeMode"
+            app:defaultValue="ask"
+            app:entries="@array/resume_entries"
+            app:entryValues="@array/resume_values"
+            app:title="@string/pref_resume"
+            app:useSimpleSummaryProvider="true" />
 
         <SwitchPreferenceCompat
             app:key="playNext"
