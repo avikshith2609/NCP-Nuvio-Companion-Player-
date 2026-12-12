@@ -1,4 +1,5 @@
 ### What's new
+- **Subtitles stay at the bottom:** they no longer move up above the dock when you tap to show the controls, so they can't get left high up on the screen after the controls hide.
 - **Their own button:** picture adjustments and ambient light now have a button in the dock, the sun next to the zoom button. One tap shows the looks (*Vivid*, *Cinema*, *Bright*, *Night*) and the ambient light styles, with *Adjust by hand* and *Brightness, reach and speed* one step further (and *‹ Picture & light* to come back). The zoom panel is back to zoom and shapes.
 - **Resume or start over:** a video you started before asks with two glass buttons, *Resume from 12:34* or *Start over*, and plays when you pick (a setting: ask, always resume, or always from the beginning). It asks for videos Prism Player remembers itself; apps like Nuvio that send their own place keep resuming as they do.
 - **Volume to 200%:** *Volume* at the top of the Audio panel goes past the device's maximum, up to 200%, for quiet films on tablet speakers. It works with the volume buttons' boost (the louder of the two is used).

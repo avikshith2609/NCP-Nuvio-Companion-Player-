@@ -3221,23 +3221,10 @@ public class PlayerActivity extends Activity {
         if (subtitleView == null) {
             return;
         }
-        float fraction = Math.max(0f, SubtitleView.DEFAULT_BOTTOM_PADDING_FRACTION * 2f / 3f
+        // Always where the subtitle position setting puts them: they no longer move up above the dock
+        // while the controls show (they sometimes stayed up there after the controls went)
+        final float fraction = Math.max(0f, SubtitleView.DEFAULT_BOTTOM_PADDING_FRACTION * 2f / 3f
                 + mPrefs.subtitlePosition * 0.01f);
-        final View dock = findViewById(R.id.exo_bottom_bar);
-        final int height = subtitleView.getHeight();
-        if (controllerVisible && dock != null && dock.getHeight() > 0 && height > 0) {
-            final int[] dockLocation = new int[2];
-            final int[] subtitleLocation = new int[2];
-            dock.getLocationInWindow(dockLocation);
-            subtitleView.getLocationInWindow(subtitleLocation);
-            // (where the dock ends up: without its show/hide animation)
-            final float dockTop = dockLocation[1] - dock.getTranslationY();
-            float above = subtitleLocation[1] + height - dockTop + Utils.dpToPx(12);
-            if (skipButton != null && skipButton.getVisibility() == View.VISIBLE) {
-                above += skipButton.getHeight() + Utils.dpToPx(16);
-            }
-            fraction = Math.max(fraction, above / height);
-        }
         subtitleView.setBottomPaddingFraction(fraction);
     }
 
