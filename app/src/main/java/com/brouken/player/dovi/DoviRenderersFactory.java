@@ -133,11 +133,12 @@ public class DoviRenderersFactory extends DefaultRenderersFactory {
         final AudioProcessor[] processors = audioProcessor != null
                 ? new AudioProcessor[]{audioProcessor, speakerDownmix}
                 : new AudioProcessor[]{speakerDownmix};
-        return new DefaultAudioSink.Builder(context)
+        // (wrapped for the audio delay, see AudioDelaySink)
+        return new com.brouken.player.AudioDelaySink(new DefaultAudioSink.Builder(context)
                 .setEnableFloatOutput(enableFloatOutput)
                 .setEnableAudioOutputPlaybackParameters(enableAudioOutputPlaybackParameters)
                 .setAudioProcessors(processors)
-                .build();
+                .build());
     }
 
     @Override

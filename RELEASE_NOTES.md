@@ -1,4 +1,10 @@
 ### What's new
+- **Sleep timer:** in the speed panel (⋯): 15 to 90 minutes, the end of this video, or any time up to 12 hours. The sound fades out over the last 30 seconds, then the video pauses.
+- **Exact speed:** 0.25× to 4× in 0.05 steps (hold − or + for 0.25), plus quick picks up to 3×.
+- **Night mode and dialogue boost** (Audio panel, also in the settings): night mode brings loud and quiet scenes closer together, dialogue boost makes voices clearer and louder (Android 9+, decoded sound).
+- **Audio delay**, in the Audio panel: −5 to +5 s in 50 ms steps, kept apart for pass-through sound (sent to a receiver, which adds its own delay) and decoded sound.
+- **TV:** holding Left or Right seeks faster and faster (and smoothly, landing on key frames); Back has to be pressed twice to leave the player (a setting); a clock at the top right with the controls (a setting).
+- **Recovery:** a stream that stalls for 20 seconds is reconnected (at the same spot), a picture that freezes while the sound goes on is restarted, dropped pieces of a stream are fetched again more times, and a video the device can't decode is said so instead of playing sound over black.
 - **Taps at the edges count:** on tablets, touches that start at the left or right edge (where your hands hold it) were all ignored, so a tap there didn't show or hide the controls. A quick tap with a fingertip now works anywhere; a resting thumb (held down) or a palm (a large touch) is still ignored.
 - **Picture panel (zoom and shape), as in VLC or Kodi:** the zoom button now opens a panel. *Zoom* (in 5% steps, 50% to 300%) shows the picture a little larger, for smaller black bars without stretching it. Pick *Fit*, *Fill screen* (no bars, edges cut), *Stretch*, or a shape: 4:3, 16:10, 16:9, 1.85:1, 2:1, 21:10, 21:9, 2.35:1 or 2.39:1. Works with the TV remote. Kept for the video (also when you come back to NCP).
 - **Info button (TV remote):** shows the details screen (logo, ratings, summary, cast) right away, while playing or paused; press it again, Back or an arrow to close it.

@@ -553,6 +553,21 @@ public class PlayerActivity extends Activity {
         backButton.addOnLayoutChangeListener((v, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) ->
                 positionMediaInfo());
 
+        // TV (no status bar): the clock, top right, with the controls
+        if (isTvBox && mPrefs.clock) {
+            clockView = new TextView(this);
+            clockView.setShadowLayer(8f, 0f, 1f, 0x99000000);
+            clockView.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+            clockView.setTextColor(Color.WHITE);
+            clockView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18);
+            clockView.setFontFeatureSettings("tnum");
+            final FrameLayout.LayoutParams clockParams = new FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT,
+                    FrameLayout.LayoutParams.WRAP_CONTENT, android.view.Gravity.TOP | android.view.Gravity.END);
+            clockParams.topMargin = Utils.dpToPx(16);
+            clockParams.rightMargin = Utils.dpToPx(28);
+            centerView.addView(clockView, clockParams);
+        }
+
         // Media info panel: below the title, part of the controls, so it shows and hides with them
         mediaInfoView = new TextView(this);
         mediaInfoView.setBackground(LiquidGlassDrawable.regular(this, GlassDrawable.SHAPE_ROUND_RECT, 16));
@@ -1212,11 +1227,10 @@ public class PlayerActivity extends Activity {
                     if (playerView.keySeekStart == -1) {
                         playerView.keySeekStart = pos;
                     }
-                    long seekTo = pos - 10_000;
+                    long seekTo = keySeekTarget(event, pos) - keySeekStep(event);
                     if (seekTo < 0)
                         seekTo = 0;
-                    player.setSeekParameters(SeekParameters.PREVIOUS_SYNC);
-                    player.seekTo(seekTo);
+                    keySeek(event, seekTo, SeekParameters.PREVIOUS_SYNC);
                     final String message = Utils.formatMilisSign(seekTo - playerView.keySeekStart) + "\n" + Utils.formatMilis(seekTo);
                     playerView.setCustomErrorMessage(message);
                     return true;
@@ -1233,12 +1247,11 @@ public class PlayerActivity extends Activity {
                     if (playerView.keySeekStart == -1) {
                         playerView.keySeekStart = pos;
                     }
-                    long seekTo = pos + 10_000;
+                    long seekTo = keySeekTarget(event, pos) + keySeekStep(event);
                     long seekMax = player.getDuration();
                     if (seekMax != C.TIME_UNSET && seekTo > seekMax)
                         seekTo = seekMax;
-                    PlayerActivity.player.setSeekParameters(SeekParameters.NEXT_SYNC);
-                    player.seekTo(seekTo);
+                    keySeek(event, seekTo, SeekParameters.NEXT_SYNC);
                     final String message = Utils.formatMilisSign(seekTo - playerView.keySeekStart) + "\n" + Utils.formatMilis(seekTo);
                     playerView.setCustomErrorMessage(message);
                     return true;
@@ -1249,6 +1262,12 @@ public class PlayerActivity extends Activity {
                     // Back closes the controls first (playing or paused), then leaves
                     if (controllerVisible && player != null) {
                         playerView.hideController();
+                        return true;
+                    } else if (mPrefs.backTwice && player != null
+                            && android.os.SystemClock.uptimeMillis() - lastBackPress > 2500) {
+                        // A second press leaves (a single one is easily pressed by mistake)
+                        lastBackPress = android.os.SystemClock.uptimeMillis();
+                        showNotice(getString(R.string.back_again));
                         return true;
                     } else {
                         onBackPressed();
@@ -1267,6 +1286,40 @@ public class PlayerActivity extends Activity {
         return super.onKeyDown(keyCode, event);
     }
 
+    // ---- Remote: Left/Right seek 10 s a press; held, faster and faster (2, then 5, then 15 s a repeat),
+    // seeking at most 4 times a second (the position shown moves on in between)
+
+    private long lastBackPress;
+    private long keySeekHeldTarget = Long.MIN_VALUE;
+    private long keySeekPending = Long.MIN_VALUE;
+    private long lastKeySeek;
+
+    private long keySeekTarget(KeyEvent event, long position) {
+        return event.getRepeatCount() > 0 && keySeekHeldTarget != Long.MIN_VALUE ? keySeekHeldTarget : position;
+    }
+
+    private static long keySeekStep(KeyEvent event) {
+        if (event.getRepeatCount() == 0) {
+            return 10_000;
+        }
+        final long held = event.getEventTime() - event.getDownTime();
+        return held < 2000 ? 2_000 : held < 5000 ? 5_000 : 15_000;
+    }
+
+    private void keySeek(KeyEvent event, long seekTo, SeekParameters parameters) {
+        keySeekHeldTarget = seekTo;
+        final long now = android.os.SystemClock.uptimeMillis();
+        if (event.getRepeatCount() == 0 || now - lastKeySeek >= 250) {
+            // (on a key frame: quick)
+            player.setSeekParameters(parameters);
+            player.seekTo(seekTo);
+            lastKeySeek = now;
+            keySeekPending = Long.MIN_VALUE;
+        } else {
+            keySeekPending = seekTo;
+        }
+    }
+
     @Override
     public boolean onKeyUp(int keyCode, KeyEvent event) {
         switch (keyCode) {
@@ -1280,6 +1333,12 @@ public class PlayerActivity extends Activity {
             case KeyEvent.KEYCODE_DPAD_RIGHT:
             case KeyEvent.KEYCODE_BUTTON_R2:
             case KeyEvent.KEYCODE_MEDIA_FAST_FORWARD:
+                // (held: the last position, which was only shown)
+                if (keySeekPending != Long.MIN_VALUE && player != null) {
+                    player.seekTo(keySeekPending);
+                }
+                keySeekPending = Long.MIN_VALUE;
+                keySeekHeldTarget = Long.MIN_VALUE;
                 if (!isScrubbing) {
                     playerView.postDelayed(playerView.textClearRunnable, 1000);
                 }
@@ -1507,6 +1566,8 @@ public class PlayerActivity extends Activity {
             final boolean oldLogo = mPrefs.loadingLogo;
             mPrefs.loadUserPreferences();
             updateSubtitleStyle(this);
+            // (night mode and dialogue boost can also be set in the settings)
+            AudioEffects.set(mPrefs.nightMode, mPrefs.dialogueBoost);
             if (mPrefs.glassEffects != oldGlass) {
                 LiquidGlassDrawable.setEnabled(mPrefs.glassEffects);
                 playerView.invalidate();
@@ -1688,8 +1749,13 @@ public class PlayerActivity extends Activity {
             }
         });
         // (external subtitles can be sped up or slowed down, see SubtitleSpeed)
-        playerBuilder.setMediaSourceFactory(new com.brouken.player.subtitle.SubtitleMediaSourceFactory(
-                new DefaultDataSource.Factory(this, httpDataSourceFactory), extractorsFactory));
+        final com.brouken.player.subtitle.SubtitleMediaSourceFactory mediaSourceFactory =
+                new com.brouken.player.subtitle.SubtitleMediaSourceFactory(
+                        new DefaultDataSource.Factory(this, httpDataSourceFactory), extractorsFactory);
+        // A dropped piece of a stream is fetched again more times before giving up (3 by default)
+        mediaSourceFactory.setLoadErrorHandlingPolicy(
+                new androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy(8));
+        playerBuilder.setMediaSourceFactory(mediaSourceFactory);
 
         player = playerBuilder.build();
 
@@ -1805,6 +1871,16 @@ public class PlayerActivity extends Activity {
             } catch (Exception e) {
                 e.printStackTrace();
             }
+            applyAudioDelay();
+            AudioEffects.set(mPrefs.nightMode, mPrefs.dialogueBoost);
+            AudioEffects.attach(player.getAudioSessionId());
+            // (back after leaving the app: the sleep timer goes on)
+            if (sleepAt != 0 || sleepAtEnd) {
+                playerView.post(sleepTick);
+            }
+            watchdogReset();
+            playerView.removeCallbacks(watchdog);
+            playerView.postDelayed(watchdog, 2000);
 
             notifyAudioSessionUpdate(true);
 
@@ -1881,6 +1957,9 @@ public class PlayerActivity extends Activity {
         if (save) {
             savePlayer();
         }
+        playerView.removeCallbacks(watchdog);
+        playerView.removeCallbacks(sleepTick);
+        AudioEffects.release();
         rememberSubtitle();
 
         if (player != null) {
@@ -2050,7 +2129,149 @@ public class PlayerActivity extends Activity {
         if (number == 0) {
             popup.addHint(getString(R.string.popup_no_tracks));
         }
+        addSoundControls(popup);
         showControlsPopup(popup, anchor);
+    }
+
+    // ---- Sound: night mode, dialogue boost, audio delay (decoded and pass-through apart)
+
+    // ---- Watchdogs: a load that stalls, playback that stalls, a picture that freezes
+
+    private long watchStallSince;
+    private long watchLastBuffered = -1;
+    private int watchStallRetries;
+    private long watchFrozenSince;
+    private long watchLastFrames = -1;
+    @Nullable
+    private Uri unplayableReportedUri;
+
+    private void watchdogReset() {
+        watchStallSince = 0;
+        watchLastBuffered = -1;
+        watchStallRetries = 0;
+        watchFrozenSince = 0;
+        watchLastFrames = -1;
+    }
+
+    private final Runnable watchdog = new Runnable() {
+        @Override
+        public void run() {
+            if (player == null) {
+                return;
+            }
+            final long now = android.os.SystemClock.elapsedRealtime();
+            // Waiting for data that doesn't come (the buffer doesn't grow for 20 s)
+            if (player.getPlaybackState() == Player.STATE_BUFFERING && player.getPlayWhenReady()) {
+                final long buffered = player.getBufferedPosition();
+                if (buffered != watchLastBuffered || watchStallSince == 0) {
+                    watchLastBuffered = buffered;
+                    watchStallSince = now;
+                } else if (now - watchStallSince > 20_000) {
+                    watchStallSince = now;
+                    watchStallRetries++;
+                    showNotice(getString(R.string.watchdog_reconnecting));
+                    if (watchStallRetries == 1) {
+                        // (a new request from the same position)
+                        player.seekTo(player.getCurrentPosition());
+                    } else {
+                        // (the stream opened again, from the same position)
+                        player.stop();
+                        player.prepare();
+                    }
+                }
+            } else {
+                watchStallSince = 0;
+                watchLastBuffered = -1;
+                if (player.getPlaybackState() == Player.STATE_READY) {
+                    watchStallRetries = 0;
+                }
+            }
+            // Playing, the sound goes on but no new pictures for 6 s: the picture is unstuck
+            final androidx.media3.exoplayer.DecoderCounters counters = player.getVideoDecoderCounters();
+            // (not with tunneling, where the decoder doesn't count the pictures it shows)
+            if (player.isPlaying() && counters != null && player.getVideoFormat() != null && !mPrefs.tunneling) {
+                counters.ensureUpdated();
+                final long frames = counters.renderedOutputBufferCount + counters.skippedOutputBufferCount
+                        + counters.droppedBufferCount;
+                if (frames != watchLastFrames || watchFrozenSince == 0) {
+                    watchLastFrames = frames;
+                    watchFrozenSince = now;
+                } else if (now - watchFrozenSince > 6_000) {
+                    watchFrozenSince = now;
+                    showNotice(getString(R.string.watchdog_picture));
+                    player.seekTo(player.getCurrentPosition());
+                }
+            } else {
+                watchFrozenSince = 0;
+                watchLastFrames = -1;
+            }
+            playerView.postDelayed(this, 2000);
+        }
+    };
+
+    /** A video track the device can't decode: said, rather than sound over a black picture. */
+    private void reportUnplayableVideo(Tracks tracks) {
+        if (mPrefs.mediaUri == null || mPrefs.mediaUri.equals(unplayableReportedUri)
+                || !tracks.containsType(C.TRACK_TYPE_VIDEO) || tracks.isTypeSupported(C.TRACK_TYPE_VIDEO, true)) {
+            return;
+        }
+        unplayableReportedUri = mPrefs.mediaUri;
+        String codec = null;
+        for (Tracks.Group group : tracks.getGroups()) {
+            if (group.getType() == C.TRACK_TYPE_VIDEO && group.length > 0) {
+                final Format format = group.getTrackFormat(0);
+                codec = format.codecs != null ? format.codecs : format.sampleMimeType;
+                break;
+            }
+        }
+        showNotice(getString(R.string.video_unsupported, codec != null ? codec : "?"));
+    }
+
+    private void addSoundControls(ControlsPopup popup) {
+        popup.addDivider();
+        final boolean passthrough = AudioDelaySink.passthrough;
+        if (AudioEffects.supported() && !passthrough) {
+            popup.addToggle(getString(R.string.sound_night_mode), getString(R.string.sound_night_mode_detail),
+                    mPrefs.nightMode, on -> {
+                        mPrefs.nightMode = on;
+                        mPrefs.putBoolean(Prefs.PREF_KEY_NIGHT_MODE, on);
+                        AudioEffects.set(mPrefs.nightMode, mPrefs.dialogueBoost);
+                    });
+            popup.addToggle(getString(R.string.sound_dialogue_boost), getString(R.string.sound_dialogue_boost_detail),
+                    mPrefs.dialogueBoost, on -> {
+                        mPrefs.dialogueBoost = on;
+                        mPrefs.putBoolean(Prefs.PREF_KEY_DIALOGUE_BOOST, on);
+                        AudioEffects.set(mPrefs.nightMode, mPrefs.dialogueBoost);
+                    });
+        }
+        // The delay of the sound playing: pass-through (sent to a receiver as is) has its own
+        final String label = getString(passthrough ? R.string.sound_delay_passthrough : R.string.sound_delay);
+        popup.addStepper(label, delayText(passthrough ? mPrefs.passthroughDelayMs : mPrefs.audioDelayMs), direction -> {
+            int delay = passthrough ? mPrefs.passthroughDelayMs : mPrefs.audioDelayMs;
+            delay = direction == 0 ? 0
+                    : Math.max(-5000, Math.min(5000, delay + (Math.abs(direction) >= 10 ? 250 : 50) * Integer.signum(direction)));
+            if (passthrough) {
+                mPrefs.passthroughDelayMs = delay;
+                mPrefs.putInt(Prefs.PREF_KEY_PASSTHROUGH_DELAY, delay);
+            } else {
+                mPrefs.audioDelayMs = delay;
+                mPrefs.putInt(Prefs.PREF_KEY_AUDIO_DELAY, delay);
+            }
+            applyAudioDelay();
+            return delayText(delay);
+        });
+        if (passthrough) {
+            popup.addHint(getString(R.string.sound_passthrough_hint));
+        }
+    }
+
+    private static String delayText(int ms) {
+        return ms == 0 ? "0 ms" : (ms > 0 ? "+" : "\u2212") + Math.abs(ms) + " ms";
+    }
+
+    private void applyAudioDelay() {
+        AudioDelaySink.decodedDelayUs = mPrefs.audioDelayMs * 1000L;
+        AudioDelaySink.passthroughDelayUs = mPrefs.passthroughDelayMs * 1000L;
     }
 
     // ---- The audio track picked in the Audio panel: kept when the video is reloaded (a subtitle found
@@ -3069,6 +3290,109 @@ public class PlayerActivity extends Activity {
         pictureZoom = Math.max(50, Math.min(300, pictureZoom));
     }
 
+    private static String speedText(float speed) {
+        // 1.25x, 1.5x, 2x
+        final String text = String.format(java.util.Locale.ROOT, "%.2f", speed).replaceAll("0+$", "").replaceAll("\\.$", "");
+        return text + "\u00d7";
+    }
+
+    // ---- Sleep timer: pauses after a time, or at the end of the video; the sound fades out over the
+    // last 30 seconds
+
+    private static final long SLEEP_FADE_MS = 30_000;
+    /** When to pause (elapsedRealtime), or 0. */
+    private long sleepAt;
+    /** Pause at the end of the video. */
+    private boolean sleepAtEnd;
+    private int sleepCustomMinutes = 120;
+
+    private final Runnable sleepTick = new Runnable() {
+        @Override
+        public void run() {
+            if (player == null || (sleepAt == 0 && !sleepAtEnd)) {
+                return;
+            }
+            long remaining;
+            if (sleepAtEnd) {
+                final long duration = player.getDuration();
+                if (duration == C.TIME_UNSET) {
+                    playerView.postDelayed(this, 1000);
+                    return;
+                }
+                remaining = (long) ((duration - player.getCurrentPosition()) / Math.max(0.1f, player.getPlaybackParameters().speed)) - 1000;
+            } else {
+                remaining = sleepAt - android.os.SystemClock.elapsedRealtime();
+            }
+            if (remaining <= 0) {
+                player.pause();
+                cancelSleepTimer();
+                showNotice(getString(R.string.sleep_timer_paused));
+                return;
+            }
+            // (only while playing: a paused video keeps its full sound for when it's played)
+            player.setVolume(player.isPlaying() && remaining < SLEEP_FADE_MS ? remaining / (float) SLEEP_FADE_MS : 1f);
+            playerView.postDelayed(this, remaining < SLEEP_FADE_MS ? 250 : 1000);
+        }
+    };
+
+    private void setSleepTimer(int minutes) {
+        playerView.removeCallbacks(sleepTick);
+        sleepAtEnd = false;
+        sleepAt = minutes > 0 ? android.os.SystemClock.elapsedRealtime() + minutes * 60_000L : 0;
+        if (player != null) {
+            player.setVolume(1f);
+        }
+        if (sleepAt != 0) {
+            playerView.post(sleepTick);
+        }
+    }
+
+    private void setSleepAtEnd() {
+        setSleepTimer(0);
+        sleepAtEnd = true;
+        playerView.post(sleepTick);
+    }
+
+    private void cancelSleepTimer() {
+        playerView.removeCallbacks(sleepTick);
+        sleepAt = 0;
+        sleepAtEnd = false;
+        if (player != null) {
+            player.setVolume(1f);
+        }
+    }
+
+    private String sleepTimerState() {
+        if (sleepAtEnd) {
+            return getString(R.string.sleep_timer_end);
+        }
+        if (sleepAt == 0) {
+            return getString(R.string.sleep_timer_off);
+        }
+        final long minutes = Math.max(1, (sleepAt - android.os.SystemClock.elapsedRealtime() + 59_999) / 60_000);
+        return getString(R.string.sleep_timer_left, minutes);
+    }
+
+    private void showSleepPopup(View anchor) {
+        final ControlsPopup popup = new ControlsPopup(this);
+        popup.addHeader(getString(R.string.sleep_timer));
+        popup.addLiveOption(getString(R.string.sleep_timer_off), null, sleepAt == 0 && !sleepAtEnd, this::cancelSleepTimer);
+        for (int minutes : new int[]{15, 30, 45, 60, 90}) {
+            popup.addLiveOption(getString(R.string.sleep_timer_minutes, minutes), null, false, () -> setSleepTimer(minutes));
+        }
+        popup.addLiveOption(getString(R.string.sleep_timer_end), null, sleepAtEnd, this::setSleepAtEnd);
+        // Any time up to 12 hours, in 5 minute steps (held: 30)
+        popup.addStepper(getString(R.string.sleep_timer_custom), getString(R.string.sleep_timer_minutes, sleepCustomMinutes), direction -> {
+            if (direction != 0) {
+                sleepCustomMinutes = Math.max(5, Math.min(720, sleepCustomMinutes + (Math.abs(direction) >= 10 ? 30 : 5) * Integer.signum(direction)));
+            }
+            setSleepTimer(sleepCustomMinutes);
+            return getString(R.string.sleep_timer_minutes, sleepCustomMinutes);
+        });
+        popup.addHint(getString(R.string.sleep_timer_hint));
+        showControlsPopup(popup, anchor);
+    }
+
     private void showSpeedPopup(View anchor) {
         if (player == null) {
             return;
@@ -3076,10 +3400,24 @@ public class PlayerActivity extends Activity {
         final ControlsPopup popup = new ControlsPopup(this);
         popup.addHeader(getString(R.string.popup_speed));
         final float current = player.getPlaybackParameters().speed;
-        final float[] speeds = {0.5f, 0.75f, 1f, 1.25f, 1.5f, 1.75f, 2f};
+        // 0.25x to 4x in 0.05 steps (held: 0.25), the middle resets to 1x
+        popup.addStepper(getString(R.string.popup_speed_exact), speedText(current), direction -> {
+            if (player == null) {
+                return speedText(1f);
+            }
+            float speed = player.getPlaybackParameters().speed;
+            if (direction == 0) {
+                speed = 1f;
+            } else {
+                speed = Math.round((speed + (Math.abs(direction) >= 10 ? 0.25f : 0.05f) * Integer.signum(direction)) * 20f) / 20f;
+                speed = Math.max(0.25f, Math.min(4f, speed));
+            }
+            player.setPlaybackSpeed(speed);
+            return speedText(speed);
+        });
+        final float[] speeds = {0.5f, 0.75f, 1f, 1.25f, 1.5f, 2f, 3f};
         for (float speed : speeds) {
-            final String label = speed == 1f ? getString(R.string.popup_speed_normal)
-                    : (speed == Math.round(speed) ? String.valueOf(Math.round(speed)) : String.valueOf(speed)) + "\u00d7";
+            final String label = speed == 1f ? getString(R.string.popup_speed_normal) : speedText(speed);
             popup.addOption(label, null, Math.abs(current - speed) < 0.01f, () -> {
                 if (player != null) {
                     player.setPlaybackSpeed(speed);
@@ -3087,6 +3425,9 @@ public class PlayerActivity extends Activity {
             });
         }
         popup.addDivider();
+        // Sleep timer
+        popup.addAction(getString(R.string.sleep_timer) + "  \u00b7  " + sleepTimerState(),
+                () -> showSleepPopup(anchor));
         // Lock: long press anywhere to unlock (a long press otherwise plays at 2x while held)
         if (!isTvBox) {
             popup.addAction(getString(R.string.popup_lock), () -> playerView.setLocked(true));
@@ -3708,6 +4049,7 @@ public class PlayerActivity extends Activity {
             } catch (Exception e) {
                 e.printStackTrace();
             }
+            AudioEffects.attach(audioSessionId);
             notifyAudioSessionUpdate(true);
         }
 
@@ -3715,6 +4057,7 @@ public class PlayerActivity extends Activity {
         public void onTracksChanged(@NonNull Tracks tracks) {
             keepSubtitleButtonEnabled();
             restoreAudio(tracks);
+            reportUnplayableVideo(tracks);
             boolean selecting = false;
             if (pendingSubtitleId != null && !tracks.isEmpty()) {
                 final String id = pendingSubtitleId;
@@ -4538,7 +4881,13 @@ public class PlayerActivity extends Activity {
     }
 
     /** "· ends 5:42 PM" after "12:34 / 45:00" (tablets), when it fits between the buttons. */
+    @Nullable
+    private TextView clockView;
+
     private void updateEndsAt(long positionMs) {
+        if (clockView != null) {
+            clockView.setText(android.text.format.DateFormat.getTimeFormat(this).format(new java.util.Date()));
+        }
         final TextView endsAt = playerView.findViewById(R.id.ncp_ends_at);
         final ViewGroup timeGroup = playerView.findViewById(R.id.exo_time);
         if (endsAt == null || timeGroup == null) {

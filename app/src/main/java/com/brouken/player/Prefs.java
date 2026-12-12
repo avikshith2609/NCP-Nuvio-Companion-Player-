@@ -70,6 +70,12 @@ class Prefs {
     private static final String PREF_KEY_PARENTAL_GUIDE = "parentalGuide";
     private static final String PREF_KEY_LOADING_LOGO = "loadingLogo";
     private static final String PREF_KEY_PAUSE_RATINGS = "pauseRatings";
+    public static final String PREF_KEY_NIGHT_MODE = "nightMode";
+    public static final String PREF_KEY_DIALOGUE_BOOST = "dialogueBoost";
+    public static final String PREF_KEY_AUDIO_DELAY = "audioDelayMs";
+    public static final String PREF_KEY_PASSTHROUGH_DELAY = "passthroughDelayMs";
+    public static final String PREF_KEY_CLOCK = "clock";
+    public static final String PREF_KEY_BACK_TWICE = "backTwice";
     private static final String PREF_KEY_GLASS_EFFECTS = "glassEffects";
     public static final String PREF_KEY_MDBLIST_KEY = "mdblistKey";
     public static final String PREF_KEY_TMDB_KEY = "tmdbKey";
@@ -138,6 +144,17 @@ class Prefs {
     public boolean loadingLogo = true;
     /** IMDb and Rotten Tomatoes ratings on the pause screen. */
     public boolean pauseRatings = true;
+    /** Night mode: loud and quiet passages brought closer (decoded sound). */
+    public boolean nightMode = false;
+    /** Speech made louder (decoded sound). */
+    public boolean dialogueBoost = false;
+    /** Audio delay of decoded sound, and of pass-through sound, in ms (positive: sound later). */
+    public int audioDelayMs = 0;
+    public int passthroughDelayMs = 0;
+    /** The clock and the time the video ends, at the top with the controls. */
+    public boolean clock = true;
+    /** TV: Back has to be pressed twice to leave the player (once: the controls). */
+    public boolean backTwice = true;
     /** Liquid Glass that bends the picture (Android 13+); off: drawn glass. */
     public boolean glassEffects = true;
     /** The user's MDBList API key, for the Rotten Tomatoes scores (empty: IMDb only). */
@@ -254,6 +271,12 @@ class Prefs {
         parentalGuide = mSharedPreferences.getBoolean(PREF_KEY_PARENTAL_GUIDE, parentalGuide);
         loadingLogo = mSharedPreferences.getBoolean(PREF_KEY_LOADING_LOGO, loadingLogo);
         pauseRatings = mSharedPreferences.getBoolean(PREF_KEY_PAUSE_RATINGS, pauseRatings);
+        nightMode = mSharedPreferences.getBoolean(PREF_KEY_NIGHT_MODE, nightMode);
+        dialogueBoost = mSharedPreferences.getBoolean(PREF_KEY_DIALOGUE_BOOST, dialogueBoost);
+        audioDelayMs = mSharedPreferences.getInt(PREF_KEY_AUDIO_DELAY, audioDelayMs);
+        passthroughDelayMs = mSharedPreferences.getInt(PREF_KEY_PASSTHROUGH_DELAY, passthroughDelayMs);
+        clock = mSharedPreferences.getBoolean(PREF_KEY_CLOCK, clock);
+        backTwice = mSharedPreferences.getBoolean(PREF_KEY_BACK_TWICE, backTwice);
         glassEffects = mSharedPreferences.getBoolean(PREF_KEY_GLASS_EFFECTS, glassEffects);
         tmdbKey = mSharedPreferences.getString(PREF_KEY_TMDB_KEY, "");
         if (tmdbKey == null) {
@@ -534,5 +557,14 @@ class Prefs {
 
     public void setPersistent(boolean persistentMode) {
         this.persistentMode = persistentMode;
+    }
+
+    /** Saves a setting changed in the player's panels. */
+    public void putBoolean(String key, boolean value) {
+        mSharedPreferences.edit().putBoolean(key, value).apply();
+    }
+
+    public void putInt(String key, int value) {
+        mSharedPreferences.edit().putInt(key, value).apply();
     }
 }

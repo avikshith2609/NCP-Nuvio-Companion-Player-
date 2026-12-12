@@ -90,6 +90,18 @@
             app:summary="@string/pref_skip_segments_auto_summary"
             app:title="@string/pref_skip_segments_auto" />
 
+        <SwitchPreferenceCompat
+            app:key="clock"
+            app:defaultValue="true"
+            app:summary="@string/pref_clock_summary"
+            app:title="@string/pref_clock" />
+
+        <SwitchPreferenceCompat
+            app:key="backTwice"
+            app:defaultValue="true"
+            app:summary="@string/pref_back_twice_summary"
+            app:title="@string/pref_back_twice" />
+
     </PreferenceCategory>
 
     <PreferenceCategory app:title="@string/pref_audio_header">
@@ -108,6 +120,18 @@
             app:key="virtualSurroundDialogue"
             app:title="@string/pref_virtual_surround_dialogue"
             app:useSimpleSummaryProvider="true" />
+
+        <SwitchPreferenceCompat
+            app:key="nightMode"
+            app:defaultValue="false"
+            app:summary="@string/sound_night_mode_detail"
+            app:title="@string/sound_night_mode" />
+
+        <SwitchPreferenceCompat
+            app:key="dialogueBoost"
+            app:defaultValue="false"
+            app:summary="@string/sound_dialogue_boost_detail"
+            app:title="@string/sound_dialogue_boost" />
 
     </PreferenceCategory>
 

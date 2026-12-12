@@ -117,6 +117,22 @@ final class ControlsPopup {
         });
     }
 
+    /** An on/off setting: the popup stays open; its check mark shows when on. */
+    void addToggle(String label, String detail, boolean on, java.util.function.Consumer<Boolean> onChange) {
+        addOption(label, detail, on, () -> {
+        });
+        final LinearLayout row = (LinearLayout) content.getChildAt(content.getChildCount() - 1);
+        final ImageView check = (ImageView) row.getChildAt(0);
+        final TextView main = (TextView) ((LinearLayout) row.getChildAt(1)).getChildAt(0);
+        final boolean[] state = {on};
+        row.setOnClickListener(view -> {
+            state[0] = !state[0];
+            check.setVisibility(state[0] ? View.VISIBLE : View.INVISIBLE);
+            main.setTypeface(state[0] ? Typeface.DEFAULT_BOLD : Typeface.DEFAULT);
+            onChange.accept(state[0]);
+        });
+    }
+
     private final java.util.ArrayList<ImageView> liveChecks = new java.util.ArrayList<>();
     private final java.util.ArrayList<TextView> liveLabels = new java.util.ArrayList<>();
 
