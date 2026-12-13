@@ -324,7 +324,7 @@
     <string name="picture_cinema_detail">Warmer and softer, like a film at the cinema</string>
     <string name="picture_bright_detail">Lifts dark scenes, for a bright room</string>
     <string name="picture_night_detail">Dimmer and warmer, easy on the eyes in the dark</string>
-    <string name="ambient_settings">Brightness, reach and speed</string>
+    <string name="ambient_settings">Brightness and reach</string>
     <string name="picture_vivid">Vivid</string>
     <string name="picture_cinema">Cinema</string>
     <string name="picture_bright">Bright</string>
@@ -350,10 +350,6 @@
     <string name="ambient_mirror_detail">The picture reflected, as on glass</string>
     <string name="ambient_brightness">Brightness</string>
     <string name="ambient_reach">Reach</string>
-    <string name="ambient_follow">Follows the picture</string>
-    <string name="ambient_follow_slow">Slowly</string>
-    <string name="ambient_follow_medium">Gently</string>
-    <string name="ambient_follow_quick">Quickly</string>
     <string name="ambient_hint">Lights up the black bars around the picture with its own colours, when the picture doesn\'t fill the screen.</string>
     <string name="pref_resolution_matching">Match the resolution too (TV)</string>
     <string name="pref_resolution_matching_summary">A 1080p video switches a 4K TV to 1080p, so the TV\'s own upscaler does the upscaling. Only resolutions the TV lists are used.</string>

@@ -28,7 +28,9 @@ import com.brouken.player.GlassBackdrop;
  * Ambient light around a picture that doesn't fill the screen (Just+ Player has the same): <b>Glow</b>
  * continues the picture's colours out from its edges, <b>Cinema</b> puts the whole scene, softened,
  * around it, <b>Echo</b> ripples it out in fading rings, <b>Mirror</b> reflects it as on glass.
- * Brightness, reach (how far out) and how quickly the light follows the picture are set.
+ * Brightness and reach (how far out) are set. The light is the picture's frame by frame: each video
+ * frame is copied once it's on screen (the player says when each is shown), and its light is drawn
+ * from it alone, with nothing carried over from earlier frames, so the light changes with the picture.
  *
  * <p>The light starts exactly at the picture's edge, wherever that is: the screen's bars around the
  * video, and also black bars that are part of the video itself (a 2.39:1 film in a 16:9 file). Those
@@ -37,8 +39,8 @@ import com.brouken.player.GlassBackdrop;
  * moment, so a dark scene isn't taken for one. Colours are sampled from the picture only.
  *
  * <p>Drawn as "Ambient light for YouTube" (WesselKroos/youtube-ambilight, MIT) does it: a small, soft
- * copy of the picture projected out past it, at full strength at its edge and easing out, smoothed over
- * time and a little richer than the picture, so it reads as light.
+ * copy of the picture projected out past it, at full strength at its edge and easing out, a little
+ * richer than the picture, so it reads as light.
  *
  * <p>It's over the video (to cover bars inside it) and under the subtitles, and never draws on the
  * picture itself: the light is drawn by a layer inside this one (under the picture too, so it's
@@ -75,14 +77,11 @@ public final class AmbientLightView extends FrameLayout {
     private float brightness = 0.8f;
     /** 0..1: how far out. */
     private float reach = 0.7f;
-    /** 0..1 per update: how much of the new picture is taken (quick follows at once). */
-    private float follow = 0.3f;
 
-    /** The light's picture: small, smoothed over time, richer, softened. */
+    /** The light's picture: small, richer, softened. */
     private final Bitmap soft = Bitmap.createBitmap(SMALL_W, SMALL_H, Bitmap.Config.ARGB_8888);
     private final Bitmap sample = Bitmap.createBitmap(SMALL_W, SMALL_H, Bitmap.Config.ARGB_8888);
     private final Canvas sampleCanvas = new Canvas(sample);
-    private final float[] smooth = new float[SMALL_W * SMALL_H * 3];
     private final int[] pixels = new int[SMALL_W * SMALL_H];
     private final int[] work = new int[SMALL_W * SMALL_H];
     @Nullable
@@ -128,7 +127,9 @@ public final class AmbientLightView extends FrameLayout {
     private final int[] location = new int[2];
     private final int[] videoLocation = new int[2];
     private long lastVersion = -1;
-    private long lastUpdate;
+    /** When the player last said a video frame was being shown (uptime ms). */
+    private volatile long lastVideoFrame;
+    private final Runnable copyNow = this::copyNow;
     private boolean bars;
     private boolean looping;
     private final Runnable onFrame = this::onFrame;
@@ -169,12 +170,11 @@ public final class AmbientLightView extends FrameLayout {
         videoView = view;
     }
 
-    public void configure(String mode, int brightnessPercent, int reachPercent, int followPercent) {
+    public void configure(String mode, int brightnessPercent, int reachPercent) {
         this.mode = mode == null ? OFF : mode;
         // (a perceptual curve: 60 % is clearly there, 100 % is the colours at full strength)
         this.brightness = (float) Math.pow(Math.max(0.05f, Math.min(1f, brightnessPercent / 100f)), 0.6);
         this.reach = Math.max(0.1f, Math.min(1f, reachPercent / 100f));
-        this.follow = 0.06f + 0.6f * Math.max(0f, Math.min(1f, followPercent / 100f));
         if (OFF.equals(this.mode)) {
             haveSmooth = false;
             sharp = null;
@@ -227,13 +227,36 @@ public final class AmbientLightView extends FrameLayout {
             looping = false;
             return;
         }
+        // While the player reports frames, they drive the copies; otherwise (paused, a seek while
+        // paused, tunneled playback, which reports none) copies are asked for here
+        final boolean framesReported = SystemClock.uptimeMillis() - lastVideoFrame < 300;
         final GlassBackdrop backdrop = GlassBackdrop.current();
-        if (backdrop != null) {
+        if (backdrop != null && !framesReported) {
             backdrop.addListener(onFrame);
             backdrop.request();
         }
-        // About 15 a second while there are bars to light; now and then otherwise (in case some appear)
-        postOnAnimationDelayed(loop, bars || !haveSmooth ? 66 : 500);
+        postOnAnimationDelayed(loop, framesReported ? 250 : bars || !haveSmooth ? 33 : 500);
+    }
+
+    /**
+     * From the player, for each video frame about to be shown (on its thread): that frame is copied
+     * just after it's on screen, so the light is of the very picture that's showing.
+     */
+    public void onVideoFrame(long releaseTimeNs) {
+        if (!isOn()) {
+            return;
+        }
+        lastVideoFrame = SystemClock.uptimeMillis();
+        final long untilShown = (releaseTimeNs - System.nanoTime()) / 1_000_000L;
+        postDelayed(copyNow, Math.max(0, Math.min(100, untilShown)) + 2);
+    }
+
+    private void copyNow() {
+        final GlassBackdrop backdrop = GlassBackdrop.current();
+        if (backdrop != null && isOn()) {
+            backdrop.addListener(onFrame);
+            backdrop.requestFrame();
+        }
     }
 
     @Override
@@ -245,6 +268,7 @@ public final class AmbientLightView extends FrameLayout {
     @Override
     protected void onDetachedFromWindow() {
         removeCallbacks(loop);
+        removeCallbacks(copyNow);
         looping = false;
         super.onDetachedFromWindow();
     }
@@ -268,9 +292,8 @@ public final class AmbientLightView extends FrameLayout {
         }
         final Bitmap frame = backdrop.frame();
         final long now = SystemClock.uptimeMillis();
-        if (frame != null && backdrop.version() != lastVersion && now - lastUpdate >= 60) {
+        if (frame != null && backdrop.version() != lastVersion) {
             lastVersion = backdrop.version();
-            lastUpdate = now;
             if (now - lastDetect >= 250) {
                 lastDetect = now;
                 detectBars(frame);
@@ -393,24 +416,19 @@ public final class AmbientLightView extends FrameLayout {
 
     // ---- The light's colours
 
-    /** The picture, small, mixed into what was there (the light follows it, not every flicker). */
+    /** The light's picture from this frame alone (nothing kept from earlier ones: no lag). */
     private void takeFrame(Bitmap frame, Rect picture) {
         if (picture.width() <= 0 || picture.height() <= 0) {
             return;
         }
         sampleCanvas.drawBitmap(frame, picture, sampleRect, filter);
         sample.getPixels(pixels, 0, SMALL_W, 0, 0, SMALL_W, SMALL_H);
-        final float k = haveSmooth ? follow : 1f;
         for (int i = 0; i < pixels.length; i++) {
             final int p = pixels[i];
-            final int j = i * 3;
-            smooth[j] += (((p >> 16) & 0xFF) - smooth[j]) * k;
-            smooth[j + 1] += (((p >> 8) & 0xFF) - smooth[j + 1]) * k;
-            smooth[j + 2] += ((p & 0xFF) - smooth[j + 2]) * k;
             // A little richer than the picture: light reads paler than the picture beside it
-            final float r = smooth[j];
-            final float g = smooth[j + 1];
-            final float b = smooth[j + 2];
+            final float r = (p >> 16) & 0xFF;
+            final float g = (p >> 8) & 0xFF;
+            final float b = p & 0xFF;
             final float l = 0.2126f * r + 0.7152f * g + 0.0722f * b;
             pixels[i] = 0xFF000000 | (clamp(l + (r - l) * 1.3f) << 16) | (clamp(l + (g - l) * 1.3f) << 8)
                     | clamp(l + (b - l) * 1.3f);

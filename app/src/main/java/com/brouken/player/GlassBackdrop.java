@@ -218,6 +218,18 @@ public final class GlassBackdrop {
     }
 
     /** Asks for a fresh copy soon: glass is being drawn. */
+    /**
+     * A copy as soon as can be, without the usual pacing (for each new video frame, for the ambient
+     * light); still one at a time, and no more than about 30 a second on a low-power device.
+     */
+    public void requestFrame() {
+        if (pending || held || (intervalMs > 33 && SystemClock.uptimeMillis() - lastCopy < 30)) {
+            return;
+        }
+        pending = true;
+        handler.post(this::copy);
+    }
+
     public void request() {
         if (pending || held) {
             return;

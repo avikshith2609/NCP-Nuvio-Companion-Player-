@@ -77,7 +77,6 @@ class Prefs {
     private static final String PREF_KEY_AMBIENT = "ambientMode";
     private static final String PREF_KEY_AMBIENT_BRIGHTNESS = "ambientBrightness";
     private static final String PREF_KEY_AMBIENT_REACH = "ambientReach";
-    private static final String PREF_KEY_AMBIENT_FOLLOW = "ambientFollow";
     private static final String PREF_KEY_RESOLUTION_MATCHING = "resolutionMatching";
     private static final String PREF_KEY_EQ_PRESET = "eqPreset";
     private static final String PREF_KEY_EQ_GAINS = "eqGains";
@@ -190,7 +189,6 @@ class Prefs {
     public String ambientMode = "off";
     public int ambientBrightness = 80;
     public int ambientReach = 70;
-    public int ambientFollow = 40;
     /** With frame-rate matching: the TV's resolution matched to the video's too. */
     public boolean resolutionMatching = false;
     /** The equalizer: off, a preset (AudioEffects.EQ_PRESETS) or "custom", and its ten gains in dB. */
@@ -364,7 +362,6 @@ class Prefs {
         ambientMode = com.brouken.player.picture.AmbientLightView.normalise(mSharedPreferences.getString(PREF_KEY_AMBIENT, "off"));
         ambientBrightness = mSharedPreferences.getInt(PREF_KEY_AMBIENT_BRIGHTNESS, 80);
         ambientReach = mSharedPreferences.getInt(PREF_KEY_AMBIENT_REACH, 70);
-        ambientFollow = mSharedPreferences.getInt(PREF_KEY_AMBIENT_FOLLOW, 40);
         resolutionMatching = mSharedPreferences.getBoolean(PREF_KEY_RESOLUTION_MATCHING, false);
         eqPreset = mSharedPreferences.getString(PREF_KEY_EQ_PRESET, "off");
         eqGains = new float[10];
@@ -772,13 +769,12 @@ class Prefs {
                 .putString(PREF_KEY_PICTURE, com.brouken.player.picture.PictureAdjustments.format(values)).apply();
     }
 
-    public void setAmbient(String mode, int brightness, int reach, int follow) {
+    public void setAmbient(String mode, int brightness, int reach) {
         ambientMode = mode;
         ambientBrightness = brightness;
         ambientReach = reach;
-        ambientFollow = follow;
         mSharedPreferences.edit().putString(PREF_KEY_AMBIENT, mode).putInt(PREF_KEY_AMBIENT_BRIGHTNESS, brightness)
-                .putInt(PREF_KEY_AMBIENT_REACH, reach).putInt(PREF_KEY_AMBIENT_FOLLOW, follow).apply();
+                .putInt(PREF_KEY_AMBIENT_REACH, reach).apply();
     }
 
 }

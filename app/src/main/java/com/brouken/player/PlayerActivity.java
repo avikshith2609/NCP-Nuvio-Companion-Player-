@@ -1832,6 +1832,14 @@ public class PlayerActivity extends Activity {
         playerBuilder.setMediaSourceFactory(mediaSourceFactory);
 
         player = playerBuilder.build();
+        // Each video frame as it's about to be shown: the ambient light copies that very frame once
+        // it's on screen (not on a timer), so the light changes with the picture
+        player.setVideoFrameMetadataListener((presentationTimeUs, releaseTimeNs, format, mediaFormat) -> {
+            final com.brouken.player.picture.AmbientLightView view = ambientView;
+            if (view != null) {
+                view.onVideoFrame(releaseTimeNs);
+            }
+        });
 
         AudioAttributes audioAttributes = new AudioAttributes.Builder()
                 .setUsage(C.USAGE_MEDIA)
@@ -7441,7 +7449,8 @@ public class PlayerActivity extends Activity {
     // ---- Ambient light around the picture
 
     @Nullable
-    private com.brouken.player.picture.AmbientLightView ambientView;
+    /** (read from the player's thread too, for each video frame) */
+    private volatile com.brouken.player.picture.AmbientLightView ambientView;
 
     private void setupAmbientLight() {
         if (ambientView == null) {
@@ -7453,7 +7462,7 @@ public class PlayerActivity extends Activity {
                     new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         }
         ambientView.setVideoView(playerView.getVideoSurfaceView());
-        ambientView.configure(mPrefs.ambientMode, mPrefs.ambientBrightness, mPrefs.ambientReach, mPrefs.ambientFollow);
+        ambientView.configure(mPrefs.ambientMode, mPrefs.ambientBrightness, mPrefs.ambientReach);
         applySubtitleHalo();
     }
 
@@ -7540,7 +7549,7 @@ public class PlayerActivity extends Activity {
             final String mode = modes[i];
             popup.addLiveOption(lights, ambientName(mode), details[i] == 0 ? null : getString(details[i]),
                     mode.equals(mPrefs.ambientMode), () -> {
-                        mPrefs.setAmbient(mode, mPrefs.ambientBrightness, mPrefs.ambientReach, mPrefs.ambientFollow);
+                        mPrefs.setAmbient(mode, mPrefs.ambientBrightness, mPrefs.ambientReach);
                         setupAmbientLight();
                     });
         }
@@ -7554,29 +7563,18 @@ public class PlayerActivity extends Activity {
         popup.addHeader(getString(R.string.ambient_settings));
         popup.addStepper(getString(R.string.ambient_brightness), mPrefs.ambientBrightness + "%", direction -> {
             final int value = direction == 0 ? 80 : Math.max(10, Math.min(100, mPrefs.ambientBrightness + (Math.abs(direction) >= 10 ? 20 : 10) * Integer.signum(direction)));
-            mPrefs.setAmbient(mPrefs.ambientMode, value, mPrefs.ambientReach, mPrefs.ambientFollow);
+            mPrefs.setAmbient(mPrefs.ambientMode, value, mPrefs.ambientReach);
             setupAmbientLight();
             return value + "%";
         });
         popup.addStepper(getString(R.string.ambient_reach), mPrefs.ambientReach + "%", direction -> {
             final int value = direction == 0 ? 70 : Math.max(10, Math.min(100, mPrefs.ambientReach + (Math.abs(direction) >= 10 ? 20 : 10) * Integer.signum(direction)));
-            mPrefs.setAmbient(mPrefs.ambientMode, mPrefs.ambientBrightness, value, mPrefs.ambientFollow);
+            mPrefs.setAmbient(mPrefs.ambientMode, mPrefs.ambientBrightness, value);
             setupAmbientLight();
             return value + "%";
         });
-        popup.addStepper(getString(R.string.ambient_follow), followText(mPrefs.ambientFollow), direction -> {
-            final int value = direction == 0 ? 40 : Math.max(0, Math.min(100, mPrefs.ambientFollow + 20 * Integer.signum(direction)));
-            mPrefs.setAmbient(mPrefs.ambientMode, mPrefs.ambientBrightness, mPrefs.ambientReach, value);
-            setupAmbientLight();
-            return followText(value);
-        });
         popup.addHint(getString(R.string.ambient_hint));
         showControlsPopup(popup, anchor);
-    }
-
-    private String followText(int value) {
-        return getString(value <= 20 ? R.string.ambient_follow_slow : value >= 80 ? R.string.ambient_follow_quick
-                : R.string.ambient_follow_medium);
     }
 
     // ---- Watch together (Just+ Player's, on LAMPA's lparty rooms: the same room as LAMPA's web player)
