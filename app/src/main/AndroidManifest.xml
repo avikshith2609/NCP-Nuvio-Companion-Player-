@@ -57,6 +57,24 @@
             android:launchMode="singleTask"
             android:supportsPictureInPicture="true"
             tools:targetApi="n">
+            <!-- Watch-together invites: Prism Player's own page (whose "Open in Prism Player" button
+                 lands here) and LAMPA's web player, whose links carry the same room parameter -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" />
+                <data android:host="avikshith2609.github.io" />
+                <data android:pathPrefix="/NCP-Nuvio-Companion-Player-/together" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" />
+                <data android:host="siaivo.isroot.in" />
+                <data android:pathPrefix="/lparty" />
+            </intent-filter>
             <intent-filter>
                 <action android:name="android.intent.action.SEND" />
                 <category android:name="android.intent.category.DEFAULT" />

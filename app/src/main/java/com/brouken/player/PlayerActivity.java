@@ -7893,6 +7893,10 @@ public class PlayerActivity extends Activity {
             popup.addHint(getString(R.string.together_badge, together.code(),
                     getResources().getQuantityString(R.plurals.together_watching, together.peers(), together.peers())));
             popup.addAction(getString(R.string.together_share), this::shareInvite);
+            final String reach = browserReach();
+            if (reach != null) {
+                popup.addHint(reach);
+            }
             popup.addAction(getString(R.string.together_leave), () -> {
                 together.leave();
                 updateRoomBadge();
@@ -7900,6 +7904,11 @@ public class PlayerActivity extends Activity {
         } else {
             if (sessionDescription() != null) {
                 popup.addAction(getString(R.string.together_create), this::askCreateRoom);
+                // Said before the room exists, so a source browsers can play can be picked first
+                final String reach = browserReach();
+                if (reach != null) {
+                    popup.addHint(reach);
+                }
             }
             popup.addAction(getString(R.string.together_join_code), this::askRoomCode);
             popup.addAction(getString(R.string.together_find),
@@ -7909,6 +7918,68 @@ public class PlayerActivity extends Activity {
             }
         }
         showControlsPopup(popup, anchor);
+    }
+
+    /**
+     * Who can join this video's room from a browser, through the invite page: Safari on Apple devices,
+     * Chrome and Edge elsewhere. Worked out from what the browsers play — MP4 and HLS everywhere, MKV in
+     * Chrome and Edge (and in Safari only repackaged, which its server has to allow), H.264 everywhere,
+     * HEVC on Apple devices and most PCs, Dolby audio in Safari and Edge, DTS and TrueHD nowhere. Null
+     * while nothing is known about the video yet.
+     */
+    @Nullable
+    private String browserReach() {
+        final Uri uri = mPrefs.mediaUri;
+        if (player == null || uri == null) {
+            return null;
+        }
+        if ("http".equalsIgnoreCase(uri.getScheme())) {
+            return getString(R.string.together_browsers_http);
+        }
+        final Format video = player.getVideoFormat();
+        if (video == null) {
+            return null;
+        }
+        final String vmime = video.sampleMimeType == null ? "" : video.sampleMimeType;
+        final boolean h264 = MimeTypes.VIDEO_H264.equals(vmime);
+        final boolean hevc = MimeTypes.VIDEO_H265.equals(vmime) || MimeTypes.VIDEO_DOLBY_VISION.equals(vmime);
+        final boolean webVideo = h264 || hevc || MimeTypes.VIDEO_AV1.equals(vmime) || MimeTypes.VIDEO_VP9.equals(vmime);
+        if (!webVideo) {
+            return getString(R.string.together_browsers_none);
+        }
+        String container = video.containerMimeType == null ? "" : video.containerMimeType;
+        final String path = uri.getLastPathSegment() == null ? "" : uri.getLastPathSegment().toLowerCase(Locale.ROOT);
+        final boolean mkv = MimeTypes.VIDEO_MATROSKA.equals(container) || (container.isEmpty() && path.endsWith(".mkv"));
+        // What the page can pick from: every audio track, as it plays whichever one the browser can
+        boolean webSound = false;
+        boolean dolby = false;
+        String other = null;
+        for (Tracks.Group group : player.getCurrentTracks().getGroups()) {
+            if (group.getType() != C.TRACK_TYPE_AUDIO) {
+                continue;
+            }
+            for (int i = 0; i < group.length; i++) {
+                final String a = group.getTrackFormat(i).sampleMimeType == null ? "" : group.getTrackFormat(i).sampleMimeType;
+                if (MimeTypes.AUDIO_AAC.equals(a) || MimeTypes.AUDIO_MPEG.equals(a) || MimeTypes.AUDIO_OPUS.equals(a)) {
+                    webSound = true;
+                } else if (MimeTypes.AUDIO_AC3.equals(a) || MimeTypes.AUDIO_E_AC3.equals(a) || MimeTypes.AUDIO_E_AC3_JOC.equals(a)) {
+                    dolby = true;
+                } else if (other == null) {
+                    other = a.startsWith("audio/vnd.dts") ? "DTS" : MimeTypes.AUDIO_TRUEHD.equals(a) ? "Dolby TrueHD"
+                            : MimeTypes.AUDIO_FLAC.equals(a) ? "FLAC" : a.replace("audio/", "").toUpperCase(Locale.ROOT);
+                }
+            }
+        }
+        final StringBuilder text = new StringBuilder(getString(mkv ? R.string.together_browsers_mkv : R.string.together_browsers_all));
+        if (hevc) {
+            text.append(' ').append(getString(R.string.together_browsers_hevc));
+        }
+        if (!webSound && dolby) {
+            text.append(' ').append(getString(R.string.together_browsers_dolby));
+        } else if (!webSound && other != null) {
+            text.append(' ').append(getString(R.string.together_browsers_no_sound, other));
+        }
+        return text.toString();
     }
 
     private android.widget.EditText dialogField(LinearLayout form, String hint, int inputType) {

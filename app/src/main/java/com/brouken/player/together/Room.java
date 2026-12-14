@@ -22,11 +22,12 @@ import java.util.Locale;
  */
 public final class Room {
 
-    /** Where an invite sends whoever is given one unless told otherwise: the web player's own page,
-     *  because that is the one address a room actually has. It opens the room in their client, and a
-     *  launcher that hands the same link on to this player is read back by {@link #inviteFrom(Uri)} — so
-     *  one link serves everybody. */
-    public static final String DEFAULT_INVITE_PAGE = "https://siaivo.isroot.in/lparty/";
+    /** Where an invite sends whoever is given one unless told otherwise: Prism Player's own watch-together
+     *  page (web/together in this repository, on GitHub Pages). In a browser it joins the room and plays the
+     *  video there, on any device — an iPhone, a Mac, a PC — and on Android it offers to open Prism Player,
+     *  which reads the same link back with {@link #inviteFrom(Uri)}. LAMPA's own page (the old default,
+     *  https://siaivo.isroot.in/lparty/) carries the room the same way, so its links still open here. */
+    public static final String DEFAULT_INVITE_PAGE = "https://avikshith2609.github.io/NCP-Nuvio-Companion-Player-/together/";
 
     /** Process-wide, like the relay's own address: one page at a time, and every invite written uses it.
      *  Only the link handed out follows this — an invite arriving here is read by its {@code room}

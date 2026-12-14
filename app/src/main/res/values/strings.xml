@@ -270,6 +270,14 @@
     <string name="together_leave">Leave the room</string>
     <string name="together_not_shareable">A room plays an internet link on every device: this video is on this device only.</string>
     <string name="together_room_name">Room name</string>
+    <!-- Who can join from a browser (the invite link opens a web page that plays the video there) -->
+    <string name="together_browsers_all">The invite also works in a browser: Safari on iPhone, iPad and Mac, Chrome and Edge.</string>
+    <string name="together_browsers_mkv">The invite also works in Chrome and Edge, and in Safari (iPhone, iPad, Mac) if the video\'s server lets web pages read it: it\'s MKV.</string>
+    <string name="together_browsers_hevc">Chrome and Edge only on computers that decode HEVC.</string>
+    <string name="together_browsers_dolby">No sound in Chrome: Dolby audio (Safari and Edge play it).</string>
+    <string name="together_browsers_no_sound">No sound in browsers: %1$s audio.</string>
+    <string name="together_browsers_none">Browsers can\'t play this video\'s format: only Prism Player or Just+ Player can join.</string>
+    <string name="together_browsers_http">Browsers won\'t open an http:// link from a secure page: only Prism Player or Just+ Player can join.</string>
     <string name="together_room_default_name">Room %1$s</string>
     <string name="together_password">Password (optional)</string>
     <string name="together_public">List the room publicly (needs a password)</string>
