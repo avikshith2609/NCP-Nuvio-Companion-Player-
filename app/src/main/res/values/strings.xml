@@ -358,6 +358,25 @@
     <string name="ambient_mirror_detail">The picture reflected, as on glass</string>
     <string name="ambient_brightness">Brightness</string>
     <string name="ambient_reach">Reach</string>
+    <string name="ambient_landscape">Landscape</string>
+    <string name="ambient_portrait">Portrait</string>
+    <string name="ambient_shape_wide">wide films</string>
+    <string name="ambient_shape_standard">widescreen</string>
+    <string name="ambient_shape_narrow">4:3 and narrower</string>
+    <!-- "Remembered for Landscape · wide films (2.39:1)." -->
+    <string name="ambient_remembered_for">Remembered for %1$s. Other orientations and shapes have their own: set them in Settings, Ambient light.</string>
+    <string name="ambient_everywhere">Use it for every shape and orientation</string>
+    <string name="ambient_everywhere_done">Ambient light: %1$s for every shape and orientation</string>
+    <string name="pref_category_ambient">Ambient light</string>
+    <string name="pref_ambient_info">Chosen in the player (the sun in the dock) for the orientation and picture shape on screen, or here for each. A wide film inside a 16:9 file counts as a wide film.</string>
+    <string name="pref_ambient_everywhere">Anywhere not set below</string>
+    <string name="pref_ambient_landscape_wide">Landscape · wide films (2.39:1, 2:1)</string>
+    <string name="pref_ambient_landscape_standard">Landscape · widescreen (16:9, 1.85:1)</string>
+    <string name="pref_ambient_landscape_narrow">Landscape · 4:3 and narrower</string>
+    <string name="pref_ambient_portrait_wide">Portrait · wide films (2.39:1, 2:1)</string>
+    <string name="pref_ambient_portrait_standard">Portrait · widescreen (16:9, 1.85:1)</string>
+    <string name="pref_ambient_portrait_narrow">Portrait · 4:3 and narrower</string>
+    <string name="pref_ambient_same">As anywhere else</string>
     <string name="ambient_hint">Lights up the black bars around the picture with its own colours, when the picture doesn\'t fill the screen.</string>
     <string name="pref_resolution_matching">Match the resolution too (TV)</string>
     <string name="pref_resolution_matching_summary">A 1080p video switches a 4K TV to 1080p, so the TV\'s own upscaler does the upscaling. Only resolutions the TV lists are used.</string>

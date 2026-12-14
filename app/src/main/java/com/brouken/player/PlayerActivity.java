@@ -1604,6 +1604,9 @@ public class PlayerActivity extends Activity {
             final boolean oldLogo = mPrefs.loadingLogo;
             mPrefs.loadUserPreferences();
             updateSubtitleStyle(this);
+            if (ambientView != null) {
+                setupAmbientLight();
+            }
             // (night mode and dialogue boost can also be set in the settings)
             AudioEffects.set(mPrefs.nightMode, mPrefs.dialogueBoost);
             // Skipping: marks on or off, the online lookup now allowed
@@ -4745,6 +4748,12 @@ public class PlayerActivity extends Activity {
 
     private class PlayerListener implements Player.Listener {
         @Override
+        public void onVideoSizeChanged(@NonNull androidx.media3.common.VideoSize videoSize) {
+            // Another shape of picture may have another ambient light
+            updateAmbientShape();
+        }
+
+        @Override
         public void onAudioSessionIdChanged(int audioSessionId) {
             try {
                 if (loudnessEnhancer != null) {
@@ -5349,6 +5358,10 @@ public class PlayerActivity extends Activity {
         playerView.post(this::updateSubtitleViewMargin);
 
         updateButtonRotation();
+        // Another orientation may have another ambient light
+        if (ambientView != null) {
+            setupAmbientLight();
+        }
     }
 
     /** What went wrong, in a sentence anyone can act on (Just+ Player's plain-language report). */
@@ -7462,8 +7475,72 @@ public class PlayerActivity extends Activity {
                     new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         }
         ambientView.setVideoView(playerView.getVideoSurfaceView());
-        ambientView.configure(mPrefs.ambientMode, mPrefs.ambientBrightness, mPrefs.ambientReach);
+        ambientView.setBarsListener((vertical, horizontal) -> updateAmbientShape());
+        ambientView.configure(currentAmbientMode(), mPrefs.ambientBrightness, mPrefs.ambientReach,
+                mPrefs.ambientAnywhere());
         applySubtitleHalo();
+    }
+
+    // ---- Ambient light remembered per orientation and picture shape
+
+    /** The picture's shape on screen, as ambient light is remembered for it (see Prefs.AMBIENT_SHAPES). */
+    private String ambientShape = "standard";
+    /** Width over height of the picture itself (bars inside the video not counted); 0 when unknown. */
+    private float pictureAspect;
+
+    private boolean portraitNow() {
+        return !isTvBox && getResources().getConfiguration().orientation == Configuration.ORIENTATION_PORTRAIT;
+    }
+
+    private String currentAmbientMode() {
+        return mPrefs.ambientModeFor(portraitNow(), ambientShape);
+    }
+
+    /**
+     * The picture's shape from the video's size and the black bars found inside it (a 2.39:1 film in a
+     * 16:9 file is a wide film): when it moves into another shape, that shape's ambient light takes over.
+     * A little give at the edges between shapes, so a picture right at one doesn't flip back and forth.
+     */
+    private void updateAmbientShape() {
+        if (player == null) {
+            return;
+        }
+        final androidx.media3.common.VideoSize size = player.getVideoSize();
+        if (size.width <= 0 || size.height <= 0) {
+            return;
+        }
+        float aspect = size.width * (size.pixelWidthHeightRatio > 0 ? size.pixelWidthHeightRatio : 1f) / size.height;
+        if (ambientView != null) {
+            final float v = ambientView.barsVertical();
+            final float h = ambientView.barsHorizontal();
+            if (v < 0.45f && h < 0.45f) {
+                aspect = aspect * (1 - 2 * h) / (1 - 2 * v);
+            }
+        }
+        pictureAspect = aspect;
+        final float give = 0.03f;
+        String shape;
+        if (aspect >= 1.95f + ("wide".equals(ambientShape) ? -give : give)) {
+            shape = "wide";
+        } else if (aspect >= 1.55f + ("narrow".equals(ambientShape) ? give : -give)) {
+            shape = "standard";
+        } else {
+            shape = "narrow";
+        }
+        if (!shape.equals(ambientShape)) {
+            ambientShape = shape;
+            if (ambientView != null) {
+                setupAmbientLight();
+            }
+        }
+    }
+
+    /** "landscape · wide films (2.39:1)": what an ambient light chosen now is remembered for. */
+    private String ambientShapeName() {
+        final String shape = getString("wide".equals(ambientShape) ? R.string.ambient_shape_wide
+                : "narrow".equals(ambientShape) ? R.string.ambient_shape_narrow : R.string.ambient_shape_standard);
+        final String ratio = pictureAspect > 0 ? String.format(Locale.US, " (%.2f:1)", pictureAspect) : "";
+        return getString(portraitNow() ? R.string.ambient_portrait : R.string.ambient_landscape) + " · " + shape + ratio;
     }
 
     /**
@@ -7548,11 +7625,18 @@ public class PlayerActivity extends Activity {
         for (int i = 0; i < modes.length; i++) {
             final String mode = modes[i];
             popup.addLiveOption(lights, ambientName(mode), details[i] == 0 ? null : getString(details[i]),
-                    mode.equals(mPrefs.ambientMode), () -> {
-                        mPrefs.setAmbient(mode, mPrefs.ambientBrightness, mPrefs.ambientReach);
+                    mode.equals(currentAmbientMode()), () -> {
+                        mPrefs.setAmbientModeFor(portraitNow(), ambientShape, mode);
                         setupAmbientLight();
                     });
         }
+        popup.addHint(getString(R.string.ambient_remembered_for, ambientShapeName()));
+        popup.addAction(getString(R.string.ambient_everywhere), () -> {
+            final String mode = currentAmbientMode();
+            mPrefs.setAmbientModeEverywhere(mode);
+            setupAmbientLight();
+            showNotice(getString(R.string.ambient_everywhere_done, ambientName(mode)));
+        });
         popup.addAction(getString(R.string.ambient_settings), sub(lookLabel, lookPanel, () -> showAmbientPopup(anchor)));
         popup.addHint(getString(R.string.ambient_hint));
         showControlsPopup(popup, anchor);

@@ -116,6 +116,15 @@ public final class AmbientLightView extends FrameLayout {
 
     @Nullable
     private View videoView;
+    /** Told when the video's own black bars change: the picture's shape on screen is then different. */
+    public interface BarsListener {
+        void onBars(float vertical, float horizontal);
+    }
+
+    @Nullable
+    private BarsListener barsListener;
+    /** Watch for bars inside the video even with the light off: the light for another shape may be on. */
+    private boolean watchShape;
     private final Paint filter = new Paint(Paint.FILTER_BITMAP_FLAG | Paint.ANTI_ALIAS_FLAG);
     private final Paint mask = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Rect src = new Rect();
@@ -165,12 +174,27 @@ public final class AmbientLightView extends FrameLayout {
         dither.setAlpha(5);
     }
 
+    public void setBarsListener(@Nullable BarsListener listener) {
+        barsListener = listener;
+    }
+
+    /** The video's own black bars at the top and bottom, as a part of its height. */
+    public float barsVertical() {
+        return barV;
+    }
+
+    /** The video's own black bars at the sides, as a part of its width. */
+    public float barsHorizontal() {
+        return barH;
+    }
+
     /** The video's surface: where the picture (with any bars it has) is on screen. */
     public void setVideoView(@Nullable View view) {
         videoView = view;
     }
 
-    public void configure(String mode, int brightnessPercent, int reachPercent) {
+    public void configure(String mode, int brightnessPercent, int reachPercent, boolean watchShape) {
+        this.watchShape = watchShape;
         this.mode = mode == null ? OFF : mode;
         // (a perceptual curve: 60 % is clearly there, 100 % is the colours at full strength)
         this.brightness = (float) Math.pow(Math.max(0.05f, Math.min(1f, brightnessPercent / 100f)), 0.6);
@@ -213,18 +237,33 @@ public final class AmbientLightView extends FrameLayout {
         return !OFF.equals(mode);
     }
 
+    /** Light on, or only watching the picture's shape. */
+    private boolean active() {
+        return isOn() || watchShape;
+    }
+
     // ---- Frames: this view's own loop asks for them, whatever else is on screen
 
     private void startLoop() {
-        if (!looping && isOn() && isAttachedToWindow()) {
+        if (!looping && active() && isAttachedToWindow()) {
             looping = true;
             postOnAnimation(loop);
         }
     }
 
     private void loop() {
-        if (!isOn() || !isAttachedToWindow() || getWindowVisibility() != VISIBLE) {
+        if (!active() || !isAttachedToWindow() || getWindowVisibility() != VISIBLE) {
             looping = false;
+            return;
+        }
+        if (!isOn()) {
+            // Dark, only watching for bars inside the video: a copy now and then is plenty
+            final GlassBackdrop backdrop = GlassBackdrop.current();
+            if (backdrop != null) {
+                backdrop.addListener(onFrame);
+                backdrop.request();
+            }
+            postOnAnimationDelayed(loop, 500);
             return;
         }
         // While the player reports frames, they drive the copies; otherwise (paused, a seek while
@@ -282,7 +321,7 @@ public final class AmbientLightView extends FrameLayout {
     }
 
     private void onFrame() {
-        if (!isOn()) {
+        if (!active()) {
             return;
         }
         final GlassBackdrop backdrop = GlassBackdrop.current();
@@ -296,7 +335,15 @@ public final class AmbientLightView extends FrameLayout {
             lastVersion = backdrop.version();
             if (now - lastDetect >= 250) {
                 lastDetect = now;
+                final float oldV = barV;
+                final float oldH = barH;
                 detectBars(frame);
+                if ((oldV != barV || oldH != barH) && barsListener != null) {
+                    barsListener.onBars(barV, barH);
+                }
+            }
+            if (!isOn()) {
+                return;
             }
             sharp = frame;
             final int w = frame.getWidth();

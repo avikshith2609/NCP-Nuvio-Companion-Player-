@@ -200,6 +200,15 @@ public class SettingsActivity extends AppCompatActivity {
             if (preferenceAutoPiP != null) {
                 preferenceAutoPiP.setEnabled(Utils.isPiPSupported(this.getContext()));
             }
+            // A TV is always landscape: its portrait ambient lights would never be used
+            if (Utils.isTvBox(this.getContext())) {
+                for (String shape : Prefs.AMBIENT_SHAPES) {
+                    final Preference portrait = findPreference(Prefs.ambientKey(true, shape));
+                    if (portrait != null) {
+                        portrait.setVisible(false);
+                    }
+                }
+            }
             Preference preferenceFrameRateMatching = findPreference("frameRateMatching");
             if (preferenceFrameRateMatching != null) {
                 preferenceFrameRateMatching.setEnabled(Build.VERSION.SDK_INT >= 23);

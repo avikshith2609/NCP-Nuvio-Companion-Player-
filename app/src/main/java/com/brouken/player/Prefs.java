@@ -769,6 +769,50 @@ class Prefs {
                 .putString(PREF_KEY_PICTURE, com.brouken.player.picture.PictureAdjustments.format(values)).apply();
     }
 
+    /** Picture shapes ambient light is remembered for: wider than 2:1, 16:9-ish, 4:3 and narrower. */
+    public static final String[] AMBIENT_SHAPES = {"wide", "standard", "narrow"};
+
+    public static String ambientKey(boolean portrait, String shape) {
+        return PREF_KEY_AMBIENT + "." + (portrait ? "portrait" : "landscape") + "." + shape;
+    }
+
+    /** The ambient light for this orientation and picture shape: its own, or the one for everywhere else. */
+    public String ambientModeFor(boolean portrait, String shape) {
+        final String value = mSharedPreferences.getString(ambientKey(portrait, shape), "default");
+        return value == null || "default".equals(value) ? ambientMode
+                : com.brouken.player.picture.AmbientLightView.normalise(value);
+    }
+
+    /** Whether the stored value for this orientation and shape is its own (not "as everywhere else"). */
+    public boolean ambientModeIsOwn(boolean portrait, String shape) {
+        final String value = mSharedPreferences.getString(ambientKey(portrait, shape), "default");
+        return value != null && !"default".equals(value);
+    }
+
+    public void setAmbientModeFor(boolean portrait, String shape, String mode) {
+        mSharedPreferences.edit().putString(ambientKey(portrait, shape), mode).apply();
+    }
+
+    /** One ambient light for every orientation and shape: the own ones are forgotten. */
+    public void setAmbientModeEverywhere(String mode) {
+        ambientMode = mode;
+        final SharedPreferences.Editor editor = mSharedPreferences.edit().putString(PREF_KEY_AMBIENT, mode);
+        for (String shape : AMBIENT_SHAPES) {
+            editor.remove(ambientKey(false, shape)).remove(ambientKey(true, shape));
+        }
+        editor.apply();
+    }
+
+    /** Whether any orientation and shape has ambient light on (the picture's shape is then watched). */
+    public boolean ambientAnywhere() {
+        for (String shape : AMBIENT_SHAPES) {
+            if (!"off".equals(ambientModeFor(false, shape)) || !"off".equals(ambientModeFor(true, shape))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     public void setAmbient(String mode, int brightness, int reach) {
         ambientMode = mode;
         ambientBrightness = brightness;

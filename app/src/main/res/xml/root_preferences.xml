@@ -124,6 +124,71 @@
 
     </PreferenceCategory>
 
+    <PreferenceCategory app:title="@string/pref_category_ambient">
+
+        <Preference
+            app:key="ambientInfo"
+            app:selectable="false"
+            app:summary="@string/pref_ambient_info" />
+
+        <ListPreference
+            app:key="ambientMode"
+            app:defaultValue="off"
+            app:entries="@array/ambient_entries"
+            app:entryValues="@array/ambient_values"
+            app:title="@string/pref_ambient_everywhere"
+            app:useSimpleSummaryProvider="true" />
+
+        <ListPreference
+            app:key="ambientMode.landscape.wide"
+            app:defaultValue="default"
+            app:entries="@array/ambient_entries_own"
+            app:entryValues="@array/ambient_values_own"
+            app:title="@string/pref_ambient_landscape_wide"
+            app:useSimpleSummaryProvider="true" />
+
+        <ListPreference
+            app:key="ambientMode.landscape.standard"
+            app:defaultValue="default"
+            app:entries="@array/ambient_entries_own"
+            app:entryValues="@array/ambient_values_own"
+            app:title="@string/pref_ambient_landscape_standard"
+            app:useSimpleSummaryProvider="true" />
+
+        <ListPreference
+            app:key="ambientMode.landscape.narrow"
+            app:defaultValue="default"
+            app:entries="@array/ambient_entries_own"
+            app:entryValues="@array/ambient_values_own"
+            app:title="@string/pref_ambient_landscape_narrow"
+            app:useSimpleSummaryProvider="true" />
+
+        <ListPreference
+            app:key="ambientMode.portrait.wide"
+            app:defaultValue="default"
+            app:entries="@array/ambient_entries_own"
+            app:entryValues="@array/ambient_values_own"
+            app:title="@string/pref_ambient_portrait_wide"
+            app:useSimpleSummaryProvider="true" />
+
+        <ListPreference
+            app:key="ambientMode.portrait.standard"
+            app:defaultValue="default"
+            app:entries="@array/ambient_entries_own"
+            app:entryValues="@array/ambient_values_own"
+            app:title="@string/pref_ambient_portrait_standard"
+            app:useSimpleSummaryProvider="true" />
+
+        <ListPreference
+            app:key="ambientMode.portrait.narrow"
+            app:defaultValue="default"
+            app:entries="@array/ambient_entries_own"
+            app:entryValues="@array/ambient_values_own"
+            app:title="@string/pref_ambient_portrait_narrow"
+            app:useSimpleSummaryProvider="true" />
+
+    </PreferenceCategory>
+
     <PreferenceCategory app:title="@string/pref_category_skipping">
 
         <ListPreference
