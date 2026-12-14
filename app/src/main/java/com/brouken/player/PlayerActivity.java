@@ -7486,7 +7486,7 @@ public class PlayerActivity extends Activity {
     /** The picture's shape on screen, as ambient light is remembered for it (see Prefs.AMBIENT_SHAPES). */
     private String ambientShape = "standard";
     /** Width over height of the picture itself (bars inside the video not counted); 0 when unknown. */
-    private float pictureAspect;
+    private float ambientAspect;
 
     private boolean portraitNow() {
         return !isTvBox && getResources().getConfiguration().orientation == Configuration.ORIENTATION_PORTRAIT;
@@ -7517,7 +7517,7 @@ public class PlayerActivity extends Activity {
                 aspect = aspect * (1 - 2 * h) / (1 - 2 * v);
             }
         }
-        pictureAspect = aspect;
+        ambientAspect = aspect;
         final float give = 0.03f;
         String shape;
         if (aspect >= 1.95f + ("wide".equals(ambientShape) ? -give : give)) {
@@ -7539,7 +7539,7 @@ public class PlayerActivity extends Activity {
     private String ambientShapeName() {
         final String shape = getString("wide".equals(ambientShape) ? R.string.ambient_shape_wide
                 : "narrow".equals(ambientShape) ? R.string.ambient_shape_narrow : R.string.ambient_shape_standard);
-        final String ratio = pictureAspect > 0 ? String.format(Locale.US, " (%.2f:1)", pictureAspect) : "";
+        final String ratio = ambientAspect > 0 ? String.format(Locale.US, " (%.2f:1)", ambientAspect) : "";
         return getString(portraitNow() ? R.string.ambient_portrait : R.string.ambient_landscape) + " · " + shape + ratio;
     }
 
