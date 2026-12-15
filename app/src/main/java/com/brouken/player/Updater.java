@@ -37,6 +37,8 @@ import okhttp3.ResponseBody;
 final class Updater {
 
     private static final String LATEST = "https://api.github.com/repos/avikshith2609/prism-player/releases/latest";
+    /** The repository's name before it was renamed (GitHub redirects it; it's asked if the new one isn't found). */
+    private static final String LATEST_OLD = "https://api.github.com/repos/avikshith2609/NCP-Nuvio-Companion-Player-/releases/latest";
     private static final String ASSET = "PrismPlayer.apk";
     static final String KEY_AUTO = "updateAuto";
     private static final String KEY_CHECKED = "updateChecked";
@@ -125,7 +127,13 @@ final class Updater {
 
     @Nullable
     private static Release latest() {
-        final Request request = new Request.Builder().url(LATEST)
+        final Release release = latest(LATEST);
+        return release != null ? release : latest(LATEST_OLD);
+    }
+
+    @Nullable
+    private static Release latest(String url) {
+        final Request request = new Request.Builder().url(url)
                 .header("Accept", "application/vnd.github+json")
                 .header("User-Agent", "PrismPlayer/" + BuildConfig.VERSION_NAME)
                 .build();
