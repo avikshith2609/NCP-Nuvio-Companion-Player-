@@ -97,13 +97,19 @@ public final class AmbientLightView extends FrameLayout {
     /** The picture's part of {@link #sharp} (without the video's own bars). */
     private final Rect sharpPicture = new Rect();
 
-    /** The video's own black bars, as a part of its height (top and bottom) and width (left and right). */
-    private float barV;
-    private float barH;
-    private float pendingV = -1f;
-    private float pendingH = -1f;
-    private int pendingCountV;
-    private int pendingCountH;
+    /**
+     * The video's own black bars at each side (top, bottom, left, right), as a part of its height or
+     * width. Each side has its own: many encodes put a few more black rows at the top than at the bottom.
+     */
+    private static final int TOP = 0;
+    private static final int BOTTOM = 1;
+    private static final int LEFT = 2;
+    private static final int RIGHT = 3;
+    private final float[] bar = new float[4];
+    private final float[] pendingBar = {-1f, -1f, -1f, -1f};
+    private final int[] pendingCount = new int[4];
+    /** How much larger one side's bar may be than the other's (a dark sky above isn't a bar). */
+    private static final float BAR_UNEVEN = 0.03f;
     private boolean barsSeen;
     private long lastDetect;
     private int[] line = new int[0];
@@ -180,12 +186,12 @@ public final class AmbientLightView extends FrameLayout {
 
     /** The video's own black bars at the top and bottom, as a part of its height. */
     public float barsVertical() {
-        return barV;
+        return (bar[TOP] + bar[BOTTOM]) / 2f;
     }
 
     /** The video's own black bars at the sides, as a part of its width. */
     public float barsHorizontal() {
-        return barH;
+        return (bar[LEFT] + bar[RIGHT]) / 2f;
     }
 
     /** The video's surface: where the picture (with any bars it has) is on screen. */
@@ -335,11 +341,11 @@ public final class AmbientLightView extends FrameLayout {
             lastVersion = backdrop.version();
             if (now - lastDetect >= 250) {
                 lastDetect = now;
-                final float oldV = barV;
-                final float oldH = barH;
+                final float oldV = barsVertical();
+                final float oldH = barsHorizontal();
                 detectBars(frame);
-                if ((oldV != barV || oldH != barH) && barsListener != null) {
-                    barsListener.onBars(barV, barH);
+                if ((oldV != barsVertical() || oldH != barsHorizontal()) && barsListener != null) {
+                    barsListener.onBars(barsVertical(), barsHorizontal());
                 }
             }
             if (!isOn()) {
@@ -348,7 +354,8 @@ public final class AmbientLightView extends FrameLayout {
             sharp = frame;
             final int w = frame.getWidth();
             final int h = frame.getHeight();
-            sharpPicture.set(Math.round(w * barH), Math.round(h * barV), w - Math.round(w * barH), h - Math.round(h * barV));
+            sharpPicture.set(Math.round(w * bar[LEFT]), Math.round(h * bar[TOP]), w - Math.round(w * bar[RIGHT]),
+                    h - Math.round(h * bar[BOTTOM]));
             takeFrame(frame, sharpPicture);
             light.invalidate();
             invalidate();
@@ -387,13 +394,20 @@ public final class AmbientLightView extends FrameLayout {
         while (right < maxCols && blackColumn(frame, w - 1 - right, h)) {
             right++;
         }
-        // Bars are the same at both sides: the smaller of the two (a dark sky at the top isn't a bar).
-        // Black from both sides as far as bars go says nothing (a dark scene, a fade).
+        // Bars come in pairs, each side its own (encodes often have a few more black rows at the top),
+        // but one may be only a little larger than the other: more is a dark sky, not a bar. Black from
+        // both sides as far as bars go says nothing (a dark scene, a fade).
         if (top < maxRows || bottom < maxRows) {
-            barV = settle(barV, Math.min(top, bottom) / (float) h, true);
+            final int pair = Math.min(top, bottom);
+            final int uneven = Math.round(h * BAR_UNEVEN);
+            settle(TOP, Math.min(top, pair + uneven) / (float) h);
+            settle(BOTTOM, Math.min(bottom, pair + uneven) / (float) h);
         }
         if (left < maxCols || right < maxCols) {
-            barH = settle(barH, Math.min(left, right) / (float) w, false);
+            final int pair = Math.min(left, right);
+            final int uneven = Math.round(w * BAR_UNEVEN);
+            settle(LEFT, Math.min(left, pair + uneven) / (float) w);
+            settle(RIGHT, Math.min(right, pair + uneven) / (float) w);
         }
         barsSeen = true;
     }
@@ -402,18 +416,19 @@ public final class AmbientLightView extends FrameLayout {
      * The bar from a new reading: smaller at once (the picture reaches there: never light over it),
      * larger once it has held for about a second (or for the first reading of a video, sooner).
      */
-    private float settle(float current, float reading, boolean vertical) {
+    private void settle(int side, float reading) {
+        final float current = bar[side];
+        // (no bar on the other side: none on this one either)
         final float value = reading < MIN_BAR ? 0f : reading;
         if (value <= current + 0.004f) {
-            if (vertical) {
-                pendingV = -1f;
-            } else {
-                pendingH = -1f;
+            pendingBar[side] = -1f;
+            if (value < current - 0.004f) {
+                bar[side] = value;
             }
-            return value < current - 0.004f ? value : current;
+            return;
         }
-        float pending = vertical ? pendingV : pendingH;
-        int count = vertical ? pendingCountV : pendingCountH;
+        float pending = pendingBar[side];
+        int count = pendingCount[side];
         if (pending >= 0 && Math.abs(value - pending) < 0.008f) {
             count++;
             pending = Math.min(pending, value);
@@ -422,14 +437,11 @@ public final class AmbientLightView extends FrameLayout {
             count = 1;
         }
         final boolean accept = count >= (barsSeen ? 4 : 2);
-        if (vertical) {
-            pendingV = accept ? -1f : pending;
-            pendingCountV = count;
-        } else {
-            pendingH = accept ? -1f : pending;
-            pendingCountH = count;
+        pendingBar[side] = accept ? -1f : pending;
+        pendingCount[side] = count;
+        if (accept) {
+            bar[side] = pending;
         }
-        return accept ? pending : current;
     }
 
     private boolean blackRow(Bitmap frame, int y, int w) {
@@ -557,7 +569,8 @@ public final class AmbientLightView extends FrameLayout {
             final float height = view.getHeight() * view.getScaleY();
             final float left = videoLocation[0] - location[0];
             final float top = videoLocation[1] - location[1];
-            video.set(left + width * barH, top + height * barV, left + width * (1 - barH), top + height * (1 - barV));
+            video.set(left + width * bar[LEFT], top + height * bar[TOP], left + width * (1 - bar[RIGHT]),
+                    top + height * (1 - bar[BOTTOM]));
             setInsets(width, height);
             return video.width() > 0 && video.height() > 0;
         }
@@ -570,7 +583,8 @@ public final class AmbientLightView extends FrameLayout {
         final float top = backdrop.surfaceTop() - location[1];
         final float width = backdrop.surfaceWidth();
         final float height = backdrop.surfaceHeight();
-        video.set(left + width * barH, top + height * barV, left + width * (1 - barH), top + height * (1 - barV));
+        video.set(left + width * bar[LEFT], top + height * bar[TOP], left + width * (1 - bar[RIGHT]),
+                top + height * (1 - bar[BOTTOM]));
         setInsets(width, height);
         return true;
     }
@@ -581,8 +595,8 @@ public final class AmbientLightView extends FrameLayout {
      * dark seam shows between them; the light there is the edge's own colour.
      */
     private void setInsets(float surfaceWidth, float surfaceHeight) {
-        insetX = barH > 0 && frameWidth > 0 ? Math.max(1f, Math.min(6f, surfaceWidth / frameWidth)) : 1f;
-        insetY = barV > 0 && frameHeight > 0 ? Math.max(1f, Math.min(6f, surfaceHeight / frameHeight)) : 1f;
+        insetX = bar[LEFT] + bar[RIGHT] > 0 && frameWidth > 0 ? Math.max(1f, Math.min(6f, surfaceWidth / frameWidth)) : 1f;
+        insetY = bar[TOP] + bar[BOTTOM] > 0 && frameHeight > 0 ? Math.max(1f, Math.min(6f, surfaceHeight / frameHeight)) : 1f;
     }
 
     /** The light layer, with the picture cut out of it (after its blur, so none spills onto the picture). */
