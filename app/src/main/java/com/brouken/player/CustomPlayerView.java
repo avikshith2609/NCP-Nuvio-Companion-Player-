@@ -491,10 +491,35 @@ public class CustomPlayerView extends PlayerView implements GestureDetector.OnGe
     /** The video's own shape, as last reported by the player. */
     private float videoAspectRatio;
 
+    /**
+     * The video's shape from its format, for when the player doesn't report one: with video effects
+     * (upscaling, picture adjustments) Media3 never reports the video's size, and the picture's frame
+     * would fill the screen, with the picture letterboxed inside it on the GPU. 0: none.
+     */
+    private float formatAspectRatio;
+    /** The shape the player reported (0 with video effects). */
+    private float reportedAspectRatio;
+
     @Override
     protected void onContentAspectRatioChanged(@Nullable AspectRatioFrameLayout contentFrame, float contentAspectRatio) {
-        videoAspectRatio = contentAspectRatio;
-        super.onContentAspectRatioChanged(contentFrame, forcedAspectRatio > 0 ? forcedAspectRatio : contentAspectRatio);
+        reportedAspectRatio = contentAspectRatio;
+        videoAspectRatio = contentAspectRatio > 0 ? contentAspectRatio : formatAspectRatio;
+        super.onContentAspectRatioChanged(contentFrame, forcedAspectRatio > 0 ? forcedAspectRatio : videoAspectRatio);
+    }
+
+    /** The video's shape from its format (width / height, 0 when not known), used when the player reports none. */
+    public void setFormatAspectRatio(float ratio) {
+        if (ratio == formatAspectRatio) {
+            return;
+        }
+        formatAspectRatio = ratio;
+        if (reportedAspectRatio <= 0) {
+            videoAspectRatio = ratio;
+            final AspectRatioFrameLayout frame = findViewById(androidx.media3.ui.R.id.exo_content_frame);
+            if (frame != null) {
+                frame.setAspectRatio(forcedAspectRatio > 0 ? forcedAspectRatio : ratio);
+            }
+        }
     }
 
     /** Shows the picture in this shape (width / height), or in the video's own with 0. */

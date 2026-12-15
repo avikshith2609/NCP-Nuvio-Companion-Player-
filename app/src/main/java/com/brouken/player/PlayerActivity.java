@@ -4794,6 +4794,17 @@ public class PlayerActivity extends Activity {
             autoSelectSubtitle(tracks);
             maybeFindSubtitlesOnline(tracks);
             onTracksForUpscale(tracks);
+            // (with video effects on, the player reports no video size: the frame takes the format's shape)
+            for (Tracks.Group group : tracks.getGroups()) {
+                if (group.getType() != C.TRACK_TYPE_VIDEO) {
+                    continue;
+                }
+                for (int i = 0; i < group.length; i++) {
+                    if (group.isTrackSelected(i)) {
+                        applyFormatAspect(group.getTrackFormat(i));
+                    }
+                }
+            }
             if (!selecting) {
                 // (after a reload, these tracks still show the subtitle selected before it: the next
                 // call has the right one)
@@ -5411,6 +5422,10 @@ public class PlayerActivity extends Activity {
         // Another orientation may have another ambient light
         if (ambientView != null) {
             setupAmbientLight();
+        }
+        // Upscaling for the screen as it's held now (live: the effects are already there)
+        if (effectsActive) {
+            applyVideoEffects();
         }
     }
 
@@ -7519,8 +7534,33 @@ public class PlayerActivity extends Activity {
                 : com.brouken.player.picture.upscale.Upscaler.Model.FILM;
     }
 
-    /** The screen the picture fills (the display's own resolution, longer side first). */
+    /**
+     * The screen as it's held now (the display's own resolution): what the picture is upscaled for. In
+     * portrait a 1080p picture is no bigger than the screen's width, so it isn't upscaled there (and
+     * scaling a doubled picture down by half would only make it shimmer).
+     */
     private int[] upscaleTarget() {
+        final int[] largest = upscaleTargetLargest();
+        return portraitNow() ? new int[]{largest[1], largest[0]} : largest;
+    }
+
+    /** Whether the picture is clearly smaller than the screen as it's held now. */
+    private boolean upscaleFitsNow(@Nullable Format video, com.brouken.player.picture.upscale.Upscaler.Model model) {
+        final float aspect = formatAspect(video);
+        if (aspect <= 0) {
+            return true;
+        }
+        final boolean turned = video.rotationDegrees % 180 != 0;
+        final float par = video.pixelWidthHeightRatio > 0 ? video.pixelWidthHeightRatio : 1f;
+        final float width = (turned ? video.height : video.width) * Math.max(1f, par);
+        final float height = (turned ? video.width : video.height) / Math.min(1f, par);
+        final int[] target = upscaleTarget();
+        final float min = com.brouken.player.picture.upscale.Upscaler.minScale(model);
+        return target[0] / width > min && target[1] / height > min;
+    }
+
+    /** The screen in its larger orientation (longer side first): whether a video is ever upscaled. */
+    private int[] upscaleTargetLargest() {
         int width;
         int height;
         final android.view.Display display = getWindowManager().getDefaultDisplay();
@@ -7597,9 +7637,12 @@ public class PlayerActivity extends Activity {
         final boolean turned = video.rotationDegrees % 180 != 0;
         final float width = (turned ? video.height : video.width) * Math.max(1f, par);
         final float height = (turned ? video.width : video.height) / Math.min(1f, par);
-        final int[] target = upscaleTarget();
-        if (target[0] / width <= com.brouken.player.picture.upscale.Upscaler.minScale(model)
-                || target[1] / height <= com.brouken.player.picture.upscale.Upscaler.minScale(model)) {
+        // (in the screen's larger orientation: held the other way, the same video may be upscaled)
+        final int[] target = upscaleTargetLargest();
+        final float longer = Math.max(width, height);
+        final float shorter = Math.min(width, height);
+        if (target[0] / longer <= com.brouken.player.picture.upscale.Upscaler.minScale(model)
+                || target[1] / shorter <= com.brouken.player.picture.upscale.Upscaler.minScale(model)) {
             upscaleOffReason = R.string.upscale_reason_screen;
             return null;
         }
@@ -7664,6 +7707,7 @@ public class PlayerActivity extends Activity {
     private Uri effectsUri;
 
     private void setupVideoEffects() {
+        applyFormatAspect(knownVideoFormat());
         effectsUri = mPrefs.mediaUri;
         effectsActive = false;
         effectsChecked = false;
@@ -7700,6 +7744,7 @@ public class PlayerActivity extends Activity {
         if (video == null) {
             return;
         }
+        applyFormatAspect(video);
         effectsChecked = true;
         final boolean known = video.equals(knownVideoFormat());
         effectsFormat = video;
@@ -7791,7 +7836,9 @@ public class PlayerActivity extends Activity {
         }
         Log.w("Upscaler", "too slow: " + upscaleStats.gpuMs + " ms of " + budgetMs + ", " + droppedNow + " dropped");
         if (upscaleQualityOn == com.brouken.player.picture.upscale.Upscaler.Quality.HIGH) {
+            // Standard from now on: High only when picked again
             upscaleEased = true;
+            mPrefs.setUpscaleQuality("standard");
             showNotice(getString(R.string.upscale_eased));
         } else {
             upscaleTooSlow = true;
@@ -7815,6 +7862,10 @@ public class PlayerActivity extends Activity {
                         String.format(java.util.Locale.ROOT, "%.1f", upscaleStats.frameUs / 1000f));
             }
             return getString(R.string.upscale_status_on, name, sizes);
+        }
+        if (upscaleModelOn != null && player != null && player.getVideoFormat() != null
+                && !upscaleFitsNow(player.getVideoFormat(), upscaleModelOn)) {
+            return getString(R.string.upscale_reason_orientation);
         }
         if (upscaleModelOn != null) {
             return getString(R.string.upscale_status_starting, com.brouken.player.picture.upscale.Upscaler.name(upscaleModelOn,
@@ -7949,6 +8000,39 @@ public class PlayerActivity extends Activity {
     }
 
     /**
+     * The video's shape (width / height as shown): as the player reports it, or from its format when it
+     * reports none (with video effects on, Media3 doesn't). 0 when not known.
+     */
+    private float videoAspect() {
+        if (player == null) {
+            return 0f;
+        }
+        final androidx.media3.common.VideoSize size = player.getVideoSize();
+        if (size.width > 0 && size.height > 0) {
+            return size.width * (size.pixelWidthHeightRatio > 0 ? size.pixelWidthHeightRatio : 1f) / size.height;
+        }
+        return formatAspect(player.getVideoFormat() != null ? player.getVideoFormat() : knownVideoFormat());
+    }
+
+    private static float formatAspect(@Nullable Format video) {
+        if (video == null || video.width <= 0 || video.height <= 0) {
+            return 0f;
+        }
+        final float par = video.pixelWidthHeightRatio > 0 ? video.pixelWidthHeightRatio : 1f;
+        final boolean turned = video.rotationDegrees % 180 != 0;
+        return turned ? video.height / (video.width * par) : video.width * par / video.height;
+    }
+
+    /** The picture's frame takes the video's shape from its format (needed with video effects on). */
+    private void applyFormatAspect(@Nullable Format video) {
+        final float aspect = formatAspect(video);
+        playerView.setFormatAspectRatio(aspect);
+        if (aspect > 0) {
+            updateAmbientShape();
+        }
+    }
+
+    /**
      * The picture's shape from the video's size and the black bars found inside it (a 2.39:1 film in a
      * 16:9 file is a wide film): when it moves into another shape, that shape's ambient light takes over.
      * A little give at the edges between shapes, so a picture right at one doesn't flip back and forth.
@@ -7957,11 +8041,10 @@ public class PlayerActivity extends Activity {
         if (player == null) {
             return;
         }
-        final androidx.media3.common.VideoSize size = player.getVideoSize();
-        if (size.width <= 0 || size.height <= 0) {
+        float aspect = videoAspect();
+        if (aspect <= 0) {
             return;
         }
-        float aspect = size.width * (size.pixelWidthHeightRatio > 0 ? size.pixelWidthHeightRatio : 1f) / size.height;
         if (ambientView != null) {
             final float v = ambientView.barsVertical();
             final float h = ambientView.barsHorizontal();
@@ -8093,6 +8176,16 @@ public class PlayerActivity extends Activity {
                     });
         }
         popup.addHint(getString(R.string.ambient_remembered_for, ambientShapeName()));
+        final boolean portrait = portraitNow();
+        if (!isTvBox) {
+            popup.addAction(getString(portrait ? R.string.ambient_all_portrait : R.string.ambient_all_landscape), () -> {
+                final String mode = currentAmbientMode();
+                mPrefs.setAmbientModeForOrientation(portrait, mode);
+                setupAmbientLight();
+                showNotice(getString(portrait ? R.string.ambient_all_portrait_done : R.string.ambient_all_landscape_done,
+                        ambientName(mode)));
+            });
+        }
         popup.addAction(getString(R.string.ambient_everywhere), () -> {
             final String mode = currentAmbientMode();
             mPrefs.setAmbientModeEverywhere(mode);

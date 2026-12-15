@@ -202,6 +202,10 @@ public class SettingsActivity extends AppCompatActivity {
             }
             // A TV is always landscape: its portrait ambient lights would never be used
             if (Utils.isTvBox(this.getContext())) {
+                final Preference portraitAll = findPreference(Prefs.ambientOrientationKey(true));
+                if (portraitAll != null) {
+                    portraitAll.setVisible(false);
+                }
                 for (String shape : Prefs.AMBIENT_SHAPES) {
                     final Preference portrait = findPreference(Prefs.ambientKey(true, shape));
                     if (portrait != null) {

@@ -112,6 +112,14 @@
     <item>off</item>
   </string-array>
 
+  <string-array name="ambient_entries_shape">
+    <item>@string/pref_ambient_same_orientation</item>
+    <item>@string/eq_off</item>
+    <item>@string/ambient_glow</item>
+    <item>@string/ambient_cinema</item>
+    <item>@string/ambient_echo</item>
+    <item>@string/ambient_mirror</item>
+  </string-array>
   <string-array name="upscale_entries">
     <item>@string/upscale_off</item>
     <item>@string/upscale_auto</item>

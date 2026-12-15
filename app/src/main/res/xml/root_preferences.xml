@@ -178,9 +178,25 @@
             app:useSimpleSummaryProvider="true" />
 
         <ListPreference
-            app:key="ambientMode.landscape.wide"
+            app:key="ambientMode.landscape"
             app:defaultValue="default"
             app:entries="@array/ambient_entries_own"
+            app:entryValues="@array/ambient_values_own"
+            app:title="@string/pref_ambient_landscape"
+            app:useSimpleSummaryProvider="true" />
+
+        <ListPreference
+            app:key="ambientMode.portrait"
+            app:defaultValue="default"
+            app:entries="@array/ambient_entries_own"
+            app:entryValues="@array/ambient_values_own"
+            app:title="@string/pref_ambient_portrait"
+            app:useSimpleSummaryProvider="true" />
+
+        <ListPreference
+            app:key="ambientMode.landscape.wide"
+            app:defaultValue="default"
+            app:entries="@array/ambient_entries_shape"
             app:entryValues="@array/ambient_values_own"
             app:title="@string/pref_ambient_landscape_wide"
             app:useSimpleSummaryProvider="true" />
@@ -188,7 +204,7 @@
         <ListPreference
             app:key="ambientMode.landscape.standard"
             app:defaultValue="default"
-            app:entries="@array/ambient_entries_own"
+            app:entries="@array/ambient_entries_shape"
             app:entryValues="@array/ambient_values_own"
             app:title="@string/pref_ambient_landscape_standard"
             app:useSimpleSummaryProvider="true" />
@@ -196,7 +212,7 @@
         <ListPreference
             app:key="ambientMode.landscape.narrow"
             app:defaultValue="default"
-            app:entries="@array/ambient_entries_own"
+            app:entries="@array/ambient_entries_shape"
             app:entryValues="@array/ambient_values_own"
             app:title="@string/pref_ambient_landscape_narrow"
             app:useSimpleSummaryProvider="true" />
@@ -204,7 +220,7 @@
         <ListPreference
             app:key="ambientMode.portrait.wide"
             app:defaultValue="default"
-            app:entries="@array/ambient_entries_own"
+            app:entries="@array/ambient_entries_shape"
             app:entryValues="@array/ambient_values_own"
             app:title="@string/pref_ambient_portrait_wide"
             app:useSimpleSummaryProvider="true" />
@@ -212,7 +228,7 @@
         <ListPreference
             app:key="ambientMode.portrait.standard"
             app:defaultValue="default"
-            app:entries="@array/ambient_entries_own"
+            app:entries="@array/ambient_entries_shape"
             app:entryValues="@array/ambient_values_own"
             app:title="@string/pref_ambient_portrait_standard"
             app:useSimpleSummaryProvider="true" />
@@ -220,7 +236,7 @@
         <ListPreference
             app:key="ambientMode.portrait.narrow"
             app:defaultValue="default"
-            app:entries="@array/ambient_entries_own"
+            app:entries="@array/ambient_entries_shape"
             app:entryValues="@array/ambient_values_own"
             app:title="@string/pref_ambient_portrait_narrow"
             app:useSimpleSummaryProvider="true" />

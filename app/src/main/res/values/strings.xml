@@ -365,10 +365,17 @@
     <string name="ambient_shape_narrow">4:3 and narrower</string>
     <!-- "Remembered for Landscape · wide films (2.39:1)." -->
     <string name="ambient_remembered_for">Remembered for %1$s. Other orientations and shapes have their own: set them in Settings, Ambient light.</string>
+    <string name="ambient_all_portrait">Use it for every shape in portrait</string>
+    <string name="ambient_all_landscape">Use it for every shape in landscape</string>
+    <string name="ambient_all_portrait_done">Ambient light in portrait: %1$s</string>
+    <string name="ambient_all_landscape_done">Ambient light in landscape: %1$s</string>
+    <string name="pref_ambient_landscape">In landscape</string>
+    <string name="pref_ambient_portrait">In portrait</string>
+    <string name="pref_ambient_same_orientation">As for this orientation</string>
     <string name="ambient_everywhere">Use it for every shape and orientation</string>
     <string name="ambient_everywhere_done">Ambient light: %1$s for every shape and orientation</string>
     <string name="pref_category_ambient">Ambient light</string>
-    <string name="pref_ambient_info">Chosen in the player (the sun in the dock) for the orientation and picture shape on screen, or here for each. A wide film inside a 16:9 file counts as a wide film.</string>
+    <string name="pref_ambient_info">Chosen in the player (the sun in the dock) for the orientation and picture shape on screen, or here: for landscape and portrait, and for each shape in them. A wide film inside a 16:9 file counts as a wide film.</string>
     <string name="pref_ambient_everywhere">Anywhere not set below</string>
     <string name="pref_ambient_landscape_wide">Landscape · wide films (2.39:1, 2:1)</string>
     <string name="pref_ambient_landscape_standard">Landscape · widescreen (16:9, 1.85:1)</string>
@@ -572,7 +579,7 @@
     <string name="upscale_quality_standard">Standard</string>
     <string name="upscale_quality_standard_detail">FSRCNNX 8 · Anime4K M</string>
     <string name="upscale_quality_high">High</string>
-    <string name="upscale_quality_high_detail">FSRCNNX 16 · Anime4K VL: about three times the work. Back to Standard if the device can\'t keep up</string>
+    <string name="upscale_quality_high_detail">FSRCNNX 16 · Anime4K VL: about three times the work. If the device can\'t keep up, it goes back to Standard and stays there</string>
     <string name="upscale_credits">FSRCNNX by igv (LGPL-3.0) and Anime4K by bloc97 (MIT), run on the GPU.</string>
     <string name="upscale_status_sizes">%1$d×%2$d → %3$d×%4$d</string>
     <string name="upscale_status_on">On: %1$s, %2$s</string>
@@ -587,7 +594,8 @@
     <string name="media_info_upscaled">AI ×2: %1$s</string>
     <string name="upscale_failed">Upscaling didn\'t work on this device: playing without it</string>
     <string name="upscale_reason_failed">Off: the GPU couldn\'t run it (turn Automatic on again to retry).</string>
-    <string name="upscale_eased">Upscaling eased to Standard to keep playback smooth</string>
+    <string name="upscale_eased">Upscaling set to Standard: High was too much for this device</string>
+    <string name="upscale_reason_orientation">Not held this way: the screen isn\'t much bigger than the picture. Turn the device to upscale it.</string>
     <string name="upscale_too_slow">Upscaling turned off: this device couldn\'t keep up with this video</string>
     <string name="pref_category_upscale">AI upscaling</string>
     <string name="pref_upscale_info">Sharpens videos under 4K on a bigger screen with small neural networks on the GPU: FSRCNNX (trained on photos and video) for films and series, Anime4K for anime. SDR and HDR10/HLG; Dolby Vision plays as it is. Also in the player: the sun in the dock.</string>

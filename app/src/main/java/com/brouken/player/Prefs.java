@@ -374,6 +374,12 @@ class Prefs {
         ambientReach = mSharedPreferences.getInt(PREF_KEY_AMBIENT_REACH, 70);
         upscale = mSharedPreferences.getString(PREF_KEY_UPSCALE, "auto");
         upscaleQuality = mSharedPreferences.getString(PREF_KEY_UPSCALE_QUALITY, "standard");
+        if (!mSharedPreferences.getBoolean(PREF_KEY_UPSCALE_QUALITY + ".standardOnce", false)) {
+            // Standard to begin with (High only when picked again)
+            upscaleQuality = "standard";
+            mSharedPreferences.edit().putString(PREF_KEY_UPSCALE_QUALITY, "standard")
+                    .putBoolean(PREF_KEY_UPSCALE_QUALITY + ".standardOnce", true).apply();
+        }
         upscaleModel = mSharedPreferences.getString(PREF_KEY_UPSCALE_MODEL, "detect");
         resolutionMatching = mSharedPreferences.getBoolean(PREF_KEY_RESOLUTION_MATCHING, false);
         eqPreset = mSharedPreferences.getString(PREF_KEY_EQ_PRESET, "off");
@@ -789,11 +795,31 @@ class Prefs {
         return PREF_KEY_AMBIENT + "." + (portrait ? "portrait" : "landscape") + "." + shape;
     }
 
-    /** The ambient light for this orientation and picture shape: its own, or the one for everywhere else. */
+    /** The ambient light for every shape in this orientation ("default": as everywhere else). */
+    public static String ambientOrientationKey(boolean portrait) {
+        return PREF_KEY_AMBIENT + "." + (portrait ? "portrait" : "landscape");
+    }
+
+    /**
+     * The ambient light for this orientation and picture shape: the shape's own, else the orientation's,
+     * else the one for everywhere else.
+     */
     public String ambientModeFor(boolean portrait, String shape) {
-        final String value = mSharedPreferences.getString(ambientKey(portrait, shape), "default");
+        String value = mSharedPreferences.getString(ambientKey(portrait, shape), "default");
+        if (value == null || "default".equals(value)) {
+            value = mSharedPreferences.getString(ambientOrientationKey(portrait), "default");
+        }
         return value == null || "default".equals(value) ? ambientMode
                 : com.brouken.player.picture.AmbientLightView.normalise(value);
+    }
+
+    /** One ambient light for every shape in this orientation: the shapes' own ones there are forgotten. */
+    public void setAmbientModeForOrientation(boolean portrait, String mode) {
+        final SharedPreferences.Editor editor = mSharedPreferences.edit().putString(ambientOrientationKey(portrait), mode);
+        for (String shape : AMBIENT_SHAPES) {
+            editor.remove(ambientKey(portrait, shape));
+        }
+        editor.apply();
     }
 
     /** Whether the stored value for this orientation and shape is its own (not "as everywhere else"). */
@@ -809,7 +835,8 @@ class Prefs {
     /** One ambient light for every orientation and shape: the own ones are forgotten. */
     public void setAmbientModeEverywhere(String mode) {
         ambientMode = mode;
-        final SharedPreferences.Editor editor = mSharedPreferences.edit().putString(PREF_KEY_AMBIENT, mode);
+        final SharedPreferences.Editor editor = mSharedPreferences.edit().putString(PREF_KEY_AMBIENT, mode)
+                .remove(ambientOrientationKey(false)).remove(ambientOrientationKey(true));
         for (String shape : AMBIENT_SHAPES) {
             editor.remove(ambientKey(false, shape)).remove(ambientKey(true, shape));
         }
