@@ -26,10 +26,12 @@ jobs:
       - name: Unit tests (Dolby Vision profile 7 to 8.1 conversion)
         run: ./gradlew --no-daemon :app:testLatestUniversalDebugUnitTest
 
-      # Release signing key: the repository secret DV_KEYSTORE_BASE64 holds the base64 encoded
-      # PKCS12 keystore (alias "dvbridge", password "dvbridge": the secret itself is the protection).
-      # Without the secret (e.g. in forks) a throwaway test key kept in the Actions cache is used and
-      # the release name says "(test key)".
+      # Release signing key: every release since the first is signed with the key kept in this
+      # repository's Actions cache (dv-test-signing-key-v1). A weekly job (keep-signing-key.yml) keeps
+      # the cache from expiring, and a build here fails rather than sign with any other key, so updates
+      # always install over the last version. If the repository secret DV_KEYSTORE_BASE64 is set (the
+      # same key, base64 PKCS12, alias "dvbridge", password "dvbridge"), it is used instead. Forks get a
+      # throwaway key of their own.
       - name: Choose signing key
         id: signing
         env:
@@ -39,26 +41,39 @@ jobs:
             echo "$KEYSTORE_BASE64" | tr -d ' \r\n' | base64 --decode > "$RUNNER_TEMP/release.p12"
             echo "official=true" >> "$GITHUB_OUTPUT"
           else
-            echo "::warning::Secret DV_KEYSTORE_BASE64 not set: signing with a test key."
             echo "official=false" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Restore test signing key
+      - name: Restore the release signing key
         if: steps.signing.outputs.official != 'true'
         uses: actions/cache@v4
         with:
           path: ~/.dv-signing/test-signing.keystore
           key: dv-test-signing-key-v1
 
-      - name: Create test signing key if missing
+      - name: Throwaway key for forks
         if: steps.signing.outputs.official != 'true'
         run: |
           mkdir -p ~/.dv-signing
+          if [ ! -f ~/.dv-signing/test-signing.keystore ] && [ "${{ github.repository_owner }}" = "avikshith2609" ]; then
+            echo "::error::The release signing key is missing from the Actions cache. Not signing with another key: updates wouldn't install over the last version."
+            exit 1
+          fi
           if [ ! -f ~/.dv-signing/test-signing.keystore ]; then
             keytool -genkeypair -keystore ~/.dv-signing/test-signing.keystore -storetype PKCS12 \
               -alias justplayerdv -keyalg RSA -keysize 2048 -validity 36500 \
               -storepass justplayerdv -keypass justplayerdv -dname "CN=DV Player test build"
           fi
+
+      - name: Signing certificate
+        if: steps.signing.outputs.official != 'true'
+        run: |
+          {
+            echo "### Signing certificate"
+            echo '```'
+            keytool -list -v -keystore ~/.dv-signing/test-signing.keystore -storepass justplayerdv | grep -E "SHA256:|Owner:"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Build release APK
         env:
@@ -104,7 +119,7 @@ jobs:
         with:
           tag_name: v1.0.${{ github.run_number }}
           target_commitish: ${{ github.sha }}
-          name: Prism Player 1.0.${{ github.run_number }}${{ steps.signing.outputs.official != 'true' && ' (test key)' || '' }}
+          name: Prism Player 1.0.${{ github.run_number }}
           make_latest: true
           body_path: ${{ runner.temp }}/release-body.md
           files: dist/*.apk
