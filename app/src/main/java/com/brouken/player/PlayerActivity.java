@@ -1607,6 +1607,11 @@ public class PlayerActivity extends Activity {
             if (ambientView != null) {
                 setupAmbientLight();
             }
+            // (upscaling may have been turned on or off, or another network or quality picked)
+            if ("auto".equals(mPrefs.upscale)) {
+                upscaleTooSlow = false;
+            }
+            applyVideoEffects();
             // (night mode and dialogue boost can also be set in the settings)
             AudioEffects.set(mPrefs.nightMode, mPrefs.dialogueBoost);
             // Skipping: marks on or off, the online lookup now allowed
@@ -1956,7 +1961,7 @@ public class PlayerActivity extends Activity {
             // Started before: resume, start over, or ask once it shows
             decideResume();
             player.setMediaItem(lastMediaItem, mPrefs.getPosition());
-            setupPictureEffects();
+            setupVideoEffects();
 
             try {
                 if (loudnessEnhancer != null) {
@@ -2417,6 +2422,7 @@ public class PlayerActivity extends Activity {
                 watchFrozenSince = 0;
                 watchLastFrames = -1;
             }
+            checkUpscalePace(now);
             playerView.postDelayed(this, 2000);
         }
     };
@@ -4253,6 +4259,12 @@ public class PlayerActivity extends Activity {
                     com.brouken.player.info.MediaInfoText.videoCodec(video.sampleMimeType, video.codecs),
                     com.brouken.player.info.MediaInfoText.bitrate(trackBitrate(video,
                             com.brouken.player.info.BitrateMeter.TYPE_VIDEO, positionUs)));
+            if (upscaleModelOn != null && upscaleStats.upscaling) {
+                // Upscaled: by which network (the panel under the sun has its time per frame)
+                videoRow = com.brouken.player.info.MediaInfoText.join(videoRow, getString(R.string.media_info_upscaled,
+                        com.brouken.player.picture.upscale.Upscaler.name(upscaleModelOn, upscaleQualityOn != null
+                                ? upscaleQualityOn : com.brouken.player.picture.upscale.Upscaler.Quality.STANDARD)));
+            }
             final boolean dolbyVisionSource = MimeTypes.VIDEO_DOLBY_VISION.equals(video.sampleMimeType)
                     || DoviConvertingExtractorsFactory.isHdr10PlusFormat(video);
             hdrRow = com.brouken.player.info.MediaInfoText.hdr(hdrFormatLabel(video), dolbyVisionSource);
@@ -4781,6 +4793,7 @@ public class PlayerActivity extends Activity {
             }
             autoSelectSubtitle(tracks);
             maybeFindSubtitlesOnline(tracks);
+            onTracksForUpscale(tracks);
             if (!selecting) {
                 // (after a reload, these tracks still show the subtitle selected before it: the next
                 // call has the right one)
@@ -4803,7 +4816,15 @@ public class PlayerActivity extends Activity {
         }
 
         @Override
+        public void onPositionDiscontinuity(@NonNull Player.PositionInfo oldPosition,
+                                            @NonNull Player.PositionInfo newPosition, int reason) {
+            // (frames are late just after a jump, upscaled or not)
+            resetUpscalePace();
+        }
+
+        @Override
         public void onIsPlayingChanged(boolean isPlaying) {
+            resetUpscalePace();
             if (isPlaying) {
                 // Played (the play button, or the choice itself): the question is answered
                 hideResumeChoice();
@@ -4865,7 +4886,7 @@ public class PlayerActivity extends Activity {
             if (state == Player.STATE_READY) {
                 frameRendered = true;
                 playlistPlayed = true;
-                checkPictureEffects();
+                checkVideoEffects();
                 if (askResumeAt != C.TIME_UNSET) {
                     showResumeChoice(askResumeAt);
                     askResumeAt = C.TIME_UNSET;
@@ -5825,8 +5846,8 @@ public class PlayerActivity extends Activity {
         if (titleLookupHandle != null) {
             titleLookupHandle.cancel();
         }
-        if ((!mPrefs.loadingLogo && !mPrefs.pauseRatings && !mPrefs.skipOnline) || mediaTitle == null
-                || mediaTitle.title.isEmpty()) {
+        if ((!mPrefs.loadingLogo && !mPrefs.pauseRatings && !mPrefs.skipOnline && !"auto".equals(mPrefs.upscale))
+                || mediaTitle == null || mediaTitle.title.isEmpty()) {
             return;
         }
         final Uri video = mPrefs.mediaUri;
@@ -5836,6 +5857,8 @@ public class PlayerActivity extends Activity {
                     if (meta == null || !video.equals(mPrefs.mediaUri)) {
                         return;
                     }
+                    // Animation from Japan: upscaled with Anime4K
+                    onTitleOrigin(meta);
                     // Its IMDb id, for the intro and credits times
                     onTitleIdFound(meta.imdbId);
                     if (mPrefs.pauseRatings) {
@@ -7326,64 +7349,459 @@ public class PlayerActivity extends Activity {
         }
     }
 
-    // ---- Picture adjustments (Media3's video effects, SDR only)
+    // ---- Video effects (Media3's): AI upscaling, then the picture adjustments (SDR only)
+    //
+    // They are set before the player loads (Media3 can't add them later without a reload), from what the
+    // release name says; once the video's format is known (READY) they are checked: upscaling only under
+    // 4K and not Dolby Vision, adjustments only for SDR. Nothing left: the video plays again without them.
 
     /** The effects pipeline is in use for this player (set before it loaded). */
     private boolean effectsActive;
-    /** This video turned out HDR or Dolby Vision: no adjustments for it (it was reloaded without). */
+    /** What the effects in use are (upscaler, its network and quality, adjustments), to tell a change. */
     @Nullable
-    private Uri effectsBlockedUri;
+    private String effectsSignature;
+    /** The video's format, once known, for the reload after it (the new player doesn't know it yet). */
+    @Nullable
+    private Format effectsFormat;
+    @Nullable
+    private Uri effectsFormatUri;
+    /** Reloaded once to add effects the release name had ruled out. */
+    @Nullable
+    private Uri effectsReloadedUri;
 
-    /** Before the player loads: the adjustments, unless they are off or this video can't take them. */
-    private void setupPictureEffects() {
+    private final com.brouken.player.picture.upscale.Upscaler.Stats upscaleStats =
+            new com.brouken.player.picture.upscale.Upscaler.Stats();
+    /** The upscaler's network and quality in the effects now; null when it's not in them. */
+    @Nullable
+    private com.brouken.player.picture.upscale.Upscaler.Model upscaleModelOn;
+    @Nullable
+    private com.brouken.player.picture.upscale.Upscaler.Quality upscaleQualityOn;
+    /** Why there's no upscaling for this video (a string), 0 when there is or may be. */
+    private int upscaleOffReason;
+    // For the video playing (upscaleVideoUri): the network picked in the panel ("film", "anime", or
+    // null for the settings' choice), what tells anime, and what the pace check did
+    @Nullable
+    private Uri upscaleVideoUri;
+    @Nullable
+    private String upscaleModelChoice;
+    @Nullable
+    private Boolean titleAnimation;
+    private boolean titleJapan;
+    private boolean japaneseAudio;
+    private boolean animeRelease;
+    private boolean upscaleEased;
+    private boolean upscaleTooSlow;
+    private long upscalePaceFrom;
+    private long upscalePaceDropped;
+    private int upscaleSlowChecks;
+
+    /** Another video: what was found or chosen for the last one is forgotten. */
+    private void upscaleNewVideo() {
+        if (mPrefs.mediaUri == null || mPrefs.mediaUri.equals(upscaleVideoUri)) {
+            return;
+        }
+        upscaleVideoUri = mPrefs.mediaUri;
+        upscaleModelChoice = null;
+        titleAnimation = null;
+        titleJapan = false;
+        japaneseAudio = false;
+        upscaleEased = false;
+        upscaleTooSlow = false;
+        animeRelease = looksLikeAnimeRelease(mediaReleaseName);
+    }
+
+    /** "[SubsPlease] Show - 05 (1080p)", "[Erai-raws] …": named the way anime is released. */
+    static boolean looksLikeAnimeRelease(@Nullable String name) {
+        if (name == null) {
+            return false;
+        }
+        final String trimmed = name.trim();
+        if (java.util.regex.Pattern.compile("(?i)\\[(SubsPlease|Erai-raws|HorribleSubs|Judas|ASW|EMBER|Anime Time|Commie|"
+                + "Golumpa|Yameii|Tsundere-Raws|Kawaiika-Raws|SakuraCircle|Cleo|Kametsu|NanDesuKa|Ohys-Raws|Leopard-Raws|"
+                + "Moozzi2|Beatrice-Raws|Nyanpasu|Coalgirls|Kaleido-subs|GJM|Doki|FFF|Underwater|Chihiro|Hi10)\\]")
+                .matcher(trimmed).find()) {
+            return true;
+        }
+        // "[Group] Name - 05 [1080p]": a group in brackets first, then an episode number after a dash
+        return java.util.regex.Pattern.compile("^\\[[^\\]]{2,30}\\]\\s*[^\\[]+?\\s-\\s\\d{1,4}(v\\d)?(\\s|\\[|\\(|\\.|$)")
+                .matcher(trimmed).find();
+    }
+
+    /** Anime, as far as is known: Japanese animation (by the catalogue, or animation with Japanese sound). */
+    private boolean animeGuess() {
+        if (titleAnimation != null) {
+            return titleAnimation && (titleJapan || japaneseAudio || animeRelease);
+        }
+        return animeRelease;
+    }
+
+    /** The catalogue's genres and country came in. */
+    private void onTitleOrigin(com.brouken.player.info.TitleLookup.Meta meta) {
+        // (a lookup known already answers before the player is set up)
+        upscaleNewVideo();
+        final boolean before = animeGuess();
+        titleAnimation = meta.isAnimation();
+        titleJapan = meta.isJapaneseAnimation();
+        if (animeGuess() != before) {
+            onAnimeGuessChanged();
+        }
+    }
+
+    /** Anime or not changed: the other network, if the upscaler is running for this video. */
+    private void onAnimeGuessChanged() {
+        if (effectsActive && upscaleModelOn != null && mPrefs.mediaUri != null && mPrefs.mediaUri.equals(effectsUri)) {
+            applyVideoEffects();
+        }
+    }
+
+    private void onTracksForUpscale(Tracks tracks) {
+        upscaleNewVideo();
+        boolean japanese = false;
+        for (Tracks.Group group : tracks.getGroups()) {
+            if (group.getType() != C.TRACK_TYPE_AUDIO) {
+                continue;
+            }
+            for (int i = 0; i < group.length; i++) {
+                final String language = group.getTrackFormat(i).language;
+                if (language != null && (language.startsWith("ja") || language.startsWith("jp"))) {
+                    japanese = true;
+                }
+            }
+        }
+        if (japanese != japaneseAudio) {
+            final boolean before = animeGuess();
+            japaneseAudio = japanese;
+            if (animeGuess() != before) {
+                onAnimeGuessChanged();
+            }
+        }
+    }
+
+    /** The network for this video: picked in the panel, set in the settings, or by whether it's anime. */
+    private com.brouken.player.picture.upscale.Upscaler.Model upscaleModel() {
+        final String choice = upscaleModelChoice != null ? upscaleModelChoice : mPrefs.upscaleModel;
+        if ("film".equals(choice)) {
+            return com.brouken.player.picture.upscale.Upscaler.Model.FILM;
+        }
+        if ("anime".equals(choice)) {
+            return com.brouken.player.picture.upscale.Upscaler.Model.ANIME;
+        }
+        return animeGuess() ? com.brouken.player.picture.upscale.Upscaler.Model.ANIME
+                : com.brouken.player.picture.upscale.Upscaler.Model.FILM;
+    }
+
+    /** The screen the picture fills (the display's own resolution, longer side first). */
+    private int[] upscaleTarget() {
+        int width;
+        int height;
+        final android.view.Display display = getWindowManager().getDefaultDisplay();
+        final android.view.Display.Mode mode = display.getMode();
+        width = mode.getPhysicalWidth();
+        height = mode.getPhysicalHeight();
+        if (width <= 0 || height <= 0) {
+            final android.graphics.Point size = new android.graphics.Point();
+            display.getRealSize(size);
+            width = size.x;
+            height = size.y;
+        }
+        return new int[]{Math.max(width, height), Math.min(width, height)};
+    }
+
+    /** Dolby Vision (or HDR10+, whose scene-by-scene metadata the GPU path loses too). */
+    private static boolean dynamicHdr(Format video) {
+        return MimeTypes.VIDEO_DOLBY_VISION.equals(video.sampleMimeType)
+                || (video.codecs != null && (video.codecs.startsWith("dvh") || video.codecs.startsWith("dva")
+                || video.codecs.startsWith("dav1")))
+                || DoviConvertingExtractorsFactory.isConvertedFormat(video)
+                || DoviConvertingExtractorsFactory.isHdr10PlusFormat(video);
+    }
+
+    /**
+     * Whether to upscale, and with which network; null (and why, in upscaleOffReason) when not.
+     * {@code video} null: not known yet, judged by the release name.
+     */
+    @Nullable
+    private com.brouken.player.picture.upscale.Upscaler.Model upscaleDecision(@Nullable Format video) {
+        upscaleOffReason = 0;
+        if (mPrefs.tunneling) {
+            upscaleOffReason = R.string.upscale_reason_tunneling;
+            return null;
+        }
+        if (!"auto".equals(mPrefs.upscale)) {
+            upscaleOffReason = R.string.upscale_reason_off;
+            return null;
+        }
+        if (upscaleTooSlow) {
+            upscaleOffReason = R.string.upscale_reason_slow;
+            return null;
+        }
+        final com.brouken.player.picture.upscale.Upscaler.Model model = upscaleModel();
+        if (video == null) {
+            final String name = mediaReleaseName != null ? mediaReleaseName : "";
+            if (java.util.regex.Pattern.compile("(?i)(^|[^a-z0-9])(dv|dovi|dolby[ .]?vision|hdr10\\+|hdr10plus)([^a-z0-9]|$)")
+                    .matcher(name).find()) {
+                upscaleOffReason = R.string.upscale_reason_dv;
+                return null;
+            }
+            if (java.util.regex.Pattern.compile("(?i)(^|[^a-z0-9])(2160p|4k|uhd)([^a-z0-9]|$)").matcher(name).find()) {
+                upscaleOffReason = R.string.upscale_reason_4k;
+                return null;
+            }
+            return model;
+        }
+        if (video.width <= 0 || video.height <= 0) {
+            return null;
+        }
+        if (dynamicHdr(video)) {
+            upscaleOffReason = R.string.upscale_reason_dv;
+            return null;
+        }
+        if (Math.max(video.width, video.height) >= 3200 || Math.min(video.width, video.height) >= 2000) {
+            upscaleOffReason = R.string.upscale_reason_4k;
+            return null;
+        }
+        final float par = video.pixelWidthHeightRatio > 0 ? video.pixelWidthHeightRatio : 1f;
+        final boolean turned = video.rotationDegrees % 180 != 0;
+        final float width = (turned ? video.height : video.width) * Math.max(1f, par);
+        final float height = (turned ? video.width : video.height) / Math.min(1f, par);
+        final int[] target = upscaleTarget();
+        if (target[0] / width <= com.brouken.player.picture.upscale.Upscaler.minScale(model)
+                || target[1] / height <= com.brouken.player.picture.upscale.Upscaler.minScale(model)) {
+            upscaleOffReason = R.string.upscale_reason_screen;
+            return null;
+        }
+        final int slow = mPrefs.upscaleSlowPixels(model == com.brouken.player.picture.upscale.Upscaler.Model.ANIME ? "anime" : "film");
+        if (slow > 0 && width * height >= slow) {
+            upscaleOffReason = R.string.upscale_reason_slow;
+            return null;
+        }
+        return model;
+    }
+
+    private com.brouken.player.picture.upscale.Upscaler.Quality upscaleQuality() {
+        return "high".equals(mPrefs.upscaleQuality) && !upscaleEased
+                ? com.brouken.player.picture.upscale.Upscaler.Quality.HIGH
+                : com.brouken.player.picture.upscale.Upscaler.Quality.STANDARD;
+    }
+
+    private static boolean hdr(@Nullable Format video) {
+        return video != null && (androidx.media3.common.ColorInfo.isTransferHdr(video.colorInfo)
+                || MimeTypes.VIDEO_DOLBY_VISION.equals(video.sampleMimeType));
+    }
+
+    /** The effects for this video (format null: not known yet); sets effectsSignature's value in nextSignature. */
+    private List<androidx.media3.common.Effect> videoEffects(@Nullable Format video) {
+        final List<androidx.media3.common.Effect> effects = new ArrayList<>();
+        final StringBuilder signature = new StringBuilder();
+        upscaleModelOn = null;
+        upscaleQualityOn = null;
+        final com.brouken.player.picture.upscale.Upscaler.Model model = upscaleDecision(video);
+        if (model != null) {
+            final com.brouken.player.picture.upscale.Upscaler.Quality quality = upscaleQuality();
+            final int[] target = upscaleTarget();
+            try {
+                effects.add(com.brouken.player.picture.upscale.Upscaler.effect(this, model, quality, target[0], target[1],
+                        upscaleStats));
+                upscaleModelOn = model;
+                upscaleQualityOn = quality;
+                signature.append("up:").append(model).append(':').append(quality).append(':').append(target[0]).append('x')
+                        .append(target[1]).append(';');
+            } catch (java.io.IOException | RuntimeException e) {
+                Log.w("Upscaler", "shaders", e);
+            }
+        }
+        if (!com.brouken.player.picture.PictureAdjustments.neutral(mPrefs.picture) && !hdr(video) && !mPrefs.tunneling) {
+            effects.add(com.brouken.player.picture.PictureAdjustments.effect(mPrefs.picture));
+            signature.append("pic:").append(com.brouken.player.picture.PictureAdjustments.format(mPrefs.picture));
+        }
+        nextSignature = signature.toString();
+        return effects;
+    }
+
+    private String nextSignature = "";
+
+    @Nullable
+    private Format knownVideoFormat() {
+        return mPrefs.mediaUri != null && mPrefs.mediaUri.equals(effectsFormatUri) ? effectsFormat : null;
+    }
+
+    /** Before the player loads: the effects this video may take. */
+    /** The video the effects were set up for. */
+    @Nullable
+    private Uri effectsUri;
+
+    private void setupVideoEffects() {
+        effectsUri = mPrefs.mediaUri;
         effectsActive = false;
-        if (player == null || mPrefs.tunneling || com.brouken.player.picture.PictureAdjustments.neutral(mPrefs.picture)
-                || (mPrefs.mediaUri != null && mPrefs.mediaUri.equals(effectsBlockedUri))) {
+        effectsChecked = false;
+        effectsSignature = null;
+        upscaleNewVideo();
+        upscaleStats.reset();
+        resetUpscalePace();
+        if (player == null || mPrefs.tunneling) {
+            upscaleDecision(null);
+            return;
+        }
+        final List<androidx.media3.common.Effect> effects = videoEffects(knownVideoFormat());
+        if (effects.isEmpty()) {
             return;
         }
         try {
-            player.setVideoEffects(Collections.singletonList(
-                    com.brouken.player.picture.PictureAdjustments.effect(mPrefs.picture)));
+            player.setVideoEffects(effects);
             effectsActive = true;
+            effectsSignature = nextSignature;
         } catch (RuntimeException e) {
             android.util.Log.w("Picture", "no video effects", e);
         }
     }
 
-    /** The video's format is known: HDR and Dolby Vision play as they are (reloaded once without the pass). */
-    private void checkPictureEffects() {
-        if (!effectsActive || player == null) {
+    /** Checked against the video's format once for each load. */
+    private boolean effectsChecked;
+
+    /** The video's format is known: the effects are checked against it. */
+    private void checkVideoEffects() {
+        if (player == null || effectsChecked || mPrefs.mediaUri == null) {
             return;
         }
         final Format video = player.getVideoFormat();
         if (video == null) {
             return;
         }
-        final boolean hdr = androidx.media3.common.ColorInfo.isTransferHdr(video.colorInfo)
-                || androidx.media3.common.MimeTypes.VIDEO_DOLBY_VISION.equals(video.sampleMimeType);
-        if (hdr) {
-            effectsBlockedUri = mPrefs.mediaUri;
-            showNotice(getString(R.string.picture_sdr_only));
+        effectsChecked = true;
+        final boolean known = video.equals(knownVideoFormat());
+        effectsFormat = video;
+        effectsFormatUri = mPrefs.mediaUri;
+        final List<androidx.media3.common.Effect> effects = videoEffects(video);
+        if (effectsActive) {
+            if (effects.isEmpty()) {
+                // Nothing applies (HDR with adjustments only, Dolby Vision, 4K): played as it is
+                if (!com.brouken.player.picture.PictureAdjustments.neutral(mPrefs.picture) && hdr(video)) {
+                    showNotice(getString(R.string.picture_sdr_only));
+                }
+                reloadForPicture();
+            } else if (!nextSignature.equals(effectsSignature)) {
+                setEffects(effects);
+            }
+        } else if (!effects.isEmpty() && !known && !mPrefs.mediaUri.equals(effectsReloadedUri)) {
+            // The release name ruled them out, but they apply: once
+            effectsReloadedUri = mPrefs.mediaUri;
             reloadForPicture();
         }
     }
 
-    /** The adjustments changed: live when the pass is there; else (first time) the video reloads with it. */
-    private void applyPictureChange() {
+    private void setEffects(List<androidx.media3.common.Effect> effects) {
+        try {
+            player.setVideoEffects(effects);
+            effectsSignature = nextSignature;
+            upscaleStats.reset();
+            resetUpscalePace();
+        } catch (RuntimeException e) {
+            android.util.Log.w("Picture", "effects", e);
+        }
+    }
+
+    /** Something changed (adjustments, upscaling, the network): live when the pipeline is there, else a reload. */
+    private void applyVideoEffects() {
         if (player == null) {
             return;
         }
-        final boolean neutral = com.brouken.player.picture.PictureAdjustments.neutral(mPrefs.picture);
+        final Format video = player.getVideoFormat() != null ? player.getVideoFormat() : knownVideoFormat();
+        final List<androidx.media3.common.Effect> effects = videoEffects(video);
         if (effectsActive) {
-            try {
-                player.setVideoEffects(neutral ? Collections.emptyList() : Collections.singletonList(
-                        com.brouken.player.picture.PictureAdjustments.effect(mPrefs.picture)));
-            } catch (RuntimeException e) {
-                android.util.Log.w("Picture", "effects", e);
+            if (!nextSignature.equals(effectsSignature)) {
+                setEffects(effects);
             }
-        } else if (!neutral && !mPrefs.tunneling && !(mPrefs.mediaUri != null && mPrefs.mediaUri.equals(effectsBlockedUri))) {
+        } else if (!effects.isEmpty() && !mPrefs.tunneling) {
             reloadForPicture();
         }
+    }
+
+    private void resetUpscalePace() {
+        upscalePaceFrom = android.os.SystemClock.elapsedRealtime();
+        upscalePaceDropped = -1;
+        upscaleSlowChecks = 0;
+    }
+
+    /**
+     * Every two seconds while playing: the upscaler keeps up, or it's eased (high to standard quality),
+     * then turned off for this video, and the device remembered as too slow for videos this big.
+     */
+    private void checkUpscalePace(long now) {
+        if (player == null || upscaleModelOn == null || !upscaleStats.upscaling || !player.isPlaying()
+                || player.getPlaybackState() != Player.STATE_READY) {
+            resetUpscalePace();
+            return;
+        }
+        final androidx.media3.exoplayer.DecoderCounters counters = player.getVideoDecoderCounters();
+        if (counters == null) {
+            return;
+        }
+        counters.ensureUpdated();
+        final long dropped = counters.droppedBufferCount;
+        // (not just after starting, a jump or a change: frames are late then anyway)
+        if (now - upscalePaceFrom < 4000 || upscalePaceDropped < 0) {
+            upscalePaceDropped = dropped;
+            return;
+        }
+        final long droppedNow = dropped - upscalePaceDropped;
+        upscalePaceDropped = dropped;
+        final float speed = player.getPlaybackParameters().speed;
+        final float budgetMs = upscaleStats.frameUs / 1000f / Math.max(0.25f, speed);
+        final boolean gpuSlow = upscaleStats.gpuMs > 0 && budgetMs > 0 && upscaleStats.gpuMs > budgetMs * 0.9f;
+        if (gpuSlow || droppedNow >= 4) {
+            upscaleSlowChecks++;
+        } else {
+            upscaleSlowChecks = 0;
+        }
+        if (upscaleSlowChecks < 2) {
+            return;
+        }
+        Log.w("Upscaler", "too slow: " + upscaleStats.gpuMs + " ms of " + budgetMs + ", " + droppedNow + " dropped");
+        if (upscaleQualityOn == com.brouken.player.picture.upscale.Upscaler.Quality.HIGH) {
+            upscaleEased = true;
+            showNotice(getString(R.string.upscale_eased));
+        } else {
+            upscaleTooSlow = true;
+            mPrefs.setUpscaleSlowPixels(upscaleModelOn == com.brouken.player.picture.upscale.Upscaler.Model.ANIME
+                    ? "anime" : "film", Math.max(1, upscaleStats.inputWidth * upscaleStats.inputHeight));
+            showNotice(getString(R.string.upscale_too_slow));
+        }
+        applyVideoEffects();
+    }
+
+    /** One line for the panel: what the upscaler is doing for this video, or why it isn't. */
+    private String upscaleStatus() {
+        if (upscaleModelOn != null && upscaleStats.upscaling && upscaleStats.inputWidth > 0) {
+            final String sizes = getString(R.string.upscale_status_sizes, upscaleStats.inputWidth, upscaleStats.inputHeight,
+                    upscaleStats.outputWidth, upscaleStats.outputHeight);
+            final String name = com.brouken.player.picture.upscale.Upscaler.name(upscaleModelOn,
+                    upscaleQualityOn != null ? upscaleQualityOn : com.brouken.player.picture.upscale.Upscaler.Quality.STANDARD);
+            if (upscaleStats.gpuMs > 0 && upscaleStats.frameUs > 0) {
+                return getString(R.string.upscale_status_timed, name, sizes,
+                        String.format(java.util.Locale.ROOT, "%.1f", upscaleStats.gpuMs),
+                        String.format(java.util.Locale.ROOT, "%.1f", upscaleStats.frameUs / 1000f));
+            }
+            return getString(R.string.upscale_status_on, name, sizes);
+        }
+        if (upscaleModelOn != null) {
+            return getString(R.string.upscale_status_starting, com.brouken.player.picture.upscale.Upscaler.name(upscaleModelOn,
+                    upscaleQualityOn != null ? upscaleQualityOn : com.brouken.player.picture.upscale.Upscaler.Quality.STANDARD));
+        }
+        if (upscaleOffReason != 0) {
+            return getString(upscaleOffReason);
+        }
+        return getString(R.string.upscale_reason_screen);
+    }
+
+    private void setUpscaleMode(String mode) {
+        mPrefs.setUpscale(mode);
+        if ("auto".equals(mode)) {
+            // (asked for again: the device gets another chance)
+            mPrefs.forgetUpscaleSlow();
+            upscaleTooSlow = false;
+            upscaleEased = false;
+        }
+        applyVideoEffects();
     }
 
     private void reloadForPicture() {
@@ -7451,7 +7869,7 @@ public class PlayerActivity extends Activity {
                 values[index] = direction == 0 ? 0 : Math.max(index == 6 ? 0 : -50,
                         Math.min(50, values[index] + (Math.abs(direction) >= 10 ? 10 : 2) * Integer.signum(direction)));
                 mPrefs.setPicture("custom", values);
-                applyPictureChange();
+                applyVideoEffects();
                 return com.brouken.player.picture.PictureAdjustments.valueText(values[index]);
             });
         }
@@ -7596,19 +8014,29 @@ public class PlayerActivity extends Activity {
         final String lookLabel = getString(R.string.popup_look);
         final Runnable lookPanel = () -> showLookPopup(anchor);
 
+        popup.addHeader(getString(R.string.upscale));
+        final ControlsPopup.Group upscaleModes = popup.newGroup();
+        popup.addLiveOption(upscaleModes, getString(R.string.upscale_off), null, !"auto".equals(mPrefs.upscale),
+                () -> setUpscaleMode("off"));
+        popup.addLiveOption(upscaleModes, getString(R.string.upscale_auto), getString(R.string.upscale_auto_detail),
+                "auto".equals(mPrefs.upscale), () -> setUpscaleMode("auto"));
+        popup.addHint(upscaleStatus());
+        popup.addAction(getString(R.string.upscale_model_quality), sub(lookLabel, lookPanel, () -> showUpscalePopup(anchor)));
+
+        popup.addDivider();
         popup.addHeader(getString(R.string.picture_adjust));
         final ControlsPopup.Group looks = popup.newGroup();
         for (String preset : com.brouken.player.picture.PictureAdjustments.PRESETS) {
             popup.addLiveOption(looks, pictureName(preset), pictureDetail(preset), preset.equals(mPrefs.picturePreset), () -> {
                 final int[] values = com.brouken.player.picture.PictureAdjustments.preset(preset);
                 mPrefs.setPicture(preset, values != null ? values : new int[7]);
-                applyPictureChange();
+                applyVideoEffects();
             });
         }
         popup.addAction(getString(R.string.picture_by_hand) + ("custom".equals(mPrefs.picturePreset)
                         ? "  \u00b7  " + getString(R.string.eq_custom) : ""),
                 sub(lookLabel, lookPanel, () -> showPictureAdjustPopup(anchor)));
-        if (mPrefs.mediaUri != null && mPrefs.mediaUri.equals(effectsBlockedUri)) {
+        if (hdr(player != null && player.getVideoFormat() != null ? player.getVideoFormat() : knownVideoFormat())) {
             popup.addHint(getString(R.string.picture_sdr_only));
         } else if (mPrefs.tunneling) {
             popup.addHint(getString(R.string.picture_adjust_tunneling));
@@ -7639,6 +8067,48 @@ public class PlayerActivity extends Activity {
         });
         popup.addAction(getString(R.string.ambient_settings), sub(lookLabel, lookPanel, () -> showAmbientPopup(anchor)));
         popup.addHint(getString(R.string.ambient_hint));
+        showControlsPopup(popup, anchor);
+    }
+
+    private void showUpscalePopup(View anchor) {
+        final ControlsPopup popup = new ControlsPopup(this);
+        popup.addHeader(getString(R.string.upscale_model));
+        final ControlsPopup.Group models = popup.newGroup();
+        final String choice = upscaleModelChoice != null ? upscaleModelChoice : mPrefs.upscaleModel;
+        popup.addLiveOption(models, getString(R.string.upscale_model_detect),
+                getString(animeGuess() ? R.string.upscale_model_detected_anime : R.string.upscale_model_detected_film),
+                !"film".equals(choice) && !"anime".equals(choice), () -> {
+                    upscaleModelChoice = "detect";
+                    applyVideoEffects();
+                });
+        popup.addLiveOption(models, getString(R.string.upscale_model_film), getString(R.string.upscale_model_film_detail),
+                "film".equals(choice), () -> {
+                    upscaleModelChoice = "film";
+                    applyVideoEffects();
+                });
+        popup.addLiveOption(models, getString(R.string.upscale_model_anime), getString(R.string.upscale_model_anime_detail),
+                "anime".equals(choice), () -> {
+                    upscaleModelChoice = "anime";
+                    applyVideoEffects();
+                });
+        popup.addHint(getString(R.string.upscale_model_hint));
+
+        popup.addDivider();
+        popup.addHeader(getString(R.string.upscale_quality));
+        final ControlsPopup.Group qualities = popup.newGroup();
+        popup.addLiveOption(qualities, getString(R.string.upscale_quality_standard), getString(R.string.upscale_quality_standard_detail),
+                !"high".equals(mPrefs.upscaleQuality), () -> {
+                    mPrefs.setUpscaleQuality("standard");
+                    applyVideoEffects();
+                });
+        popup.addLiveOption(qualities, getString(R.string.upscale_quality_high), getString(R.string.upscale_quality_high_detail),
+                "high".equals(mPrefs.upscaleQuality), () -> {
+                    mPrefs.setUpscaleQuality("high");
+                    upscaleEased = false;
+                    applyVideoEffects();
+                });
+        popup.addHint(upscaleStatus());
+        popup.addHint(getString(R.string.upscale_credits));
         showControlsPopup(popup, anchor);
     }
 

@@ -124,6 +124,44 @@
 
     </PreferenceCategory>
 
+    <PreferenceCategory app:title="@string/pref_category_upscale">
+
+        <Preference
+            app:key="upscaleInfo"
+            app:selectable="false"
+            app:summary="@string/pref_upscale_info" />
+
+        <ListPreference
+            app:key="upscale"
+            app:defaultValue="auto"
+            app:entries="@array/upscale_entries"
+            app:entryValues="@array/upscale_values"
+            app:title="@string/pref_upscale"
+            app:useSimpleSummaryProvider="true" />
+
+        <ListPreference
+            app:key="upscaleModel"
+            app:defaultValue="detect"
+            app:entries="@array/upscale_model_entries"
+            app:entryValues="@array/upscale_model_values"
+            app:title="@string/pref_upscale_model"
+            app:useSimpleSummaryProvider="true" />
+
+        <ListPreference
+            app:key="upscaleQuality"
+            app:defaultValue="standard"
+            app:entries="@array/upscale_quality_entries"
+            app:entryValues="@array/upscale_quality_values"
+            app:title="@string/pref_upscale_quality"
+            app:useSimpleSummaryProvider="true" />
+
+        <Preference
+            app:key="upscaleCredits"
+            app:selectable="false"
+            app:summary="@string/pref_upscale_credits" />
+
+    </PreferenceCategory>
+
     <PreferenceCategory app:title="@string/pref_category_ambient">
 
         <Preference

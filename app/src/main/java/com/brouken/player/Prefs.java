@@ -77,6 +77,10 @@ class Prefs {
     private static final String PREF_KEY_AMBIENT = "ambientMode";
     private static final String PREF_KEY_AMBIENT_BRIGHTNESS = "ambientBrightness";
     private static final String PREF_KEY_AMBIENT_REACH = "ambientReach";
+    private static final String PREF_KEY_UPSCALE = "upscale";
+    private static final String PREF_KEY_UPSCALE_QUALITY = "upscaleQuality";
+    private static final String PREF_KEY_UPSCALE_MODEL = "upscaleModel";
+    private static final String PREF_KEY_UPSCALE_SLOW = "upscaleSlow.";
     private static final String PREF_KEY_RESOLUTION_MATCHING = "resolutionMatching";
     private static final String PREF_KEY_EQ_PRESET = "eqPreset";
     private static final String PREF_KEY_EQ_GAINS = "eqGains";
@@ -189,6 +193,12 @@ class Prefs {
     public String ambientMode = "off";
     public int ambientBrightness = 80;
     public int ambientReach = 70;
+    /** AI upscaling: "auto" (videos under 4K that aren't Dolby Vision, on a bigger screen) or "off". */
+    public String upscale = "auto";
+    /** "standard" (FSRCNNX 8, Anime4K M) or "high" (FSRCNNX 16, Anime4K VL). */
+    public String upscaleQuality = "standard";
+    /** Which network: "detect" (Anime4K for anime, FSRCNNX for the rest), "film" or "anime". */
+    public String upscaleModel = "detect";
     /** With frame-rate matching: the TV's resolution matched to the video's too. */
     public boolean resolutionMatching = false;
     /** The equalizer: off, a preset (AudioEffects.EQ_PRESETS) or "custom", and its ten gains in dB. */
@@ -362,6 +372,9 @@ class Prefs {
         ambientMode = com.brouken.player.picture.AmbientLightView.normalise(mSharedPreferences.getString(PREF_KEY_AMBIENT, "off"));
         ambientBrightness = mSharedPreferences.getInt(PREF_KEY_AMBIENT_BRIGHTNESS, 80);
         ambientReach = mSharedPreferences.getInt(PREF_KEY_AMBIENT_REACH, 70);
+        upscale = mSharedPreferences.getString(PREF_KEY_UPSCALE, "auto");
+        upscaleQuality = mSharedPreferences.getString(PREF_KEY_UPSCALE_QUALITY, "standard");
+        upscaleModel = mSharedPreferences.getString(PREF_KEY_UPSCALE_MODEL, "detect");
         resolutionMatching = mSharedPreferences.getBoolean(PREF_KEY_RESOLUTION_MATCHING, false);
         eqPreset = mSharedPreferences.getString(PREF_KEY_EQ_PRESET, "off");
         eqGains = new float[10];
@@ -819,6 +832,32 @@ class Prefs {
         ambientReach = reach;
         mSharedPreferences.edit().putString(PREF_KEY_AMBIENT, mode).putInt(PREF_KEY_AMBIENT_BRIGHTNESS, brightness)
                 .putInt(PREF_KEY_AMBIENT_REACH, reach).apply();
+    }
+
+    public void setUpscale(String mode) {
+        upscale = mode;
+        mSharedPreferences.edit().putString(PREF_KEY_UPSCALE, mode).apply();
+    }
+
+    public void setUpscaleQuality(String quality) {
+        upscaleQuality = quality;
+        mSharedPreferences.edit().putString(PREF_KEY_UPSCALE_QUALITY, quality).apply();
+    }
+
+    /**
+     * The picture size (width x height) at which upscaling with this network ("film", "anime") couldn't
+     * keep up on this device at standard quality: videos this big aren't upscaled by themselves. 0: none.
+     */
+    public int upscaleSlowPixels(String model) {
+        return mSharedPreferences.getInt(PREF_KEY_UPSCALE_SLOW + model, 0);
+    }
+
+    public void setUpscaleSlowPixels(String model, int pixels) {
+        mSharedPreferences.edit().putInt(PREF_KEY_UPSCALE_SLOW + model, pixels).apply();
+    }
+
+    public void forgetUpscaleSlow() {
+        mSharedPreferences.edit().remove(PREF_KEY_UPSCALE_SLOW + "film").remove(PREF_KEY_UPSCALE_SLOW + "anime").apply();
     }
 
 }

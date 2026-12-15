@@ -30,7 +30,16 @@ object TitleLookup {
         @JvmField val name: String,
         @JvmField val logoUrl: String,
         @JvmField val backgroundUrl: String,
-    )
+        /** The catalogue's genres ("Animation", "Comedy"); empty when it has none. */
+        @JvmField val genres: List<String> = emptyList(),
+        /** Country of origin as the catalogue writes it ("Japan", "United States"); empty when unknown. */
+        @JvmField val country: String = "",
+    ) {
+        /** Animation from Japan: anime (the upscaler picks Anime4K for it). */
+        fun isJapaneseAnimation(): Boolean = isAnimation() && country.contains("Japan", ignoreCase = true)
+
+        fun isAnimation(): Boolean = genres.any { it.equals("Animation", ignoreCase = true) || it.equals("Anime", ignoreCase = true) }
+    }
 
     fun interface MetaCallback {
         fun onResult(meta: Meta?)
@@ -103,10 +112,11 @@ object TitleLookup {
         lookups[key] = deferred
         val meta = try {
             withContext(Dispatchers.IO) {
-                search(title, year, series)
+                (search(title, year, series)
                     // "Wonder Woman 1984" sent without a release year reads as "Wonder Woman" (1984):
                     // try the year as part of the name too
-                    ?: if (year != null && !series) search("$title $year", null, false) else null
+                    ?: if (year != null && !series) search("$title $year", null, false) else null)
+                    ?.let { withOrigin(it, series) }
             }
         } catch (cancel: CancellationException) {
             lookups.remove(key)
@@ -121,6 +131,26 @@ object TitleLookup {
         }
         deferred.complete(meta)
         return meta
+    }
+
+    /** Search results may leave out the genres and the country (for anime): from the title's own page. */
+    private fun withOrigin(meta: Meta, series: Boolean): Meta {
+        if (meta.country.isNotEmpty() && meta.genres.isNotEmpty()) {
+            return meta
+        }
+        val full = try {
+            fullMeta(if (series) "series" else "movie", meta.imdbId)
+        } catch (_: Exception) {
+            null
+        } ?: return meta
+        return Meta(
+            imdbId = meta.imdbId,
+            name = meta.name,
+            logoUrl = meta.logoUrl,
+            backgroundUrl = meta.backgroundUrl,
+            genres = meta.genres.ifEmpty { strings(full.optJSONArray("genres") ?: full.optJSONArray("genre")) },
+            country = meta.country.ifEmpty { full.optString("country") },
+        )
     }
 
     internal fun get(url: String, userAgent: String = APP_AGENT): String? {
@@ -316,7 +346,16 @@ object TitleLookup {
             name = meta.optString("name"),
             logoUrl = meta.optString("logo").ifEmpty { "$METAHUB/logo/medium/$id/img" },
             backgroundUrl = meta.optString("background").ifEmpty { "$METAHUB/background/medium/$id/img" },
+            genres = strings(meta.optJSONArray("genres") ?: meta.optJSONArray("genre")),
+            country = meta.optString("country"),
         )
+    }
+
+    private fun strings(array: org.json.JSONArray?): List<String> {
+        if (array == null) {
+            return emptyList()
+        }
+        return (0 until array.length()).mapNotNull { array.optString(it).takeIf { name -> name.isNotEmpty() } }
     }
 
     private fun downloadImage(url: String, maxWidthPx: Int): Bitmap? {

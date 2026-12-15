@@ -112,4 +112,30 @@
     <item>off</item>
   </string-array>
 
+  <string-array name="upscale_entries">
+    <item>@string/upscale_off</item>
+    <item>@string/upscale_auto</item>
+  </string-array>
+  <string-array name="upscale_values" translatable="false">
+    <item>off</item>
+    <item>auto</item>
+  </string-array>
+  <string-array name="upscale_model_entries">
+    <item>@string/upscale_model_detect</item>
+    <item>@string/upscale_model_film</item>
+    <item>@string/upscale_model_anime</item>
+  </string-array>
+  <string-array name="upscale_model_values" translatable="false">
+    <item>detect</item>
+    <item>film</item>
+    <item>anime</item>
+  </string-array>
+  <string-array name="upscale_quality_entries">
+    <item>@string/upscale_quality_standard</item>
+    <item>@string/upscale_quality_high</item>
+  </string-array>
+  <string-array name="upscale_quality_values" translatable="false">
+    <item>standard</item>
+    <item>high</item>
+  </string-array>
 </resources>
