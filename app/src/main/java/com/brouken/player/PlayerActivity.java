@@ -5014,6 +5014,9 @@ public class PlayerActivity extends Activity {
                 if (maybeFallBackToAppAudioDecoder(exoPlaybackException)) {
                     return;
                 }
+                if (maybeDropUpscaling(exoPlaybackException)) {
+                    return;
+                }
                 if (controllerVisible && controllerVisibleFully) {
                     showError(exoPlaybackException);
                 } else {
@@ -5021,6 +5024,32 @@ public class PlayerActivity extends Activity {
                 }
             }
         }
+    }
+
+    /** The GPU couldn't run the upscaler (this session): the video plays again without it. */
+    private static boolean upscaleFailed;
+
+    private boolean maybeDropUpscaling(ExoPlaybackException error) {
+        if (!effectsActive || upscaleModelOn == null || upscaleFailed) {
+            return false;
+        }
+        boolean effects = error.errorCode == PlaybackException.ERROR_CODE_VIDEO_FRAME_PROCESSOR_INIT_FAILED
+                || error.errorCode == PlaybackException.ERROR_CODE_VIDEO_FRAME_PROCESSING_FAILED;
+        for (Throwable cause = error; cause != null && !effects; cause = cause.getCause()) {
+            effects = cause instanceof androidx.media3.common.VideoFrameProcessingException;
+        }
+        if (!effects) {
+            return false;
+        }
+        Log.w("Upscaler", "failed, playing without it", error);
+        upscaleFailed = true;
+        playerView.post(() -> {
+            restorePlayState = true;
+            releasePlayer();
+            initializePlayer();
+            showNotice(getString(R.string.upscale_failed));
+        });
+        return true;
     }
 
     /**
@@ -7535,6 +7564,10 @@ public class PlayerActivity extends Activity {
             upscaleOffReason = R.string.upscale_reason_slow;
             return null;
         }
+        if (upscaleFailed) {
+            upscaleOffReason = R.string.upscale_reason_failed;
+            return null;
+        }
         final com.brouken.player.picture.upscale.Upscaler.Model model = upscaleModel();
         if (video == null) {
             final String name = mediaReleaseName != null ? mediaReleaseName : "";
@@ -7799,6 +7832,7 @@ public class PlayerActivity extends Activity {
             // (asked for again: the device gets another chance)
             mPrefs.forgetUpscaleSlow();
             upscaleTooSlow = false;
+            upscaleFailed = false;
             upscaleEased = false;
         }
         applyVideoEffects();
