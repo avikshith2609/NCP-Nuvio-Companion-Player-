@@ -1,67 +1,55 @@
-name: "Device report / Segnala il tuo dispositivo"
-description: "Tell us if Dolby Vision works on your device / Dicci se il Dolby Vision funziona sul tuo dispositivo"
+name: Dolby Vision / HDR device report
+description: Tell us how Dolby Vision, HDR10+ or HDR plays on your device
 title: "[Device] "
 labels: ["device report"]
 body:
   - type: markdown
     attributes:
       value: |
-        Thanks for testing DV Player! / Grazie per aver provato DV Player!
-        Tip: enable **Dolby Vision diagnostics** in the settings (long press the ⚙️ gear icon), pause a Dolby Vision video and attach a screenshot of the dialog.
-        Suggerimento: attiva **Diagnostica Dolby Vision** nelle impostazioni (pressione lunga sull'ingranaggio ⚙️), metti in pausa un video Dolby Vision e allega uno screenshot della finestra.
+        Thanks for testing! Tip: turn on **Dolby Vision diagnostics** in the settings (long-press the ⚙️ gear), pause a Dolby Vision video and attach a screenshot of the dialog.
   - type: input
     id: device
     attributes:
-      label: "Device model / Modello del dispositivo"
-      placeholder: "e.g. Lenovo Tab P12 Pro, Fire TV Stick 4K Max, Samsung Galaxy S24..."
+      label: Device
+      placeholder: "e.g. Samsung Galaxy Tab S11 Ultra, Fire TV Stick 4K Max"
     validations:
       required: true
   - type: input
     id: android
     attributes:
-      label: "Android version / Versione di Android"
-      placeholder: "e.g. 13"
+      label: Android version
   - type: input
     id: version
     attributes:
-      label: "DV Player version / Versione di DV Player"
-      placeholder: "e.g. 1.0.28"
+      label: Prism Player version
+      placeholder: "e.g. 1.0.98"
   - type: dropdown
     id: content
     attributes:
-      label: "Video / Video"
+      label: Video
       options:
-        - "Dolby Vision profile 7 FEL"
-        - "Dolby Vision profile 7 MEL"
-        - "Dolby Vision profile 7 (FEL/MEL unknown / non so)"
-        - "Dolby Vision profile 8.1"
-        - "Other / Altro"
+        - Dolby Vision profile 7 FEL
+        - Dolby Vision profile 7 MEL
+        - Dolby Vision profile 7 (FEL/MEL unknown)
+        - Dolby Vision profile 8.1
+        - Dolby Vision profile 5
+        - HDR10+
+        - HDR10 / HLG
     validations:
       required: true
-  - type: dropdown
-    id: source
-    attributes:
-      label: "Played from / Riprodotto da"
-      options:
-        - "Local file / File locale"
-        - "Emby"
-        - "Jellyfin"
-        - "Plex"
-        - "Stremio"
-        - "Other / Altro"
   - type: dropdown
     id: result
     attributes:
-      label: "Result / Risultato"
+      label: What the TV or screen showed
       options:
-        - "Dolby Vision works (diagnostics mode: Dolby Vision) / Il Dolby Vision funziona"
-        - "Plays, but only HDR10 / Si vede, ma solo in HDR10"
-        - "Error or does not play / Errore o non parte"
-        - "Plays with stutters or glitches / Si vede a scatti o con difetti"
+        - Dolby Vision
+        - HDR10+
+        - HDR10
+        - Wrong colours (green/purple)
+        - Didn't play
     validations:
       required: true
   - type: textarea
-    id: details
+    id: notes
     attributes:
-      label: "Diagnostics screenshot and notes / Screenshot della diagnostica e note"
-      description: "Drag the screenshot here / Trascina qui lo screenshot"
+      label: Notes and screenshots

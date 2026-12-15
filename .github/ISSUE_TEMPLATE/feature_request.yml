@@ -1,0 +1,16 @@
+name: Feature request
+description: An idea for Prism Player
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: The idea
+      description: What you'd like Prism Player to do, and when you'd use it.
+    validations:
+      required: true
+  - type: textarea
+    id: example
+    attributes:
+      label: Anywhere it's done well?
+      description: Another player or app that does this, if you know one (a screenshot helps).

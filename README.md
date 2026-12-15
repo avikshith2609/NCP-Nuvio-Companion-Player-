@@ -6,9 +6,9 @@
 
 > **📱📺 One download for phones, tablets and TVs:** the same APK installs on Android phones and tablets and on Android TV, Google TV and Fire TV. Prism Player sees which it's running on each time it starts: the touch layout on a phone or tablet, the remote-friendly TV layout on a TV (see [Android TV](#android-tv)).
 
-**Prism Player** (formerly Prism Player, Nuvio Companion Player) started as an external player for [Nuvio](https://github.com/NuvioMedia/NuvioMobile) and works with any app that opens videos in another player, or on its own. It is a fork of [DV Player](https://github.com/imperatore31/JustPlayerDV) by imperatore31, which is an unofficial fork of [Just (Video) Player](https://github.com/moneytoo/Player) by Marcel Dopita. It keeps everything they do and adds a new look, streaming-app screens, and audio and subtitle tools; see the [release notes](RELEASE_NOTES.md) for everything that changed.
+**Prism Player** (formerly NCP, Nuvio Companion Player) started as an external player for [Nuvio](https://github.com/NuvioMedia/NuvioMobile) and works with any app that opens videos in another player, or on its own. It is a fork of [DV Player](https://github.com/imperatore31/JustPlayerDV) by imperatore31, which is an unofficial fork of [Just (Video) Player](https://github.com/moneytoo/Player) by Marcel Dopita. It keeps everything they do and adds a new look, streaming-app screens, and audio and subtitle tools; see the [release notes](RELEASE_NOTES.md) for everything that changed.
 
-**[⬇️ Download the latest version](../../releases/latest)** (one APK for phones, tablets and Android TV) · on a TV, in the Downloader app: `https://github.com/avikshith2609/NCP-Nuvio-Companion-Player-/releases/latest/download/PrismPlayer.apk` · **[Original DV Player](https://github.com/imperatore31/JustPlayerDV)**
+**[⬇️ Download the latest version](../../releases/latest)** (one APK for phones, tablets and Android TV) · on a TV, in the Downloader app: `https://github.com/avikshith2609/prism-player/releases/latest/download/PrismPlayer.apk` · **[Original DV Player](https://github.com/imperatore31/JustPlayerDV)**
 
 ---
 
@@ -159,7 +159,7 @@ There is one APK for every device: the same `PrismPlayer-….apk` installs on An
 3. Open the downloaded file. If Android asks, allow installing unknown apps.
 
 **Android TV, Google TV or Fire TV**
-1. Get the same APK onto the TV: in the **Downloader** app, enter `https://github.com/avikshith2609/NCP-Nuvio-Companion-Player-/releases/latest/download/PrismPlayer.apk` (always the newest version), or send it from your phone with *Send files to TV*.
+1. Get the same APK onto the TV: in the **Downloader** app, enter `https://github.com/avikshith2609/prism-player/releases/latest/download/PrismPlayer.apk` (always the newest version), or send it from your phone with *Send files to TV*.
 2. Open it. If the TV asks, allow the app you opened it with to install unknown apps.
 
 Updates are installed the same way, over the previous version, on any device.
@@ -189,7 +189,7 @@ Start a video, tap the screen and **long press** the ⚙️ gear icon at the bot
 - On the built-in speakers multichannel audio is played as a stereo mix made by the device's decoder.
 - Subtitle position and size apply to text subtitles (SRT, ASS, WebVTT, TTML…); image subtitles (PGS, VobSub) keep their own place. Right after the delay is changed or after a seek, the subtitle on screen can be missed until the next one.
 
-Tested on: Lenovo Tab P12 Pro (Snapdragon 870, Dolby Vision) and Google Pixel 8 Pro (HDR10+). To report how the original DV Player works on your device, use its [device report form](https://github.com/imperatore31/JustPlayerDV/issues/new?template=device_report.yml).
+Tested on: Lenovo Tab P12 Pro (Snapdragon 870, Dolby Vision) and Google Pixel 8 Pro (HDR10+). Found a bug or have an idea? [Open an issue](../../issues/new/choose) (there's a form for bugs, ideas and Dolby Vision device reports).
 
 ## Support the original project
 Prism Player and DV Player are free and ad-free. If you find them useful, you can support the original developer with a donation of any amount on PayPal: **[paypal.me/imperatore31](https://paypal.me/imperatore31)**.

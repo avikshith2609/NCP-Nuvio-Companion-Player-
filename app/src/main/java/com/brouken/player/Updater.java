@@ -36,7 +36,7 @@ import okhttp3.ResponseBody;
  */
 final class Updater {
 
-    private static final String LATEST = "https://api.github.com/repos/avikshith2609/NCP-Nuvio-Companion-Player-/releases/latest";
+    private static final String LATEST = "https://api.github.com/repos/avikshith2609/prism-player/releases/latest";
     private static final String ASSET = "PrismPlayer.apk";
     static final String KEY_AUTO = "updateAuto";
     private static final String KEY_CHECKED = "updateChecked";

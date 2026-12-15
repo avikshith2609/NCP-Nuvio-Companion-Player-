@@ -27,7 +27,7 @@ public final class Room {
      *  video there, on any device — an iPhone, a Mac, a PC — and on Android it offers to open Prism Player,
      *  which reads the same link back with {@link #inviteFrom(Uri)}. LAMPA's own page (the old default,
      *  https://siaivo.isroot.in/lparty/) carries the room the same way, so its links still open here. */
-    public static final String DEFAULT_INVITE_PAGE = "https://avikshith2609.github.io/NCP-Nuvio-Companion-Player-/together/";
+    public static final String DEFAULT_INVITE_PAGE = "https://avikshith2609.github.io/prism-player/together/";
 
     /** Process-wide, like the relay's own address: one page at a time, and every invite written uses it.
      *  Only the link handed out follows this — an invite arriving here is read by its {@code room}

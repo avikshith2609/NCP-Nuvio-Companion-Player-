@@ -56,7 +56,7 @@ object TitleLookup {
     private const val CINEMETA = "https://v3-cinemeta.strem.io"
     private const val METAHUB = "https://images.metahub.space"
     private const val IMDB_SUGGEST = "https://v3.sg.media-imdb.com/suggestion"
-    private const val APP_AGENT = "NCP/1.0 (https://github.com/avikshith2609/NCP-Nuvio-Companion-Player-) okhttp"
+    private const val APP_AGENT = "PrismPlayer/1.0 (https://github.com/avikshith2609/prism-player) okhttp"
     // (IMDb's search answers browsers)
     private const val BROWSER_AGENT = "Mozilla/5.0 (Linux; Android 16) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Mobile Safari/537.36"
 

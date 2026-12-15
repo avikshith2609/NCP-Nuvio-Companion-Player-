@@ -1,0 +1,53 @@
+name: Bug report
+description: Something in Prism Player doesn't work as it should
+labels: ["bug"]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what happened instead. Screenshots or a screen recording help a lot.
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Device
+      placeholder: "e.g. Samsung Galaxy Tab S11 Ultra, Pixel 8 Pro, Chromecast with Google TV"
+    validations:
+      required: true
+  - type: input
+    id: android
+    attributes:
+      label: Android version
+      placeholder: "e.g. 16"
+  - type: input
+    id: version
+    attributes:
+      label: Prism Player version
+      description: Settings › About, or the release you installed.
+      placeholder: "e.g. 1.0.98"
+    validations:
+      required: true
+  - type: dropdown
+    id: source
+    attributes:
+      label: How the video was opened
+      options:
+        - Nuvio (external player)
+        - Another app (Stremio, Jellyfin, Plex, LAMPA…)
+        - A file on the device
+        - A network folder (SMB, WebDAV, DLNA)
+        - A link
+        - Other
+  - type: textarea
+    id: media
+    attributes:
+      label: The video
+      description: "Tap the screen while it plays: the media info panel shows the source, resolution, HDR format and audio. A screenshot of it is ideal."
+  - type: textarea
+    id: details
+    attributes:
+      label: Error details
+      description: If an error was shown, its Details report (copy or share it from the error).
+      render: text

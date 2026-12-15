@@ -82,9 +82,8 @@ jobs:
           cp app/build/outputs/apk/latestUniversal/release/*.apk "dist/PrismPlayer-1.0.${{ github.run_number }}.apk"
           # The same file under names that never change, so that
           # /releases/latest/download/PrismPlayer.apk is always the newest (for the Downloader app on
-          # TVs); NCP.apk for links shared before the app was renamed
+          # TVs and the in-app updater)
           cp "dist/PrismPlayer-1.0.${{ github.run_number }}.apk" dist/PrismPlayer.apk
-          cp "dist/PrismPlayer-1.0.${{ github.run_number }}.apk" dist/NCP.apk
 
       - uses: actions/upload-artifact@v4
         with:
