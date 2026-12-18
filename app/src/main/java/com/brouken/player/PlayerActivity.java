@@ -224,6 +224,9 @@ public class PlayerActivity extends Activity {
     private boolean scrubbingNoticeable;
     private long scrubbingStart;
     public boolean frameRendered;
+    /** The video frameRendered is about: a new one starts with nothing of it on screen. */
+    @Nullable
+    private Uri frameRenderedUri;
     private boolean alive;
     public static boolean focusPlay = false;
     private Uri nextUri;
@@ -1989,6 +1992,12 @@ public class PlayerActivity extends Activity {
             }
 
             notifyAudioSessionUpdate(true);
+
+            // Another video (the next episode, another one from Nuvio): nothing of it is on screen yet,
+            // so its loading shows the title and artwork soon, not a spinner over the last video's picture
+            if (mPrefs.mediaUri == null || !mPrefs.mediaUri.equals(frameRenderedUri)) {
+                frameRendered = false;
+            }
 
             videoLoading = true;
 
@@ -4896,6 +4905,7 @@ public class PlayerActivity extends Activity {
 
             if (state == Player.STATE_READY) {
                 frameRendered = true;
+                frameRenderedUri = mPrefs.mediaUri;
                 playlistPlayed = true;
                 checkVideoEffects();
                 if (askResumeAt != C.TIME_UNSET) {
@@ -5987,7 +5997,10 @@ public class PlayerActivity extends Activity {
             logo.setId(R.id.ncp_loading_logo);
             logo.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
             logo.setAdjustViewBounds(true);
-            screen.addView(logo, new FrameLayout.LayoutParams(Utils.dpToPx(360), Utils.dpToPx(180), android.view.Gravity.CENTER));
+            // (narrower than the screen, so it has room to grow)
+            final int logoWidth = Math.min(Utils.dpToPx(360), (int) (Math.min(getResources().getDisplayMetrics().widthPixels,
+                    getResources().getDisplayMetrics().heightPixels) * 0.78f));
+            screen.addView(logo, new FrameLayout.LayoutParams(logoWidth, logoWidth / 2, android.view.Gravity.CENTER));
             final TextView title = new TextView(this);
             title.setId(R.id.ncp_loading_title);
             title.setTextColor(Color.WHITE);
@@ -6018,18 +6031,27 @@ public class PlayerActivity extends Activity {
             screen.setAlpha(0f);
             screen.setVisibility(View.VISIBLE);
             screen.animate().alpha(1f).setDuration(frameRendered ? 400 : 700).start();
-            // Breathing: 1 to 1.04 and back, every 2 s
+            // The logo (or title) grows in from small, then breathes: 92 % to 108 % and back, eased,
+            // about every 1.4 s, so it's plainly moving
             for (int id : new int[]{R.id.ncp_loading_logo, R.id.ncp_loading_title}) {
                 final View view = screen.findViewById(id);
+                final android.animation.ObjectAnimator grow = android.animation.ObjectAnimator.ofPropertyValuesHolder(view,
+                        android.animation.PropertyValuesHolder.ofFloat(View.SCALE_X, 0.72f, 1.08f),
+                        android.animation.PropertyValuesHolder.ofFloat(View.SCALE_Y, 0.72f, 1.08f),
+                        android.animation.PropertyValuesHolder.ofFloat(View.ALPHA, 0f, 1f));
+                grow.setDuration(750);
+                grow.setInterpolator(new android.view.animation.DecelerateInterpolator(1.6f));
                 final android.animation.ObjectAnimator pulse = android.animation.ObjectAnimator.ofPropertyValuesHolder(view,
-                        android.animation.PropertyValuesHolder.ofFloat(View.SCALE_X, 1f, 1.04f),
-                        android.animation.PropertyValuesHolder.ofFloat(View.SCALE_Y, 1f, 1.04f));
-                pulse.setDuration(2000);
+                        android.animation.PropertyValuesHolder.ofFloat(View.SCALE_X, 1.08f, 0.92f),
+                        android.animation.PropertyValuesHolder.ofFloat(View.SCALE_Y, 1.08f, 0.92f));
+                pulse.setDuration(1400);
                 pulse.setRepeatCount(android.animation.ValueAnimator.INFINITE);
                 pulse.setRepeatMode(android.animation.ValueAnimator.REVERSE);
-                pulse.setInterpolator(new android.view.animation.LinearInterpolator());
-                pulse.start();
-                view.setTag(R.id.ncp_loading_logo, pulse);
+                pulse.setInterpolator(new android.view.animation.AccelerateDecelerateInterpolator());
+                final android.animation.AnimatorSet motion = new android.animation.AnimatorSet();
+                motion.playSequentially(grow, pulse);
+                motion.start();
+                view.setTag(R.id.ncp_loading_logo, motion);
             }
         }
     }
@@ -6056,9 +6078,15 @@ public class PlayerActivity extends Activity {
             shade.setVisibility(titleBackdrop != null ? View.VISIBLE : View.GONE);
         }
         if (titleLogo != null) {
+            final boolean arriving = logo.getVisibility() != View.VISIBLE && screen.getVisibility() == View.VISIBLE;
             logo.setImageBitmap(titleLogo);
             logo.setVisibility(View.VISIBLE);
             title.setVisibility(View.GONE);
+            if (arriving) {
+                // (it takes the title's place: faded in, keeping the breathing)
+                logo.setAlpha(0f);
+                logo.animate().alpha(1f).setDuration(350).start();
+            }
         } else {
             logo.setVisibility(View.GONE);
             title.setText(mediaTitle != null && !mediaTitle.title.isEmpty() ? mediaTitle.title : displayTitle);
@@ -6145,6 +6173,7 @@ public class PlayerActivity extends Activity {
                 }
                 screen.findViewById(id).setScaleX(1f);
                 screen.findViewById(id).setScaleY(1f);
+                screen.findViewById(id).setAlpha(1f);
             }
         }).start();
     }
