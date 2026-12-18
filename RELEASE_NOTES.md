@@ -1,4 +1,5 @@
 ### What's new
+- **The loading logo breathes between 95 % and 105 %** (it was 92 % to 108 %).
 - **The title's logo when a video loads, every time:** after the first video in a session (the next episode, another video from Nuvio, a restart for the picture settings), the loading screen took the new video's loading for a short stall of the old one: it waited longer and showed a spinner over the old picture, so often you only saw the spinner. Each new video now gets its own loading screen with its logo and artwork, like the first one.
 - **The logo's motion is easy to see:** it grows in from small when the loading screen appears, then breathes from 92 % to 108 % and back, eased, instead of a 4 % drift you could barely notice. When the logo arrives after the title, it fades in over it.
 - **A new home: github.com/avikshith2609/prism-player.** The repository is renamed to match the app (old links and the in-app updater are redirected). Bug reports and ideas now have a place: **Issues** are open, with forms for bugs, ideas and Dolby Vision device reports. The old `NCP.apk` download is gone; `PrismPlayer.apk` is the one to use (it's what the in-app updater always used).

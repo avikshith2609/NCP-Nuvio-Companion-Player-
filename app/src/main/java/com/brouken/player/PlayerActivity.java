@@ -6031,19 +6031,19 @@ public class PlayerActivity extends Activity {
             screen.setAlpha(0f);
             screen.setVisibility(View.VISIBLE);
             screen.animate().alpha(1f).setDuration(frameRendered ? 400 : 700).start();
-            // The logo (or title) grows in from small, then breathes: 92 % to 108 % and back, eased,
+            // The logo (or title) grows in from small, then breathes: 95 % to 105 % and back, eased,
             // about every 1.4 s, so it's plainly moving
             for (int id : new int[]{R.id.ncp_loading_logo, R.id.ncp_loading_title}) {
                 final View view = screen.findViewById(id);
                 final android.animation.ObjectAnimator grow = android.animation.ObjectAnimator.ofPropertyValuesHolder(view,
-                        android.animation.PropertyValuesHolder.ofFloat(View.SCALE_X, 0.72f, 1.08f),
-                        android.animation.PropertyValuesHolder.ofFloat(View.SCALE_Y, 0.72f, 1.08f),
+                        android.animation.PropertyValuesHolder.ofFloat(View.SCALE_X, 0.72f, 1.05f),
+                        android.animation.PropertyValuesHolder.ofFloat(View.SCALE_Y, 0.72f, 1.05f),
                         android.animation.PropertyValuesHolder.ofFloat(View.ALPHA, 0f, 1f));
                 grow.setDuration(750);
                 grow.setInterpolator(new android.view.animation.DecelerateInterpolator(1.6f));
                 final android.animation.ObjectAnimator pulse = android.animation.ObjectAnimator.ofPropertyValuesHolder(view,
-                        android.animation.PropertyValuesHolder.ofFloat(View.SCALE_X, 1.08f, 0.92f),
-                        android.animation.PropertyValuesHolder.ofFloat(View.SCALE_Y, 1.08f, 0.92f));
+                        android.animation.PropertyValuesHolder.ofFloat(View.SCALE_X, 1.05f, 0.95f),
+                        android.animation.PropertyValuesHolder.ofFloat(View.SCALE_Y, 1.05f, 0.95f));
                 pulse.setDuration(1400);
                 pulse.setRepeatCount(android.animation.ValueAnimator.INFINITE);
                 pulse.setRepeatMode(android.animation.ValueAnimator.REVERSE);
