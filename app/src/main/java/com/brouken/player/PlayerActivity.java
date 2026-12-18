@@ -4888,7 +4888,13 @@ public class PlayerActivity extends Activity {
         public void onPlaybackStateChanged(int state) {
             if (state == Player.STATE_BUFFERING) {
                 playerView.removeCallbacks(loadingScreenShow);
-                playerView.postDelayed(loadingScreenShow, frameRendered ? LOADING_SCREEN_DELAY_MS : FIRST_LOADING_SCREEN_DELAY_MS);
+                // Before the first picture: at once (the title, not a spinner, while it opens); later, a
+                // stall shows it only if it lasts
+                if (frameRendered) {
+                    playerView.postDelayed(loadingScreenShow, LOADING_SCREEN_DELAY_MS);
+                } else {
+                    playerView.post(loadingScreenShow);
+                }
             } else {
                 playerView.removeCallbacks(loadingScreenShow);
                 hideLoadingScreen();
@@ -5863,7 +5869,6 @@ public class PlayerActivity extends Activity {
 
     /** Buffering this long shows the loading screen (sooner before the first picture). */
     private static final long LOADING_SCREEN_DELAY_MS = 1500;
-    private static final long FIRST_LOADING_SCREEN_DELAY_MS = 400;
     @Nullable
     private Uri titleLookupUri;
     @Nullable
@@ -6030,7 +6035,7 @@ public class PlayerActivity extends Activity {
             }
             screen.setAlpha(0f);
             screen.setVisibility(View.VISIBLE);
-            screen.animate().alpha(1f).setDuration(frameRendered ? 400 : 700).start();
+            screen.animate().alpha(1f).setDuration(frameRendered ? 400 : 250).start();
             // The logo (or title) grows in from small, then breathes: 95 % to 105 % and back, eased,
             // about every 1.4 s, so it's plainly moving
             for (int id : new int[]{R.id.ncp_loading_logo, R.id.ncp_loading_title}) {
@@ -9928,10 +9933,17 @@ public class PlayerActivity extends Activity {
         view.setLayoutParams(params);
     }
 
+    /** The loading screen will show the title (or its logo): no spinner then. */
+    private boolean loadingShowsTitle() {
+        return mPrefs.loadingLogo && (titleLogo != null || (mediaTitle != null && !mediaTitle.title.isEmpty())
+                || (displayTitle != null && !displayTitle.isEmpty()));
+    }
+
     private void updateLoading(final boolean enableLoading) {
         if (enableLoading) {
             exoPlayPause.setVisibility(View.GONE);
-            loadingProgressBar.setVisibility(View.VISIBLE);
+            // The title on the loading screen is the sign it's loading; the spinner only without one
+            loadingProgressBar.setVisibility(loadingShowsTitle() ? View.INVISIBLE : View.VISIBLE);
         } else {
             loadingProgressBar.setVisibility(View.GONE);
             exoPlayPause.setVisibility(View.VISIBLE);
